@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Exercise the Displays settings page in a nested session.
+
+Run with HYPRSTACK_TEST_PREFIX pointing at a staged installation.
+Requires Hyprland 0.57 and an existing Wayland session.
+Covers page navigation, runtime monitor changes, per-monitor persistence in
+monitors/<name>/shell.json and reapplication of the stored settings across
+a compositor config reload.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parents[1] / "shell"
+
+
+def main():
+    if "--private-bus" not in sys.argv:
+        subprocess.run(["dbus-run-session", "--", sys.executable, __file__, "--private-bus"], check=True)
+        return
+    prefix = Path(os.environ["HYPRSTACK_TEST_PREFIX"])
+    qs = os.environ.get("HYPRSTACK_TEST_QS", "qs")
+    parent = dict(os.environ)
+    base = Path(tempfile.mkdtemp(prefix="hs-disp-"))
+    print("Artifacts:", base, flush=True)
+    runtime, home = base / "r", base / "home"
+    runtime.mkdir(mode=0o700)
+    home.mkdir()
+    config = base / "config"
+    prefs = config / "hyprstack"
+    prefs.mkdir(parents=True)
+    shutil.copytree(SOURCE / "assets/hyprland/config", config / "hypr")
+    (prefs / "hypr-user.lua").write_text(
+        'dofile(' + json.dumps(str(SOURCE / "assets/hyprland/layouts.lua")) + ')\n'
+        'hl.monitor({output="",mode="1280x800@60",position="0x0",scale=1})\n'
+        'hl.config({input={follow_mouse=0},cursor={no_warps=true}})\n'
+        'dofile(' + json.dumps(str(SOURCE / "assets/hyprland/displays.lua")) + ')\n')
+    shell = base / "shell"
+    shell.mkdir()
+    for name in ["services", "components", "modules", "assets", "utils"]:
+        (shell / name).symlink_to(SOURCE / name)
+    (shell / "shell.qml").symlink_to(HERE / "displays_test_shell.qml")
+    entry = base / "hyprland.lua"
+    entry.write_text('local on=hl.on; hl.on=function(name,callback) '
+        'if name~="hyprland.start" then return on(name,callback) end end\n'
+        'dofile(' + json.dumps(str(config / "hypr/hyprland.lua")) + ')\nhl.on=on\n')
+    display = Path(parent["WAYLAND_DISPLAY"])
+    if not display.is_absolute():
+        display = Path(parent["XDG_RUNTIME_DIR"]) / display
+    env = dict(parent, HOME=str(home), XDG_RUNTIME_DIR=str(runtime),
+        XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(base / "data"),
+        XDG_CACHE_HOME=str(base / "cache"), XDG_STATE_HOME=str(base / "state"),
+        HYPRSTACK_TITLEBAR_PLUGIN=str(prefix / "share/hyprstack/native/hyprstack-bars.so"),
+        HYPRSTACK_DATA_DIR=str(prefix / "share/hyprstack"),
+        HYPRSTACK_LIB_DIR=str(prefix / "share/hyprstack/lib"),
+        QML_IMPORT_PATH=str(prefix / "share/hyprstack/qml"),
+        QML2_IMPORT_PATH=str(prefix / "share/hyprstack/qml"),
+        WAYLAND_DISPLAY=str(display), AQ_DRM_DEVICES="/dev/null", HYPRSTACK_NESTED="1",
+        QT_QPA_PLATFORM="wayland", DBUS_SYSTEM_BUS_ADDRESS=parent["DBUS_SESSION_BUS_ADDRESS"])
+    env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
+    children = []
+
+    def launch(command, name):
+        with (base / (name + ".log")).open("w") as log:
+            process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
+        children.append(process)
+        return process
+
+    def run(command):
+        return subprocess.check_output(command, env=env, text=True, timeout=10).strip()
+
+    def wait(check, label):
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            result = check()
+            if result:
+                return result
+            time.sleep(.05)
+        raise AssertionError("Timed out: " + label)
+
+    def ctl(*args):
+        return run(["hyprctl", *args])
+
+    def ipc(method, *args):
+        return run([qs, "ipc", "-p", str(shell), "call", "--", "displaysTest", method, *args])
+
+    def status():
+        try:
+            return json.loads(ipc("status"))
+        except (subprocess.CalledProcessError, json.JSONDecodeError):
+            return {}
+
+    def output(name):
+        return next((o for o in status().get("outputs", []) if o["name"] == name), None)
+
+    def primary_option():
+        try:
+            return json.loads(ctl("-j", "getoption", "cursor:default_monitor")).get("str")
+        except (subprocess.CalledProcessError, json.JSONDecodeError):
+            return None
+
+    def stored_primary():
+        path = prefs / "shell.json"
+        if not path.exists():
+            return None
+        try:
+            return json.loads(path.read_text()).get("display", {}).get("primaryMonitor")
+        except json.JSONDecodeError:
+            return None
+
+    def stored_file(name):
+        path = prefs / "monitors" / name / "shell.json"
+        if not path.exists():
+            return {}
+        try:
+            return json.loads(path.read_text()).get("display", {})
+        except json.JSONDecodeError:
+            return {}
+
+    try:
+        launch(["Hyprland", "-c", str(entry)], "compositor")
+        sock = wait(lambda: next((runtime / "hypr").glob("*/.socket.sock"), None), "compositor")
+        env["HYPRLAND_INSTANCE_SIGNATURE"] = sock.parent.name
+        env["WAYLAND_DISPLAY"] = str(wait(lambda: next((p for p in runtime.glob("wayland-*") if p.is_socket()), None), "display"))
+        subprocess.run(["dbus-update-activation-environment", *[k for k in env
+            if k.startswith("XDG_") or k in ["HOME", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+                                             "DBUS_SYSTEM_BUS_ADDRESS"]]], env=env, check=True)
+        launch([qs, "--path", str(shell), "--no-duplicate", "--no-color"], "shell")
+        wait(lambda: len(status().get("outputs") or []) == 1, "shell startup")
+        first = output("WAYLAND-1")
+        assert first and first["width"] == 1280 and first["scale"] == 1, first
+        parsed = status()["parsedMode"]
+        assert parsed and parsed["width"] == 1280 and parsed["height"] == 800 and parsed["rate"] == 60, parsed
+        print("PASS: monitor state reported", flush=True)
+
+        ipc("open")
+        ipc("goto", "1")
+        ipc("select", "WAYLAND-1")
+        ipc("sub", "1")
+        time.sleep(1.5)
+        state = status()
+        assert state["visible"] and state["page"] == 1 and state["subpages"] == [1], state
+        run(["grim", str(base / "displays.png")])
+        print("PASS: Displays page and monitor sub-page open", flush=True)
+
+        # The arrangement field must actually draw the monitor rects.
+        ipc("back")
+        wait(lambda: status().get("subpages") == [], "back to the displays page")
+        time.sleep(0.5)
+        rects = json.loads(ipc("layoutRects"))
+        assert len(rects) == 1 and rects[0]["name"] == "WAYLAND-1", rects
+        assert rects[0]["visible"] and rects[0]["width"] > 10 and rects[0]["height"] > 10, rects
+        print("PASS: arrangement field renders the monitor", flush=True)
+        ipc("select", "WAYLAND-1")
+        ipc("sub", "1")
+        wait(lambda: status().get("subpages") == [1], "re-enter monitor sub-page")
+
+        assert ipc("backVisible") == "true", "monitor sub-page has no back button"
+        ipc("back")
+        wait(lambda: status().get("subpages") == [], "back to the monitor list")
+        ipc("select", "WAYLAND-1")
+        ipc("sub", "1")
+        wait(lambda: status().get("subpages") == [1], "re-enter monitor sub-page")
+        print("PASS: back button returns to the monitor list", flush=True)
+
+        ipc("apply", "WAYLAND-1", '{"scale":2}')
+        wait(lambda: output("WAYLAND-1")["scale"] == 2, "scale applied")
+        wait(lambda: stored_file("WAYLAND-1").get("scale") == 2, "scale stored")
+        assert not (prefs / "monitors.lua").exists(), "GUI must not write monitors.lua"
+        print("PASS: scale applied at runtime and stored per monitor", flush=True)
+
+        # 1.75 does not divide 1280x800 on Hyprland's 1/120 scale grid; it
+        # would reject it with "Invalid scale passed to monitor" and
+        # substitute its own value. The nearest clean scale is 200/120.
+        ipc("apply", "WAYLAND-1", '{"scale":1.75}')
+        wait(lambda: abs(output("WAYLAND-1")["scale"] - 5 / 3) < 0.001, "unclean scale snapped")
+        wait(lambda: abs(stored_file("WAYLAND-1").get("scale", 0) - 5 / 3) < 0.001, "snapped scale stored")
+        hyprland_log = next((base / "r" / "hypr").glob("*/hyprland.log")).read_text()
+        assert "Invalid scale" not in hyprland_log
+        ipc("apply", "WAYLAND-1", '{"scale":2}')
+        wait(lambda: output("WAYLAND-1")["scale"] == 2, "scale restored")
+        print("PASS: unclean scale snapped to a clean divisor", flush=True)
+
+        ctl("eval", 'hl.monitor({output="PANEL-2",mode="1280x800@60",position="1280x0",scale=1})')
+        ctl("output", "create", "headless", "PANEL-2")
+        wait(lambda: output("PANEL-2") is not None, "second output")
+        ipc("apply", "PANEL-2", '{"x":640,"y":0,"autoPosition":false}')
+        wait(lambda: output("PANEL-2")["x"] == 640, "position applied")
+        wait(lambda: stored_file("PANEL-2").get("x") == 640, "position stored")
+        assert stored_file("PANEL-2").get("autoPosition") is False
+        # Back on the main page the field must show both rects inside the
+        # canvas — a refit computed against a mid-transition width used to
+        # leave them outside with a stale scale.
+        ipc("back")
+        wait(lambda: status().get("subpages") == [], "back to displays page")
+        time.sleep(0.5)
+        rects = json.loads(ipc("layoutRects"))
+        assert len(rects) == 2, rects
+        assert all(r["visible"] and r["x"] >= 0 and r["y"] >= 0 and r["width"] > 10 for r in rects), rects
+        print("PASS: arrangement stored per monitor", flush=True)
+
+        # Growing WAYLAND-1 to its full 1280px would overlap PANEL-2 at x=640;
+        # the neighbour must be pushed aside before the compositor notices
+        # ("Your monitor layout is set up incorrectly" otherwise).
+        ipc("apply", "WAYLAND-1", '{"scale":1}')
+        wait(lambda: output("WAYLAND-1")["scale"] == 1, "growing scale applied")
+        wait(lambda: output("PANEL-2")["x"] == 1280, "neighbour pushed aside")
+        wait(lambda: stored_file("PANEL-2").get("x") == 1280, "pushed position stored")
+        hyprland_log = next((base / "r" / "hypr").glob("*/hyprland.log")).read_text()
+        assert "detected overlap" not in hyprland_log, "compositor saw an overlapping layout"
+        ipc("apply", "WAYLAND-1", '{"scale":2}')
+        wait(lambda: output("WAYLAND-1")["scale"] == 2, "scale restored")
+        print("PASS: growing a monitor pushes overlapping neighbours aside", flush=True)
+
+        # Auto-arrange hands positions back to the compositor: WAYLAND-1 is
+        # 640 logical pixels wide at scale 2, so PANEL-2 lands at x=640.
+        ipc("autoArrange")
+        wait(lambda: output("PANEL-2") and output("PANEL-2")["x"] == 640, "auto arrangement")
+        wait(lambda: stored_file("PANEL-2").get("autoPosition") is True, "auto position stored")
+        print("PASS: automatic arrangement lines the screens up", flush=True)
+
+        # Manually placing one screen pins the others at their current
+        # positions: auto-positioned outputs get re-arranged by the
+        # compositor on every rule change, which reads as snapping.
+        ipc("apply", "WAYLAND-1", '{"x":0,"y":40,"autoPosition":false}')
+        wait(lambda: output("WAYLAND-1")["y"] == 40, "manual offset applied")
+        wait(lambda: stored_file("PANEL-2").get("autoPosition") is False, "neighbour pinned")
+        assert output("PANEL-2")["x"] == 640, output("PANEL-2")
+        ipc("apply", "WAYLAND-1", '{"x":0,"y":0,"autoPosition":false}')
+        wait(lambda: output("WAYLAND-1")["y"] == 0, "offset reverted")
+        print("PASS: manual placement pins the other screens", flush=True)
+
+        ipc("apply", "WAYLAND-1", '{"transform":1}')
+        wait(lambda: output("WAYLAND-1")["transform"] == 1, "transform applied")
+        print("PASS: orientation applied", flush=True)
+
+        ipc("setPrimary", "WAYLAND-1")
+        wait(lambda: primary_option() == "WAYLAND-1", "primary applied")
+        wait(lambda: stored_primary() == "WAYLAND-1", "primary stored")
+        print("PASS: primary display applied and stored", flush=True)
+
+        ipc("apply", "PANEL-2", '{"disabled":true}')
+        wait(lambda: output("PANEL-2")["disabled"], "output disabled")
+        wait(lambda: stored_file("PANEL-2").get("disabled") is True, "disabled stored")
+        ipc("apply", "PANEL-2", '{"disabled":false}')
+        wait(lambda: not output("PANEL-2")["disabled"], "output re-enabled")
+        assert output("PANEL-2")["x"] == 640, output("PANEL-2")
+        print("PASS: disabling and re-enabling restores the stored settings", flush=True)
+
+        ctl("reload")
+        wait(lambda: output("WAYLAND-1") and output("WAYLAND-1")["scale"] == 2
+             and output("WAYLAND-1")["transform"] == 1, "settings restored after reload")
+        assert output("PANEL-2") and output("PANEL-2")["x"] == 640, output("PANEL-2")
+        assert primary_option() == "WAYLAND-1", primary_option()
+        print("PASS: stored settings reapply after a config reload", flush=True)
+
+        ipc("setPrimary", "")
+        wait(lambda: primary_option() == "", "primary cleared")
+        print("PASS: primary display resets to the compositor default", flush=True)
+
+        log = (base / "shell.log").read_text()
+        errors = [line for line in log.splitlines()
+                  if ("ReferenceError" in line or "TypeError" in line or "is not defined" in line
+                      or (("displays/" in line or "Monitors.qml" in line) and "WARN" in line))]
+        assert not errors, "\n".join(errors)
+        print("PASS: no QML errors on the new pages", flush=True)
+    finally:
+        for child in children:
+            try:
+                os.killpg(child.pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+        for child in children:
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.killpg(child.pid, signal.SIGKILL)
+
+
+if __name__ == "__main__":
+    main()

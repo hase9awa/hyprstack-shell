@@ -61,6 +61,8 @@
 !/distribution/tests/wayland_test_pointer.c
 !/distribution/tests/test_workspace_panel.py
 !/distribution/tests/workspace_panel_shell.qml
+!/distribution/tests/test_displays.py
+!/distribution/tests/displays_test_shell.qml
 !/distribution/tests/test_media_viewer.py
 !/distribution/tests/test_animation_presets.py
 !/distribution/tests/MotionTestDialogs.qml

@@ -1,0 +1,123 @@
+// Display settings integration fixture: private display and D-Bus only.
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Hyprstack
+import Hyprstack.Components
+import qs.services
+import qs.modules.nexus
+
+ShellRoot {
+    id: root
+
+    settings.watchFiles: false
+    Component.onCompleted: AnimationClock.activate()
+
+    Binding {
+        target: ShellState
+        property: "shellRoot"
+        value: root
+    }
+
+    FloatingWindow {
+        id: win
+
+        visible: false
+        implicitWidth: 1000
+        implicitHeight: 720
+        color: "#202020"
+
+        Nexus {
+            id: nexus
+
+            anchors.fill: parent
+            nState.screen: win.screen
+            nState.isWindow: true
+        }
+    }
+
+    IpcHandler {
+        target: "displaysTest"
+
+        function open(): void {
+            win.visible = true;
+        }
+
+        function goto(page: int): void {
+            nexus.nState.currentPageIdx = page;
+        }
+
+        function sub(idx: int): void {
+            nexus.nState.openSubPage(idx);
+        }
+
+        function select(name: string): void {
+            nexus.nState.selectedMonitor = name;
+        }
+
+        function apply(name: string, change: string): void {
+            Monitors.apply(name, JSON.parse(change));
+        }
+
+        function setPrimary(name: string): void {
+            Monitors.setPrimary(name);
+        }
+
+        function autoArrange(): void {
+            Monitors.autoArrange();
+        }
+
+        function findItem(item: var, name: string): var {
+            if (item.objectName === name) return item;
+            for (const child of item.children ?? []) {
+                const found = findItem(child, name);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        function backVisible(): bool {
+            const button = findItem(nexus, "subPageBackButton");
+            return button !== null && button.visible;
+        }
+
+        function layoutRects(): string {
+            const found = [];
+            const walk = item => {
+                if (item.objectName === "monitorLayoutRect")
+                    found.push({name: item.modelData?.name, x: item.x, y: item.y, width: item.width, height: item.height, visible: item.visible});
+                for (const child of item.children ?? [])
+                    walk(child);
+            };
+            walk(nexus);
+            return JSON.stringify(found);
+        }
+
+        function back(): void {
+            nexus.nState.closeSubPage();
+        }
+
+        function status(): string {
+            return JSON.stringify({
+                visible: win.visible,
+                page: nexus.nState.currentPageIdx,
+                subpages: nexus.nState.subPageIdxStack,
+                outputs: Monitors.outputs.map(o => ({
+                            name: o.name,
+                            width: o.width,
+                            height: o.height,
+                            refreshRate: o.refreshRate,
+                            scale: o.scale,
+                            x: o.x,
+                            y: o.y,
+                            transform: o.transform,
+                            disabled: o.disabled,
+                            hdr: o.hardwareDetails?.hdr === true
+                        })),
+                parsedMode: Monitors.parseMode(Monitors.recordFor("WAYLAND-1")?.mode ?? ""),
+                lua: Hypr.usingLua
+            });
+        }
+    }
+}

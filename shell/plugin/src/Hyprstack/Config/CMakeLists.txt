@@ -15,6 +15,7 @@ qml_module(hyprstack-config
         backgroundconfig.hpp
         barconfig.hpp
         dashboardconfig.hpp
+        displayconfig.hpp
         generalconfig.hpp
         launcherconfig.hpp
         lockconfig.hpp
