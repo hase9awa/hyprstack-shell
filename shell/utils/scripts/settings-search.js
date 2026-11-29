@@ -3745,7 +3745,7 @@ var catalogue = [
   "context": "",
   "target": "",
   "match": "Night light",
-  "keywords": "night blue light filter eye comfort night light г ноч ночной режим синий фильтр глаза температура kelvin"
+  "keywords": "night blue light filter eye comfort night light schedule time г ноч ночной режим синий фильтр глаза температура kelvin расписание время"
 },
 {
   "page": 1,

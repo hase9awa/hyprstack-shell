@@ -6500,6 +6500,26 @@ msgid "Warm the screen colours in the evening"
 msgstr ""
 
 #: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Enable automatically on a schedule"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Turn the filter on between the times below, even when the switch is off"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "From"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "HH:MM (24-hour)"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "To"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
 msgctxt "display"
 msgid "Disabled"
 msgstr ""

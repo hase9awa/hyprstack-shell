@@ -95,8 +95,42 @@ PageBase {
             onToggled: GlobalConfig.display.nightLightEnabled = checked
         }
 
+        ToggleRow {
+            text: Tr.tr("Enable automatically on a schedule")
+            subtext: Tr.tr("Turn the filter on between the times below, even when the switch is off")
+            checked: NightLight.available && GlobalConfig.display.nightLightScheduleEnabled
+            disabled: !NightLight.available
+            onToggled: GlobalConfig.display.nightLightScheduleEnabled = checked
+        }
+
+        TextFieldRow {
+            visible: NightLight.available && GlobalConfig.display.nightLightScheduleEnabled
+            label: Tr.tr("From")
+            subtext: Tr.tr("HH:MM (24-hour)")
+            value: NightLight.startTime
+            maximumLength: 5
+            smallField: true
+            onEditingFinished: value => {
+                NightLight.setStartTime(value);
+                field.text = Qt.binding(() => root.value);
+            }
+        }
+
+        TextFieldRow {
+            visible: NightLight.available && GlobalConfig.display.nightLightScheduleEnabled
+            label: Tr.tr("To")
+            subtext: Tr.tr("HH:MM (24-hour)")
+            value: NightLight.endTime
+            maximumLength: 5
+            smallField: true
+            onEditingFinished: value => {
+                NightLight.setEndTime(value);
+                field.text = Qt.binding(() => root.value);
+            }
+        }
+
         SliderRow {
-            visible: NightLight.available && NightLight.enabled
+            visible: NightLight.available && NightLight.active
             last: true
             icon: "brightness_6"
             label: Tr.tr("Temperature")

@@ -139,8 +139,12 @@ Hyprland их применяет служебный `hypr-user.lua`. Настр�
 
 Ночной режим (фильтр синего света) на той же странице включает
 `hyprsunset`, если он установлен; без него показывается подсказка.
-Температура хранится глобально в `shell.json` (объект `display`,
-ключи `nightLightEnabled` и `nightLightTemperature`).
+Кроме принудительного выключателя можно задать расписание: фильтр
+включается с `nightLightStartTime` по `nightLightEndTime` (по умолчанию
+22:00–07:00, интервал может пересекать полночь). Ключи
+`nightLightEnabled`, `nightLightTemperature`, `nightLightScheduleEnabled`,
+`nightLightStartTime` и `nightLightEndTime` хранятся глобально в
+`shell.json` (объект `display`).
 Яркость встроенного экрана управляется через системную подсветку,
 внешнего — через DDC/CI.
 

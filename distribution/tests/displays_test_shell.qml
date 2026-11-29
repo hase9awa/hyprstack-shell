@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Hyprstack
 import Hyprstack.Components
+import Hyprstack.Config
 import qs.services
 import qs.modules.nexus
 
@@ -62,6 +63,17 @@ ShellRoot {
 
         function setPrimary(name: string): void {
             Monitors.setPrimary(name);
+        }
+
+        function setNightLight(forced: string, schedule: string, start: string, end: string): void {
+            GlobalConfig.display.nightLightEnabled = forced === "true";
+            GlobalConfig.display.nightLightScheduleEnabled = schedule === "true";
+            NightLight.setStartTime(start);
+            NightLight.setEndTime(end);
+        }
+
+        function scheduleAt(value: string): bool {
+            return NightLight.scheduledAt(value);
         }
 
         function autoArrange(): void {
@@ -130,7 +142,12 @@ ShellRoot {
                 parsedMode: Monitors.parseMode(Monitors.recordFor("WAYLAND-1")?.mode ?? ""),
                 nightLight: {
                     available: NightLight.available,
-                    enabled: NightLight.enabled
+                    enabled: NightLight.enabled,
+                    scheduleEnabled: NightLight.scheduleEnabled,
+                    startTime: NightLight.startTime,
+                    endTime: NightLight.endTime,
+                    inSchedule: NightLight.inSchedule,
+                    active: NightLight.active
                 },
                 lua: Hypr.usingLua
             });

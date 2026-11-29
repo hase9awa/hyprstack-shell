@@ -31,6 +31,12 @@ class DisplayConfig : public settings::ObjectNode {
     // Kelvin, applied by the shell whenever the filter is enabled.
     CONFIG_GLOBAL_PROPERTY(bool, nightLightEnabled, false)
     CONFIG_GLOBAL_PROPERTY(int, nightLightTemperature, 4500)
+    // Optional automatic schedule: apply the filter between startTime and
+    // endTime even when nightLightEnabled is off. An end time before the start
+    // time means the interval crosses midnight.
+    CONFIG_GLOBAL_PROPERTY(bool, nightLightScheduleEnabled, false)
+    CONFIG_GLOBAL_PROPERTY(QString, nightLightStartTime, u"22:00"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, nightLightEndTime, u"07:00"_s)
 };
 
 } // namespace hyprstack::config

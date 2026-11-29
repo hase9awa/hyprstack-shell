@@ -121,6 +121,15 @@ def main():
         except json.JSONDecodeError:
             return None
 
+    def stored_display():
+        path = prefs / "shell.json"
+        if not path.exists():
+            return {}
+        try:
+            return json.loads(path.read_text()).get("display", {})
+        except json.JSONDecodeError:
+            return {}
+
     def stored_file(name):
         path = prefs / "monitors" / name / "shell.json"
         if not path.exists():
@@ -302,6 +311,40 @@ def main():
         state = status()
         assert state["nightLight"]["enabled"] is False, state["nightLight"]
         print(f"PASS: night light reports hyprsunset availability ({state['nightLight']['available']})", flush=True)
+
+        # Schedule is independent of the manual switch and may cross midnight.
+        ipc("setNightLight", "false", "true", "22:00", "07:00")
+        wait(lambda: status()["nightLight"]["scheduleEnabled"] is True, "night schedule enabled")
+        wait(lambda: stored_display().get("nightLightScheduleEnabled") is True, "night schedule stored")
+        for moment, expected in [
+            ("2026-01-02T21:59:00", False),
+            ("2026-01-02T22:00:00", True),
+            ("2026-01-03T06:59:00", True),
+            ("2026-01-03T07:00:00", False),
+        ]:
+            assert ipc("scheduleAt", moment) == str(expected).lower(), (moment, expected)
+        print("PASS: night schedule handles an interval crossing midnight", flush=True)
+
+        ipc("setNightLight", "false", "true", "9:00", "17:00")
+        wait(lambda: status()["nightLight"]["startTime"] == "09:00", "start time normalised")
+        wait(lambda: stored_display().get("nightLightStartTime") == "09:00", "start time stored")
+        wait(lambda: stored_display().get("nightLightEndTime") == "17:00", "end time stored")
+        for moment, expected in [
+            ("2026-01-02T08:59:00", False),
+            ("2026-01-02T09:00:00", True),
+            ("2026-01-02T16:59:00", True),
+            ("2026-01-02T17:00:00", False),
+        ]:
+            assert ipc("scheduleAt", moment) == str(expected).lower(), (moment, expected)
+        ipc("setNightLight", "false", "true", "bad", "25:00")
+        assert status()["nightLight"]["startTime"] == "09:00", status()["nightLight"]
+        print("PASS: night schedule boundaries and invalid times", flush=True)
+
+        ipc("setNightLight", "true", "false", "22:00", "07:00")
+        wait(lambda: status()["nightLight"]["active"] is True, "forced night light active")
+        ipc("setNightLight", "false", "false", "22:00", "07:00")
+        wait(lambda: status()["nightLight"]["active"] is False, "night light reset")
+        print("PASS: forced night light still works without a schedule", flush=True)
 
         # An extreme drag used to pan the camera until no monitor was visible;
         # the clamped target must still leave every rect inside the field.
