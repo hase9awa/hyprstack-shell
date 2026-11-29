@@ -134,12 +134,29 @@ ShellRoot {
             const found = [];
             const walk = item => {
                 if (item.objectName === "monitorLayoutRect")
-                    found.push({name: item.monitorName ?? item.modelData?.name ?? item.modelData, x: item.x, y: item.y, width: item.width, height: item.height, visible: item.visible});
+                    found.push({name: item.monitorName ?? item.modelData?.name ?? item.modelData, x: item.x, y: item.y, width: item.width, height: item.height, visible: item.visible, primary: item.primary === true});
                 for (const child of item.children ?? [])
                     walk(child);
             };
             walk(nexus);
             return JSON.stringify(found);
+        }
+
+        function layoutPrimaryBadge(): string {
+            const badges = [];
+            const walk = item => {
+                if (item.objectName === "monitorPrimaryBadge")
+                    badges.push(item);
+                for (const child of item.children ?? [])
+                    walk(child);
+            };
+            walk(nexus);
+            const badge = badges.find(b => b.visible);
+            return JSON.stringify({
+                count: badges.length,
+                visible: badge !== undefined,
+                text: badge?.text ?? ""
+            });
         }
 
         function back(): void {

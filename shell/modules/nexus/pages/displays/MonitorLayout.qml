@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
 import qs.services
 
@@ -429,6 +430,7 @@ StyledRect {
             readonly property point pos: root.positionOf(modelData)
             readonly property size logical: root.logicalSizeOf(modelData)
             readonly property bool focused: root.focusedName === modelData
+            readonly property bool primary: Monitors.primaryName() === modelData
 
             x: root.offsetX + pos.x * root.k
             y: root.offsetY + pos.y * root.k
@@ -443,6 +445,29 @@ StyledRect {
 
             Behavior on color {
                 CAnim {}
+            }
+
+            StyledRect {
+                objectName: "monitorPrimaryBadge"
+                property alias text: primaryLabel.text
+
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.margins: Tokens.padding.extraSmall
+                visible: rect.primary
+                radius: Tokens.rounding.small
+                color: Colours.palette.m3primary
+                implicitWidth: primaryLabel.implicitWidth + Tokens.padding.small
+                implicitHeight: primaryLabel.implicitHeight + Tokens.padding.extraSmall
+
+                StyledText {
+                    id: primaryLabel
+
+                    anchors.centerIn: parent
+                    text: Tr.trCtx("Primary", "display")
+                    color: Colours.palette.m3onPrimary
+                    font: Tokens.font.label.small
+                }
             }
 
             Column {

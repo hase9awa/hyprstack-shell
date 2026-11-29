@@ -271,7 +271,12 @@ def main():
         ipc("setPrimary", "WAYLAND-1")
         wait(lambda: primary_option() == "WAYLAND-1", "primary applied")
         wait(lambda: stored_primary() == "WAYLAND-1", "primary stored")
-        print("PASS: primary display applied and stored", flush=True)
+        rects = json.loads(ipc("layoutRects"))
+        assert sum(r["primary"] for r in rects) == 1, rects
+        assert next(r["name"] for r in rects if r["primary"]) == "WAYLAND-1", rects
+        badge = json.loads(ipc("layoutPrimaryBadge"))
+        assert badge["visible"] and badge["text"], badge
+        print("PASS: primary display applied, stored and labelled in the preview", flush=True)
 
         ipc("apply", "PANEL-2", '{"disabled":true}')
         wait(lambda: output("PANEL-2")["disabled"], "output disabled")
@@ -290,6 +295,8 @@ def main():
 
         ipc("setPrimary", "")
         wait(lambda: primary_option() == "", "primary cleared")
+        assert not any(r["primary"] for r in json.loads(ipc("layoutRects")))
+        assert not json.loads(ipc("layoutPrimaryBadge"))["visible"]
         print("PASS: primary display resets to the compositor default", flush=True)
 
         # Adaptive sync is carried by the monitor rule only when a policy
