@@ -106,6 +106,11 @@ ShellRoot {
             return button !== null && button.visible;
         }
 
+        function nightSliderVisible(): bool {
+            const slider = findItem(nexus, "nightLightTemperatureRow");
+            return slider !== null && slider.visible;
+        }
+
         function layoutRects(): string {
             const found = [];
             const walk = item => {

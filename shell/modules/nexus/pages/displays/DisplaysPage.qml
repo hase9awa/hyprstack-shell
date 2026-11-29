@@ -130,7 +130,8 @@ PageBase {
         }
 
         SliderRow {
-            visible: NightLight.available && NightLight.active
+            objectName: "nightLightTemperatureRow"
+            visible: NightLight.available
             last: true
             icon: "brightness_6"
             label: Tr.tr("Temperature")

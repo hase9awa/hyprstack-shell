@@ -312,6 +312,11 @@ def main():
         assert state["nightLight"]["enabled"] is False, state["nightLight"]
         print(f"PASS: night light reports hyprsunset availability ({state['nightLight']['available']})", flush=True)
 
+        ipc("back")
+        wait(lambda: status().get("subpages") == [], "back to displays page")
+        assert ipc("nightSliderVisible") == str(state["nightLight"]["available"]).lower()
+        print("PASS: temperature slider is available before enabling the filter", flush=True)
+
         # Schedule is independent of the manual switch and may cross midnight.
         ipc("setNightLight", "false", "true", "22:00", "07:00")
         wait(lambda: status()["nightLight"]["scheduleEnabled"] is True, "night schedule enabled")
