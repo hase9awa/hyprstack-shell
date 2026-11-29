@@ -303,6 +303,16 @@ def main():
         assert state["nightLight"]["enabled"] is False, state["nightLight"]
         print(f"PASS: night light reports hyprsunset availability ({state['nightLight']['available']})", flush=True)
 
+        # An extreme drag used to pan the camera until no monitor was visible;
+        # the clamped target must still leave every rect inside the field.
+        ipc("back")
+        wait(lambda: status().get("subpages") == [], "back to displays page")
+        ipc("dragMonitor", "PANEL-2", "100000", "100000", "false")
+        rects = json.loads(ipc("layoutRects"))
+        assert len(rects) == 2, rects
+        assert all(-10 <= r["x"] < 2000 and -10 <= r["y"] < 1000 for r in rects), rects
+        print("PASS: far drag keeps every monitor inside the canvas", flush=True)
+
         log = (base / "shell.log").read_text()
         errors = [line for line in log.splitlines()
                   if ("ReferenceError" in line or "TypeError" in line or "is not defined" in line

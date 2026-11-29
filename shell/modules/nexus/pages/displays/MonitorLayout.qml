@@ -9,7 +9,8 @@ import qs.services
 // keys. Placement is free in both axes; edges magnetise to their neighbours
 // within snapPx of canvas pixels (GNOME/KDE style), so screens end up in a
 // row or column without ever overlapping. Holding Shift while dragging turns
-// the magnetism off and places the screen exactly under the cursor.
+// the magnetism off and places the screen exactly under the cursor. A drag is
+// clamped to the visible field so the layout can never disappear off-screen.
 StyledRect {
     id: root
 
@@ -255,36 +256,21 @@ StyledRect {
         return p;
     }
 
-    // Keeps the dragged rect inside the field: instead of clipping at the
-    // edge, the camera pans and the drag origin is compensated, so the screen
-    // stays glued to the cursor however far it is pulled.
-    function keepInCanvas(): void {
-        if (!dragging)
-            return;
-        const s = logicalSizeOf(drag.name);
-        const pad = padding;
-        const left = offsetX + dragTarget.x * k;
-        const top = offsetY + dragTarget.y * k;
-        const right = left + s.width * k;
-        const bottom = top + s.height * k;
-        let shiftX = 0;
-        let shiftY = 0;
-        if (left < pad)
-            shiftX = pad - left;
-        else if (right > width - pad)
-            shiftX = (width - pad) - right;
-        if (top < pad)
-            shiftY = pad - top;
-        else if (bottom > height - pad)
-            shiftY = (height - pad) - bottom;
-        if (shiftX !== 0) {
-            offsetX += shiftX;
-            drag.sx -= shiftX / k;
-        }
-        if (shiftY !== 0) {
-            offsetY += shiftY;
-            drag.sy -= shiftY / k;
-        }
+    // A drag must not run away into empty space: panning the camera after the
+    // pointer pushed the screen far away used to leave the rest of the layout
+    // (and eventually the focused screen) outside the field. Clamp instead, so
+    // every screen stays visible and auto-arrange is never needed just to
+    // find the layout again.
+    function clampToCanvas(pos: point, name: string): point {
+        const s = logicalSizeOf(name);
+        const minX = (padding - offsetX) / k;
+        const minY = (padding - offsetY) / k;
+        const maxX = (width - padding - offsetX) / k - s.width;
+        const maxY = (height - padding - offsetY) / k - s.height;
+        return Qt.point(
+            Math.min(Math.max(pos.x, minX), Math.max(minX, maxX)),
+            Math.min(Math.max(pos.y, minY), Math.max(minY, maxY))
+        );
     }
 
     function beginDrag(name: string, startX: real, startY: real): void {
@@ -300,25 +286,21 @@ StyledRect {
     function updateDrag(delta: point, modifiers: int): void {
         if (!dragging)
             return;
-        let raw = Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k);
-        // Position the camera first so the preview is evaluated in the frame
-        // the user actually sees, then place it in that same frame.
-        dragTarget = raw;
-        keepInCanvas();
-        raw = Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k);
+        const raw = Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k);
         // Shift is the precise mode: no edge magnetism, 1 logical px steps.
         // Read the modifiers from the pointer event so it works even while the
         // canvas itself has no keyboard focus.
-        dragTarget = modifiers & Qt.ShiftModifier
+        const placed = modifiers & Qt.ShiftModifier
             ? Qt.point(Math.round(raw.x), Math.round(raw.y))
             : magnetise(raw, drag.name);
+        dragTarget = clampToCanvas(placed, drag.name);
     }
 
     function endDrag(): void {
         if (!dragging)
             return;
         const name = drag.name;
-        const target = resolveOverlap(dragTarget, name);
+        const target = clampToCanvas(resolveOverlap(dragTarget, name), name);
         const live = info(name);
         if (!live || Math.abs(live.x - target.x) > 1 || Math.abs(live.y - target.y) > 1) {
             // Publish the committed position before the preview goes away, so
@@ -341,7 +323,7 @@ StyledRect {
     // neighbouring edge would snap straight back and fine tuning would be
     // impossible. Overlaps are still resolved.
     function moveTo(name: string, x: real, y: real): void {
-        const target = resolveOverlap(Qt.point(Math.round(x), Math.round(y)), name);
+        const target = clampToCanvas(resolveOverlap(Qt.point(Math.round(x), Math.round(y)), name), name);
         const current = positionOf(name);
         if (Math.abs(target.x - current.x) < 0.5 && Math.abs(target.y - current.y) < 0.5)
             return;
@@ -526,6 +508,9 @@ StyledRect {
                         root.endDrag();
                     }
                 }
+                // Pointer grab can be stolen when the cursor leaves the
+                // window; finish the move so the canvas cannot stay stuck.
+                onCanceled: root.endDrag()
             }
         }
     }
