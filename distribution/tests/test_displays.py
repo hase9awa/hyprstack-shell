@@ -27,6 +27,11 @@ def main():
         subprocess.run(["dbus-run-session", "--", sys.executable, __file__, "--private-bus"], check=True)
         return
     prefix = Path(os.environ["HYPRSTACK_TEST_PREFIX"])
+    # Qt 6.12's DragHandler inherits MultiPointHandler: it has no `point`
+    # property, and touching drag.point.modifiers throws a TypeError that
+    # kills the whole translation handler (both plain and Shift drags).
+    layout_source = (SOURCE / "modules/nexus/pages/displays/MonitorLayout.qml").read_text()
+    assert "drag.point" not in layout_source, "use drag.centroid instead of drag.point"
     qs = os.environ.get("HYPRSTACK_TEST_QS", "qs")
     parent = dict(os.environ)
     base = Path(tempfile.mkdtemp(prefix="hs-disp-"))

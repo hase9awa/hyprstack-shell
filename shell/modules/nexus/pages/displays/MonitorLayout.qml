@@ -509,10 +509,14 @@ StyledRect {
                 id: drag
 
                 target: null
+                // DragHandler is a MultiPointHandler since Qt 6.12; pin the
+                // point count so one mouse press is always enough to drag.
+                minimumPointCount: 1
+                maximumPointCount: 1
                 cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onTranslationChanged: {
                     if (active)
-                        root.updateDrag(translation, drag.point.modifiers);
+                        root.updateDrag(translation, drag.centroid.modifiers);
                 }
                 onActiveChanged: {
                     if (active) {
