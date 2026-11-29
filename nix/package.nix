@@ -11,7 +11,7 @@ let
   runtime = [ quickshell hyprland python fuzzel btop pavucontrol
     wl-clipboard cliphist grim slurp wf-recorder libnotify brightnessctl
     networkmanager pipewire wireplumber polkit hyprlock hyprpicker xdg-utils
-    xdg-user-dirs libxml2 systemd libqalculate ];
+    xdg-user-dirs libxml2 systemd libqalculate hyprsunset ];
 in
 assert lib.assertMsg (builtins.elem hyprland.version [ "0.57.0" "0.57.1" "0.57.2" ]) "Hyprstack requires Hyprland 0.57.0–0.57.2";
 assert lib.assertMsg (lib.versionAtLeast quickshell.version "0.3.1") "Hyprstack requires Quickshell >= 0.3.1";

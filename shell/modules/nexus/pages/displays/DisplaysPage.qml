@@ -102,7 +102,7 @@ PageBase {
             label: Tr.tr("Temperature")
             valueLabel: `${GlobalConfig.display.nightLightTemperature} K`
             value: Math.max(0, Math.min(1, (6500 - GlobalConfig.display.nightLightTemperature) / (6500 - 2500)))
-            moved: v => GlobalConfig.display.nightLightTemperature = Math.round(6500 - v * (6500 - 2500))
+            onMoved: v => GlobalConfig.display.nightLightTemperature = Math.round(6500 - v * (6500 - 2500))
         }
     }
 }

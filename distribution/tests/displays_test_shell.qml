@@ -86,7 +86,7 @@ ShellRoot {
             const found = [];
             const walk = item => {
                 if (item.objectName === "monitorLayoutRect")
-                    found.push({name: item.modelData?.name, x: item.x, y: item.y, width: item.width, height: item.height, visible: item.visible});
+                    found.push({name: item.monitorName ?? item.modelData?.name ?? item.modelData, x: item.x, y: item.y, width: item.width, height: item.height, visible: item.visible});
                 for (const child of item.children ?? [])
                     walk(child);
             };
@@ -116,6 +116,10 @@ ShellRoot {
                             hdr: o.hardwareDetails?.hdr === true
                         })),
                 parsedMode: Monitors.parseMode(Monitors.recordFor("WAYLAND-1")?.mode ?? ""),
+                nightLight: {
+                    available: NightLight.available,
+                    enabled: NightLight.enabled
+                },
                 lua: Hypr.usingLua
             });
         }

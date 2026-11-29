@@ -6454,3 +6454,163 @@ msgstr ""
 #: modules/nexus/pages/panels/taskbar/BarActiveWindow.qml
 msgid "Open the workspace window list on hover"
 msgstr ""
+
+#: modules/nexus/PageRegistry.qml
+msgid "Displays"
+msgstr ""
+
+#: modules/nexus/PageRegistry.qml
+msgid "Resolution, scale, arrangement"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Arrangement"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Drag screens to move them. Arrow keys nudge the focused screen, hold Shift for 1 px steps."
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Arrange automatically"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Line the screens up side by side without overlaps"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Monitors"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Night light"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Filter blue light"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Requires hyprsunset to be installed"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Warm the screen colours in the evening"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgctxt "display"
+msgid "Disabled"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
+msgctxt "display"
+msgid "Primary"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+#. TRANSLATORS: %1 and %2 = logical screen size in pixels after scaling
+#, qt-format
+msgid "Logical resolution: %1×%2"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Use this output"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Primary display"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "The cursor starts on this screen when you log in"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Mode"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Resolution"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Preferred"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Refresh rate"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Scale"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Size of interface elements on this screen"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Adaptive sync"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Variable refresh rate for games and video"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Default (system setting)"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Off"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Fullscreen apps only"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Always"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Colour"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "10-bit colour depth for HDR content"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Shell"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Show panels on this screen"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Taskbar, wallpapers and popups on this screen"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgctxt "display orientation"
+msgid "Landscape"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgctxt "display orientation"
+msgid "Portrait (90°)"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgctxt "display orientation"
+msgid "Landscape (180°)"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
+msgctxt "display orientation"
+msgid "Portrait (270°)"
+msgstr ""

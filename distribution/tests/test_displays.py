@@ -266,6 +266,26 @@ def main():
         wait(lambda: primary_option() == "", "primary cleared")
         print("PASS: primary display resets to the compositor default", flush=True)
 
+        # Adaptive sync is carried by the monitor rule only when a policy
+        # was chosen; -1 must stay silent so misc:vrr keeps working.
+        ipc("apply", "WAYLAND-1", '{"vrr":1}')
+        wait(lambda: stored_file("WAYLAND-1").get("vrr") == 1, "vrr stored")
+        # The rule must have been accepted: the output stays configured at
+        # its mode instead of being reset by a rejected monitor rule.
+        wait(lambda: output("WAYLAND-1")["width"] == 1280 and output("WAYLAND-1")["scale"] == 2,
+             "output healthy after vrr rule")
+        hyprland_log = next((base / "r" / "hypr").glob("*/hyprland.log")).read_text()
+        assert "Invalid" not in hyprland_log, "compositor rejected the monitor rule"
+        ipc("apply", "WAYLAND-1", '{"vrr":-1}')
+        wait(lambda: stored_file("WAYLAND-1").get("vrr") == -1, "vrr reset stored")
+        print("PASS: adaptive sync stored and reset", flush=True)
+
+        # Night light: hyprsunset is optional, so with it missing the page
+        # must simply report the capability as absent and stay quiet.
+        state = status()
+        assert state["nightLight"]["enabled"] is False, state["nightLight"]
+        print(f"PASS: night light reports hyprsunset availability ({state['nightLight']['available']})", flush=True)
+
         log = (base / "shell.log").read_text()
         errors = [line for line in log.splitlines()
                   if ("ReferenceError" in line or "TypeError" in line or "is not defined" in line

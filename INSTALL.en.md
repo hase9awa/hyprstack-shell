@@ -34,6 +34,8 @@ sudo pacman -Syu --needed base-devel git cmake ninja pkgconf gettext \
 Install your preferred terminal and browser; Kitty and Firefox are optional.
 The panel uses NetworkManager and PipeWire/WirePlumber —
 [service checks](MAINTENANCE.md#сеть-и-звук).
+Install `hyprsunset` for the night light (blue-light filter on the
+Displays page); without it the setting shows a hint and stays off.
 
 ## 2. Build and install
 

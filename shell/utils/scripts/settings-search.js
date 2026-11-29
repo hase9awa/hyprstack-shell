@@ -516,7 +516,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [],
     "path": [
       "Network"
@@ -528,7 +528,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [],
     "path": [
       "Network"
@@ -540,7 +540,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [
       5
     ],
@@ -555,7 +555,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [
       6
     ],
@@ -570,7 +570,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [
       2
     ],
@@ -585,7 +585,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [],
     "path": [
       "Network"
@@ -597,7 +597,7 @@ var catalogue = [
     "keywords": "VPN settings Servers subscriptions connection Profiles"
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [],
     "path": [
       "Network"
@@ -609,7 +609,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [],
     "path": [
       "Network"
@@ -621,7 +621,7 @@ var catalogue = [
     "keywords": "WireGuard Tailscale WARP NetBird Add provider"
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [
       5
     ],
@@ -636,7 +636,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 1,
+    "page": 2,
     "subpages": [
       4
     ],
@@ -651,7 +651,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 2,
+    "page": 3,
     "subpages": [],
     "path": [
       "Connected devices"
@@ -663,7 +663,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 2,
+    "page": 3,
     "subpages": [],
     "path": [
       "Connected devices"
@@ -675,7 +675,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 2,
+    "page": 3,
     "subpages": [
       2
     ],
@@ -690,7 +690,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 2,
+    "page": 3,
     "subpages": [],
     "path": [
       "Connected devices"
@@ -702,7 +702,7 @@ var catalogue = [
     "keywords": "Allow nearby devices to find this one"
   },
   {
-    "page": 2,
+    "page": 3,
     "subpages": [],
     "path": [
       "Connected devices"
@@ -714,7 +714,7 @@ var catalogue = [
     "keywords": "Allow nearby devices to pair with this one"
   },
   {
-    "page": 2,
+    "page": 3,
     "subpages": [
       2
     ],
@@ -729,7 +729,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 3,
+    "page": 4,
     "subpages": [],
     "path": [
       "Audio"
@@ -741,7 +741,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 3,
+    "page": 4,
     "subpages": [],
     "path": [
       "Audio"
@@ -753,7 +753,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 3,
+    "page": 4,
     "subpages": [],
     "path": [
       "Audio"
@@ -765,7 +765,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 3,
+    "page": 4,
     "subpages": [],
     "path": [
       "Audio"
@@ -777,7 +777,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 3,
+    "page": 4,
     "subpages": [
       1
     ],
@@ -792,7 +792,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [],
     "path": [
       "Panels"
@@ -804,7 +804,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -819,7 +819,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -834,7 +834,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -849,7 +849,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       4
     ],
@@ -864,7 +864,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -879,7 +879,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -894,7 +894,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -909,7 +909,7 @@ var catalogue = [
     "keywords": "Reveal when the cursor reaches the screen edge"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -924,7 +924,7 @@ var catalogue = [
     "keywords": "Display seconds for the clock in the main panel"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -939,7 +939,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -954,7 +954,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -969,7 +969,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -984,7 +984,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -999,7 +999,7 @@ var catalogue = [
     "keywords": "City, automatic IP location and weather provider"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1014,7 +1014,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1029,7 +1029,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1044,7 +1044,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1059,7 +1059,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1074,7 +1074,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1089,7 +1089,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       1
     ],
@@ -1104,7 +1104,7 @@ var catalogue = [
     "keywords": "Pixels dragged before the dashboard opens"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1119,7 +1119,7 @@ var catalogue = [
     "keywords": "Keep the bar visible at all times"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1134,7 +1134,7 @@ var catalogue = [
     "keywords": "Reveal the bar when the cursor reaches the screen edge"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1149,7 +1149,7 @@ var catalogue = [
     "keywords": "Pixels dragged before the bar reveals"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1164,7 +1164,7 @@ var catalogue = [
     "keywords": "Choose a screen to hide individual panel elements"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1179,7 +1179,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [2],
     "path": ["Panels", "Taskbar"],
     "label": "VPN quick actions on hover",
@@ -1189,7 +1189,7 @@ var catalogue = [
     "keywords": "Connect disconnect server profile popout быстрые действия VPN наведение"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [2],
     "path": ["Panels", "Taskbar"],
     "label": "Notification quick actions on hover",
@@ -1199,7 +1199,7 @@ var catalogue = [
     "keywords": "Do not disturb read clear history popout быстрые действия уведомления наведение"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1214,7 +1214,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1231,7 +1231,7 @@ var catalogue = [
     "keywords": "Indicators, window icons"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       7
@@ -1248,7 +1248,7 @@ var catalogue = [
     "keywords": "Open windows on the current workspace"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       8
@@ -1265,7 +1265,7 @@ var catalogue = [
     "keywords": "System tray icons"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       9
@@ -1282,7 +1282,7 @@ var catalogue = [
     "keywords": "Visible indicators"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       10
@@ -1299,7 +1299,7 @@ var catalogue = [
     "keywords": "Date, icon, background"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1314,7 +1314,7 @@ var catalogue = [
     "keywords": "Scroll over the workspace indicator to switch workspaces"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1329,7 +1329,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1344,7 +1344,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1359,7 +1359,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1374,7 +1374,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1389,7 +1389,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1404,7 +1404,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2
     ],
@@ -1419,7 +1419,7 @@ var catalogue = [
     "keywords": "Screen element visibility monitor hide"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1434,7 +1434,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1449,7 +1449,7 @@ var catalogue = [
     "keywords": "Reveal when the cursor reaches the screen edge"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1464,7 +1464,7 @@ var catalogue = [
     "keywords": "Prefix used to run actions in the launcher"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1479,7 +1479,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1494,7 +1494,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1509,7 +1509,7 @@ var catalogue = [
     "keywords": "Pixels dragged before the launcher opens"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1524,7 +1524,7 @@ var catalogue = [
     "keywords": "Navigate results with Ctrl+hjkl"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1539,7 +1539,7 @@ var catalogue = [
     "keywords": "Allow actions that shut down or log out"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1554,7 +1554,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1569,7 +1569,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1584,7 +1584,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1599,7 +1599,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       3
     ],
@@ -1614,7 +1614,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       4
     ],
@@ -1629,7 +1629,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       4
     ],
@@ -1644,7 +1644,7 @@ var catalogue = [
     "keywords": "Pixels dragged before the sidebar opens"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1659,7 +1659,7 @@ var catalogue = [
     "keywords": "Show the utilities panel"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1674,7 +1674,7 @@ var catalogue = [
     "keywords": "Show the idle inhibitor card"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1689,7 +1689,7 @@ var catalogue = [
     "keywords": "Show the screen recorder card"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1704,7 +1704,7 @@ var catalogue = [
     "keywords": "Show the quick toggles card"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1719,7 +1719,7 @@ var catalogue = [
     "keywords": "Toggle wireless networking"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1734,7 +1734,7 @@ var catalogue = [
     "keywords": "Toggle the Bluetooth adapter"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1749,7 +1749,7 @@ var catalogue = [
     "keywords": "Mute or unmute the default source"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1764,7 +1764,7 @@ var catalogue = [
     "keywords": "Open the settings window"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1779,7 +1779,7 @@ var catalogue = [
     "keywords": "Toggle game mode"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1794,7 +1794,7 @@ var catalogue = [
     "keywords": "Silence notifications"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       5
     ],
@@ -1809,7 +1809,7 @@ var catalogue = [
     "keywords": "Connect or disconnect the VPN"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1826,7 +1826,7 @@ var catalogue = [
     "keywords": "Number of workspaces displayed"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1843,7 +1843,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1860,7 +1860,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1877,7 +1877,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1894,7 +1894,7 @@ var catalogue = [
     "keywords": "When disabled, hide only empty workspaces after the last occupied or active workspace"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1911,7 +1911,7 @@ var catalogue = [
     "keywords": "Hide workspaces not on the current monitor"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1928,7 +1928,7 @@ var catalogue = [
     "keywords": "Works with the second monitor switched off. Super+1–0 selects its workspace; press Super+S again to close the overlay."
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1945,7 +1945,7 @@ var catalogue = [
     "keywords": "Show icons of open windows on each workspace"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1962,7 +1962,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1979,7 +1979,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -1996,7 +1996,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -2013,7 +2013,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -2030,7 +2030,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -2047,7 +2047,7 @@ var catalogue = [
     "keywords": "Tinted icons and symbols; choose a colour from the current scheme"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       6
@@ -2064,7 +2064,7 @@ var catalogue = [
     "keywords": "Tinted icons and symbols; choose a colour from the current scheme"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       7
@@ -2081,7 +2081,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       7
@@ -2098,7 +2098,7 @@ var catalogue = [
     "keywords": "Open the workspace window list on hover"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       8
@@ -2115,7 +2115,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       8
@@ -2132,7 +2132,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       8
@@ -2149,7 +2149,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       8
@@ -2166,7 +2166,7 @@ var catalogue = [
     "keywords": "Show the tray menu popout when hovering"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       9
@@ -2183,7 +2183,7 @@ var catalogue = [
     "keywords": "Show a details popout when hovering the status icons"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       10
@@ -2200,7 +2200,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       10
@@ -2217,7 +2217,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       10
@@ -2234,7 +2234,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       2,
       10
@@ -2251,7 +2251,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [],
     "path": [
       "Panels"
@@ -2263,7 +2263,7 @@ var catalogue = [
     "keywords": "OSD indicator on the right screen edge volume brightness microphone slider"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       11
     ],
@@ -2278,7 +2278,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       11
     ],
@@ -2293,7 +2293,7 @@ var catalogue = [
     "keywords": "Reveal appear when the cursor reaches the screen edge наведение курсор"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       11
     ],
@@ -2308,7 +2308,7 @@ var catalogue = [
     "keywords": "Left right side screen edge лево право сторона ориентация край"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       11
     ],
@@ -2323,7 +2323,7 @@ var catalogue = [
     "keywords": "Milliseconds auto hide time the indicator disappears"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       11
     ],
@@ -2338,7 +2338,7 @@ var catalogue = [
     "keywords": "Brightness control bar in the indicator"
   },
   {
-    "page": 4,
+    "page": 5,
     "subpages": [
       11
     ],
@@ -2353,7 +2353,7 @@ var catalogue = [
     "keywords": "Input volume control bar in the indicator"
   },
   {
-    "page": 5,
+    "page": 6,
     "subpages": [],
     "path": [
       "Apps"
@@ -2365,7 +2365,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 5,
+    "page": 6,
     "subpages": [
       1
     ],
@@ -2380,7 +2380,7 @@ var catalogue = [
     "keywords": "Browse installed apps, set favourites and hidden"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2392,7 +2392,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2407,7 +2407,7 @@ var catalogue = [
     "keywords": "Notifications, toasts, timeouts"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2419,7 +2419,7 @@ var catalogue = [
     "keywords": "How often the media position updates (ms)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2431,7 +2431,7 @@ var catalogue = [
     "keywords": "CPU, memory and GPU update interval (seconds)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2443,7 +2443,7 @@ var catalogue = [
     "keywords": "How often available networks are rescanned (seconds)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2455,7 +2455,7 @@ var catalogue = [
     "keywords": "Source used to fetch synced lyrics"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2467,7 +2467,7 @@ var catalogue = [
     "keywords": "Preferred media player when several are open"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2479,7 +2479,7 @@ var catalogue = [
     "keywords": "Amount the volume changes per scroll (%)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2491,7 +2491,7 @@ var catalogue = [
     "keywords": "Amount the brightness changes per scroll (%)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2503,7 +2503,7 @@ var catalogue = [
     "keywords": "Upper limit for output volume (%)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2515,7 +2515,7 @@ var catalogue = [
     "keywords": "Number of bars in the audio visualisers"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2527,7 +2527,7 @@ var catalogue = [
     "keywords": "Derive theme mode and variant from the wallpaper"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [],
     "path": [
       "Services"
@@ -2539,7 +2539,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2554,7 +2554,7 @@ var catalogue = [
     "keywords": "Whether notifications appear over fullscreen apps"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2569,7 +2569,7 @@ var catalogue = [
     "keywords": "Dismiss notifications after their timeout"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2584,7 +2584,7 @@ var catalogue = [
     "keywords": "Show notifications expanded by default"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2599,7 +2599,7 @@ var catalogue = [
     "keywords": "Time before a notification dismisses (ms)"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2614,7 +2614,7 @@ var catalogue = [
     "keywords": "Notifications shown per group before collapsing"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2629,7 +2629,7 @@ var catalogue = [
     "keywords": "Maximum number of toasts shown at once"
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2644,7 +2644,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2659,7 +2659,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2674,7 +2674,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2689,7 +2689,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2704,7 +2704,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2719,7 +2719,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2734,7 +2734,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2749,7 +2749,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2764,7 +2764,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 6,
+    "page": 7,
     "subpages": [
       1
     ],
@@ -2779,7 +2779,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2791,7 +2791,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2803,7 +2803,7 @@ var catalogue = [
     "keywords": "The language used in the shell UI"
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2815,7 +2815,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2827,7 +2827,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2839,7 +2839,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2851,7 +2851,7 @@ var catalogue = [
     "keywords": "Enter a name and select a city from the results"
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2863,7 +2863,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2875,7 +2875,7 @@ var catalogue = [
     "keywords": "Units for weather temperatures"
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2887,7 +2887,7 @@ var catalogue = [
     "keywords": "Units for CPU and GPU temperatures"
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2899,7 +2899,7 @@ var catalogue = [
     "keywords": "Units for data sizes and network speeds"
   },
   {
-    "page": 7,
+    "page": 8,
     "subpages": [],
     "path": [
       "Language & region"
@@ -2911,7 +2911,7 @@ var catalogue = [
     "keywords": "How times are shown across the shell"
   },
   {
-    "page": 8,
+    "page": 9,
     "subpages": [],
     "path": [
       "Keyboard shortcuts"
@@ -2923,7 +2923,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -2935,7 +2935,7 @@ var catalogue = [
     "keywords": "power sleep lock battery hibernation сон блокировка питание батарея гибернация профиль безопасности"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -2947,7 +2947,7 @@ var catalogue = [
     "keywords": "профиль питания энергосбережение производительность balanced performance saver"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -2959,7 +2959,7 @@ var catalogue = [
     "keywords": "блокировать перед сном lock sleep"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -2971,7 +2971,7 @@ var catalogue = [
     "keywords": "звук музыка воспроизведение audio inhibit"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -2983,7 +2983,7 @@ var catalogue = [
     "keywords": "зарядка подзарядка charging inhibit"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -2995,7 +2995,7 @@ var catalogue = [
     "keywords": "таймауты сна idle бездействие таймеры timers гибернация suspend перезагрузка reboot выключение poweroff shutdown logout выход"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -3007,7 +3007,7 @@ var catalogue = [
     "keywords": "экран блокировки отпечаток пальца howdy лицо fingerprint"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [],
     "path": [
       "Power & security"
@@ -3019,7 +3019,7 @@ var catalogue = [
     "keywords": "батарея предупреждения заряд battery warning"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       1
     ],
@@ -3034,7 +3034,7 @@ var catalogue = [
     "keywords": "таймаут секунды seconds idle"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       1
     ],
@@ -3049,7 +3049,7 @@ var catalogue = [
     "keywords": "действие бездействие idle lock suspend"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       1
     ],
@@ -3064,7 +3064,7 @@ var catalogue = [
     "keywords": "возврат активность return unlock dpms"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       1
     ],
@@ -3079,7 +3079,7 @@ var catalogue = [
     "keywords": "добавить таймаут новый"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       2
     ],
@@ -3094,7 +3094,7 @@ var catalogue = [
     "keywords": "обои wallpaper фон background"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       2
     ],
@@ -3109,7 +3109,7 @@ var catalogue = [
     "keywords": "уведомления notifications скрыть"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       2
     ],
@@ -3124,7 +3124,7 @@ var catalogue = [
     "keywords": "отпечаток пальца fingerprint сканер"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       2
     ],
@@ -3139,7 +3139,7 @@ var catalogue = [
     "keywords": "лицо howdy face распознавание"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       3
     ],
@@ -3154,7 +3154,7 @@ var catalogue = [
     "keywords": "критический заряд гибернация critical hibernate"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       3
     ],
@@ -3169,7 +3169,7 @@ var catalogue = [
     "keywords": "уровни предупреждения warning levels заряд"
   },
   {
-    "page": 9,
+    "page": 10,
     "subpages": [
       3
     ],
@@ -3184,7 +3184,7 @@ var catalogue = [
     "keywords": "добавить уровень предупреждение"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3196,7 +3196,7 @@ var catalogue = [
     "keywords": "game mode gaming games игра игровой режим производительность performance tearing рывки"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3208,7 +3208,7 @@ var catalogue = [
     "keywords": "effects эффекты отключать disable"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3220,7 +3220,7 @@ var catalogue = [
     "keywords": "animations анимации отключить"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3232,7 +3232,7 @@ var catalogue = [
     "keywords": "blur размытие"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3244,7 +3244,7 @@ var catalogue = [
     "keywords": "shadows тени"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3256,7 +3256,7 @@ var catalogue = [
     "keywords": "gaps borders отступы рамки"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3268,7 +3268,7 @@ var catalogue = [
     "keywords": "rounding скругление углы"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3280,7 +3280,7 @@ var catalogue = [
     "keywords": "wobble дрожание окон"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3292,7 +3292,7 @@ var catalogue = [
     "keywords": "motion blur размытие движения"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3304,7 +3304,7 @@ var catalogue = [
     "keywords": "tearing разрыв кадров низкая задержка latency"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3316,7 +3316,7 @@ var catalogue = [
     "keywords": "auto enable авто включение автоматически"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3328,7 +3328,7 @@ var catalogue = [
     "keywords": "fullscreen фуллскрин полноэкранное приложение"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3340,7 +3340,7 @@ var catalogue = [
     "keywords": "notify toast уведомления тосты авто включение автовключение"
   },
   {
-    "page": 10,
+    "page": 11,
     "subpages": [],
     "path": [
       "Game mode"
@@ -3352,7 +3352,7 @@ var catalogue = [
     "keywords": "add rule правило класс окна window class"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3364,7 +3364,7 @@ var catalogue = [
     "keywords": "mouse pointer мышь указатель курсор cursor тачпад touchpad"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3376,7 +3376,7 @@ var catalogue = [
     "keywords": "sensitivity чувствительность скорость мыши pointer speed ускорение"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3388,7 +3388,7 @@ var catalogue = [
     "keywords": "acceleration ускорение адаптивное adaptive плоское flat accel profile"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3400,7 +3400,7 @@ var catalogue = [
     "keywords": "invert scrolling обратная прокрутка natural scroll natural_scroll инверсия колеса"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3412,7 +3412,7 @@ var catalogue = [
     "keywords": "scroll speed скорость прокрутки scroll factor колесо wheel"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3424,7 +3424,7 @@ var catalogue = [
     "keywords": "swap buttons левша left handed поменять кнопки кнопки мыши"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3436,7 +3436,7 @@ var catalogue = [
     "keywords": "focus follows pointer фокус за курсором follow mouse follow_mouse откреплённый detached отдельный separate"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3448,7 +3448,7 @@ var catalogue = [
     "keywords": "cursor size размер курсора размер указателя pixels пиксели XCURSOR_SIZE"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3460,7 +3460,7 @@ var catalogue = [
     "keywords": "cursor theme тема курсора тема указателя иконки icon theme XCURSOR_THEME"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3472,7 +3472,7 @@ var catalogue = [
     "keywords": "hide pointer скрыть курсор спрятать курсор inactive timeout прятать"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3484,7 +3484,7 @@ var catalogue = [
     "keywords": "touchpad invert scrolling тачпад обратная прокрутка пальцы natural scroll"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3496,7 +3496,7 @@ var catalogue = [
     "keywords": "tap to click касание тап тачпад touchpad тапнуть"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3508,7 +3508,7 @@ var catalogue = [
     "keywords": "disable while typing отключать при наборе печати тачпад touchpad"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3520,7 +3520,7 @@ var catalogue = [
     "keywords": "touchpad scroll speed скорость прокрутки тачпада scroll factor"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3532,7 +3532,7 @@ var catalogue = [
     "keywords": "touchpad gesture swipe scroll жест тачпада свайп прокрутка горизонтальный"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3544,7 +3544,7 @@ var catalogue = [
     "keywords": "touchpad gesture fingers scroll пальцы жест тачпада прокрутка"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3556,7 +3556,7 @@ var catalogue = [
     "keywords": "touchpad gesture swipe workspaces жест тачпада свайп рабочие столы вертикальный"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3568,7 +3568,7 @@ var catalogue = [
     "keywords": "touchpad gesture fingers workspace пальцы жест тачпада рабочие столы"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3580,7 +3580,7 @@ var catalogue = [
     "keywords": "touchpad gesture swipe overview жест тачпада свайп обзор"
   },
   {
-    "page": 11,
+    "page": 12,
     "subpages": [],
     "path": [
       "Mouse & pointer"
@@ -3592,7 +3592,7 @@ var catalogue = [
     "keywords": "touchpad gesture fingers overview пальцы жест тачпада обзор"
   },
   {
-    "page": 12,
+    "page": 13,
     "subpages": [],
     "path": [
       "About"
@@ -3604,7 +3604,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3616,7 +3616,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3628,7 +3628,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3640,7 +3640,7 @@ var catalogue = [
     "keywords": "Prepare the update again Download release background build"
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3652,7 +3652,7 @@ var catalogue = [
     "keywords": "Save your work. Installation ends the Hyprland session."
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3664,7 +3664,7 @@ var catalogue = [
     "keywords": ""
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3676,7 +3676,7 @@ var catalogue = [
     "keywords": "Check stable releases at startup and every six hours."
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3688,7 +3688,7 @@ var catalogue = [
     "keywords": "Show a small notification once for each new version."
   },
   {
-    "page": 13,
+    "page": 14,
     "subpages": [],
     "path": [
       "Updates"
@@ -3698,7 +3698,187 @@ var catalogue = [
     "target": "",
     "match": "Open release on GitHub",
     "keywords": ""
-  }
+  },
+{
+  "page": 1,
+  "subpages": [],
+  "path": [
+    "Displays"
+  ],
+  "label": "Displays",
+  "context": "",
+  "target": "",
+  "match": "",
+  "keywords": "monitor display screen output monitors монитор мониторы экран дисплей"
+},
+{
+  "page": 1,
+  "subpages": [],
+  "path": [
+    "Displays"
+  ],
+  "label": "Arrangement",
+  "context": "",
+  "target": "",
+  "match": "Arrangement",
+  "keywords": "layout position move monitors расположение позиция порядок мониторов перетащить"
+},
+{
+  "page": 1,
+  "subpages": [],
+  "path": [
+    "Displays"
+  ],
+  "label": "Arrange automatically",
+  "context": "",
+  "target": "",
+  "match": "Arrange automatically",
+  "keywords": "auto layout reset align row автоматически разместить выровнять ряд сброс"
+},
+{
+  "page": 1,
+  "subpages": [],
+  "path": [
+    "Displays"
+  ],
+  "label": "Night light",
+  "context": "",
+  "target": "",
+  "match": "Night light",
+  "keywords": "night blue light filter eye comfort night light г ноч ночной режим синий фильтр глаза температура kelvin"
+},
+{
+  "page": 1,
+  "subpages": [],
+  "path": [
+    "Displays"
+  ],
+  "label": "Filter blue light",
+  "context": "",
+  "target": "",
+  "match": "Filter blue light",
+  "keywords": "hyprsunset warm evening f.lux flux фильтр синего света тёплый вечер"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Resolution"
+  ],
+  "label": "Resolution",
+  "context": "",
+  "target": "",
+  "match": "Resolution",
+  "keywords": "mode display разрешение режим экрана"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Refresh rate"
+  ],
+  "label": "Refresh rate",
+  "context": "",
+  "target": "",
+  "match": "Refresh rate",
+  "keywords": "hz hertz частота обновления герц гц"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Scale"
+  ],
+  "label": "Scale",
+  "context": "",
+  "target": "",
+  "match": "Scale",
+  "keywords": "scaling dpi масштаб масштабирование"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Orientation"
+  ],
+  "label": "Orientation",
+  "context": "",
+  "target": "",
+  "match": "Orientation",
+  "keywords": "rotate rotation portrait landscape поворот ориентация портретный альбомный"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Adaptive sync"
+  ],
+  "label": "Adaptive sync",
+  "context": "",
+  "target": "",
+  "match": "Adaptive sync",
+  "keywords": "vrr freesync g-sync refresh rate variable adaptive sync частота адаптивная синхронизация кадров"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "HDR"
+  ],
+  "label": "HDR",
+  "context": "",
+  "target": "",
+  "match": "HDR",
+  "keywords": "hdr 10-bit colour depth цвет глубина цвета"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Show panels on this screen"
+  ],
+  "label": "Show panels on this screen",
+  "context": "",
+  "target": "",
+  "match": "Show panels on this screen",
+  "keywords": "taskbar wallpaper popups shell панель обои на экране мониторе"
+},
+{
+  "page": 1,
+  "subpages": [
+    1
+  ],
+  "path": [
+    "Displays",
+    "Primary display"
+  ],
+  "label": "Primary display",
+  "context": "",
+  "target": "",
+  "match": "Primary display",
+  "keywords": "main default monitor cursor login основной дисплей главный экран курсор вход логин"
+}
 ];
 // End catalogue
 
