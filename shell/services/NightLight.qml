@@ -17,6 +17,7 @@ Singleton {
 
     readonly property bool enabled: GlobalConfig.display.nightLightEnabled
     readonly property int temperature: GlobalConfig.display.nightLightTemperature
+    readonly property int defaultTemperature: 4500
 
     readonly property bool scheduleEnabled: GlobalConfig.display.nightLightScheduleEnabled
     readonly property string startTime: GlobalConfig.display.nightLightStartTime
@@ -52,6 +53,10 @@ Singleton {
         const normal = normalizeTime(value);
         if (normal)
             GlobalConfig.display.nightLightEndTime = normal;
+    }
+
+    function resetTemperature(): void {
+        GlobalConfig.display.nightLightTemperature = defaultTemperature;
     }
 
     // Exposed for the integration test: the boundary rules do not depend on

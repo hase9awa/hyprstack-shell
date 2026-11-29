@@ -144,7 +144,8 @@ Hyprland их применяет служебный `hypr-user.lua`. Настр�
 22:00–07:00, интервал может пересекать полночь). Ключи
 `nightLightEnabled`, `nightLightTemperature`, `nightLightScheduleEnabled`,
 `nightLightStartTime` и `nightLightEndTime` хранятся глобально в
-`shell.json` (объект `display`).
+`shell.json` (объект `display`). Ползунок температуры и кнопка сброса к
+4500 K доступны сразу, без включения фильтра.
 Яркость встроенного экрана управляется через системную подсветку,
 внешнего — через DDC/CI.
 

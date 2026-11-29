@@ -76,6 +76,25 @@ ShellRoot {
             return NightLight.scheduledAt(value);
         }
 
+        function setNightTemperature(value: int): void {
+            GlobalConfig.display.nightLightTemperature = value;
+        }
+
+        function nightResetState(): string {
+            const button = findItem(nexus, "nightLightResetTemperature");
+            return JSON.stringify({
+                found: button !== null,
+                visible: button !== null && button.visible,
+                disabled: button === null || button.disabled
+            });
+        }
+
+        function clickNightTemperatureReset(): void {
+            const button = findItem(nexus, "nightLightResetTemperature");
+            if (button)
+                button.clicked(null);
+        }
+
         function autoArrange(): void {
             Monitors.autoArrange();
         }
@@ -148,6 +167,8 @@ ShellRoot {
                 nightLight: {
                     available: NightLight.available,
                     enabled: NightLight.enabled,
+                    temperature: NightLight.temperature,
+                    defaultTemperature: NightLight.defaultTemperature,
                     scheduleEnabled: NightLight.scheduleEnabled,
                     startTime: NightLight.startTime,
                     endTime: NightLight.endTime,

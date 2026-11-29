@@ -7668,6 +7668,10 @@ msgid "To"
 msgstr "По"
 
 #: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Reset temperature"
+msgstr "Сбросить температуру"
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
 msgctxt "display"
 msgid "Disabled"
 msgstr "Отключён"

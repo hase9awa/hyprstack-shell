@@ -317,6 +317,17 @@ def main():
         assert ipc("nightSliderVisible") == str(state["nightLight"]["available"]).lower()
         print("PASS: temperature slider is available before enabling the filter", flush=True)
 
+        if state["nightLight"]["available"]:
+            ipc("setNightTemperature", "3000")
+            wait(lambda: status()["nightLight"]["temperature"] == 3000, "temperature changed")
+            reset_state = json.loads(ipc("nightResetState"))
+            assert reset_state["found"] and reset_state["visible"] and not reset_state["disabled"], reset_state
+            ipc("clickNightTemperatureReset")
+            wait(lambda: status()["nightLight"]["temperature"] == 4500, "temperature reset")
+            wait(lambda: stored_display().get("nightLightTemperature") == 4500, "temperature reset stored")
+            assert json.loads(ipc("nightResetState"))["disabled"] is True
+            print("PASS: temperature reset button restores the default", flush=True)
+
         # Schedule is independent of the manual switch and may cross midnight.
         ipc("setNightLight", "false", "true", "22:00", "07:00")
         wait(lambda: status()["nightLight"]["scheduleEnabled"] is True, "night schedule enabled")

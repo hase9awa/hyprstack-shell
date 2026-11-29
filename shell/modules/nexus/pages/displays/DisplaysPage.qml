@@ -132,12 +132,22 @@ PageBase {
         SliderRow {
             objectName: "nightLightTemperatureRow"
             visible: NightLight.available
-            last: true
             icon: "brightness_6"
             label: Tr.tr("Temperature")
             valueLabel: `${GlobalConfig.display.nightLightTemperature} K`
             value: Math.max(0, Math.min(1, (6500 - GlobalConfig.display.nightLightTemperature) / (6500 - 2500)))
             onMoved: v => GlobalConfig.display.nightLightTemperature = Math.round(6500 - v * (6500 - 2500))
+        }
+
+        RowButton {
+            objectName: "nightLightResetTemperature"
+            visible: NightLight.available
+            last: true
+            icon: "restart_alt"
+            text: Tr.tr("Reset temperature")
+            subtext: `${NightLight.defaultTemperature} K`
+            disabled: GlobalConfig.display.nightLightTemperature === NightLight.defaultTemperature
+            onClicked: NightLight.resetTemperature()
         }
     }
 }

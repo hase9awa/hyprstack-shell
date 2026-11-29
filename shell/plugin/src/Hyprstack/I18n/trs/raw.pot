@@ -6520,6 +6520,10 @@ msgid "To"
 msgstr ""
 
 #: modules/nexus/pages/displays/DisplaysPage.qml
+msgid "Reset temperature"
+msgstr ""
+
+#: modules/nexus/pages/displays/DisplaysPage.qml
 msgctxt "display"
 msgid "Disabled"
 msgstr ""
