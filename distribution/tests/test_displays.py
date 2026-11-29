@@ -238,6 +238,18 @@ def main():
         wait(lambda: output("WAYLAND-1")["y"] == 0, "offset reverted")
         print("PASS: manual placement pins the other screens", flush=True)
 
+        # Shift while dragging is the exact-placement mode: a 7 px nudge must
+        # stay at 647 instead of snapping back to the neighbour's edge at 640.
+        # The same motion without Shift still magnetises.
+        ipc("back")
+        wait(lambda: status().get("subpages") == [], "back to displays page")
+        ipc("dragMonitor", "PANEL-2", "7", "0", "true")
+        wait(lambda: output("PANEL-2")["x"] == 647, "Shift drag exact position")
+        print("PASS: Shift drag places the screen exactly", flush=True)
+        ipc("dragMonitor", "PANEL-2", "-7", "0", "false")
+        wait(lambda: output("PANEL-2")["x"] == 640, "ordinary drag snaps")
+        print("PASS: ordinary drag still magnetises", flush=True)
+
         ipc("apply", "WAYLAND-1", '{"transform":1}')
         wait(lambda: output("WAYLAND-1")["transform"] == 1, "transform applied")
         print("PASS: orientation applied", flush=True)

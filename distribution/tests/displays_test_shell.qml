@@ -68,6 +68,18 @@ ShellRoot {
             Monitors.autoArrange();
         }
 
+        // Exercises the same path as a mouse drag: beginDrag/updateDrag/endDrag,
+        // with the pointer's modifier flags supplied explicitly. dx/dy are in
+        // logical pixels so the test does not depend on the canvas zoom level.
+        function dragMonitor(name: string, dx: string, dy: string, precise: string): void {
+            const layout = findItem(nexus, "monitorLayout");
+            if (!layout) return;
+            const p = layout.positionOf(name);
+            layout.beginDrag(name, p.x, p.y);
+            layout.updateDrag(Qt.point(parseFloat(dx) * layout.k, parseFloat(dy) * layout.k), precise === "true" ? Qt.ShiftModifier : 0);
+            layout.endDrag();
+        }
+
         function findItem(item: var, name: string): var {
             if (item.objectName === name) return item;
             for (const child of item.children ?? []) {

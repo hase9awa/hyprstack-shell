@@ -7616,8 +7616,8 @@ msgid "Arrangement"
 msgstr "Расположение"
 
 #: modules/nexus/pages/displays/DisplaysPage.qml
-msgid "Drag screens to move them. Arrow keys nudge the focused screen, hold Shift for 1 px steps."
-msgstr "Перетаскивайте экраны мышью. Стрелки сдвигают выбранный экран, с Shift — по 1 пикселю."
+msgid "Drag screens to move them; hold Shift for exact placement. Arrow keys nudge the focused screen, Shift gives 1 px steps."
+msgstr "Перетаскивайте экраны мышью; с зажатым Shift экран встанет точно под курсором. Стрелки сдвигают выбранный экран, с Shift — по 1 пикселю."
 
 #: modules/nexus/pages/displays/DisplaysPage.qml
 msgid "Arrange automatically"

@@ -39,7 +39,7 @@ PageBase {
         StyledText {
             Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.small
-            text: Tr.tr("Drag screens to move them. Arrow keys nudge the focused screen, hold Shift for 1 px steps.")
+            text: Tr.tr("Drag screens to move them; hold Shift for exact placement. Arrow keys nudge the focused screen, Shift gives 1 px steps.")
             color: Colours.palette.m3outline
             font: Tokens.font.label.small
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere

@@ -8,9 +8,12 @@ import qs.services
 // Arrangement canvas: drag screens with the mouse, nudge them with the arrow
 // keys. Placement is free in both axes; edges magnetise to their neighbours
 // within snapPx of canvas pixels (GNOME/KDE style), so screens end up in a
-// row or column without ever overlapping.
+// row or column without ever overlapping. Holding Shift while dragging turns
+// the magnetism off and places the screen exactly under the cursor.
 StyledRect {
     id: root
+
+    objectName: "monitorLayout"
 
     // Selection lives on the canvas, not on a delegate: the repeater only
     // rebuilds when outputs appear or disappear, and focus must survive that.
@@ -294,15 +297,21 @@ StyledRect {
         focusedName = name;
     }
 
-    function updateDrag(delta: point): void {
+    function updateDrag(delta: point, modifiers: int): void {
         if (!dragging)
             return;
-        const raw = Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k);
+        let raw = Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k);
         // Position the camera first so the preview is evaluated in the frame
-        // the user actually sees, then magnetise in that same frame.
+        // the user actually sees, then place it in that same frame.
         dragTarget = raw;
         keepInCanvas();
-        dragTarget = magnetise(Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k), drag.name);
+        raw = Qt.point(drag.sx + delta.x / k, drag.sy + delta.y / k);
+        // Shift is the precise mode: no edge magnetism, 1 logical px steps.
+        // Read the modifiers from the pointer event so it works even while the
+        // canvas itself has no keyboard focus.
+        dragTarget = modifiers & Qt.ShiftModifier
+            ? Qt.point(Math.round(raw.x), Math.round(raw.y))
+            : magnetise(raw, drag.name);
     }
 
     function endDrag(): void {
@@ -503,7 +512,7 @@ StyledRect {
                 cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onTranslationChanged: {
                     if (active)
-                        root.updateDrag(translation);
+                        root.updateDrag(translation, drag.point.modifiers);
                 }
                 onActiveChanged: {
                     if (active) {
