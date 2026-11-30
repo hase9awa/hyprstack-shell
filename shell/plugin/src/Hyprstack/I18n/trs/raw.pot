@@ -6540,6 +6540,10 @@ msgid "Logical resolution: %1×%2"
 msgstr ""
 
 #: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Managed by your Hyprland configuration"
+msgstr ""
+
+#: modules/nexus/pages/displays/MonitorPage.qml
 msgid "Use this output"
 msgstr ""
 

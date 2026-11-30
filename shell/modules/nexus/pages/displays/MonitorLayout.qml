@@ -275,6 +275,8 @@ StyledRect {
     }
 
     function beginDrag(name: string, startX: real, startY: real): void {
+        if (!Monitors.canConfigure(name))
+            return;
         drag = {
             name: name,
             sx: startX,
@@ -348,7 +350,7 @@ StyledRect {
     }
 
     function nudge(dx: real, dy: real): void {
-        if (!focusedName || dragging)
+        if (!Monitors.canConfigure(focusedName) || dragging)
             return;
         const cur = positionOf(focusedName);
         moveTo(focusedName, cur.x + dx, cur.y + dy);
@@ -515,6 +517,7 @@ StyledRect {
             DragHandler {
                 id: drag
 
+                enabled: Monitors.canConfigure(rect.modelData)
                 target: null
                 // DragHandler is a MultiPointHandler since Qt 6.12; pin the
                 // point count so one mouse press is always enough to drag.

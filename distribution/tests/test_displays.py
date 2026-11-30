@@ -34,7 +34,8 @@ def main():
     assert "drag.point" not in layout_source, "use drag.centroid instead of drag.point"
     qs = os.environ.get("HYPRSTACK_TEST_QS", "qs")
     parent = dict(os.environ)
-    base = Path(tempfile.mkdtemp(prefix="hs-disp-"))
+    # Leave room for the instance signature and hyprsunset's Unix socket name.
+    base = Path(tempfile.mkdtemp(prefix="hsd-"))
     print("Artifacts:", base, flush=True)
     runtime, home = base / "r", base / "home"
     runtime.mkdir(mode=0o700)
@@ -43,11 +44,11 @@ def main():
     prefs = config / "hyprstack"
     prefs.mkdir(parents=True)
     shutil.copytree(SOURCE / "assets/hyprland/config", config / "hypr")
+    user_config = prefix / "share/hyprstack/defaults/hyprstack/hypr-user.lua"
     (prefs / "hypr-user.lua").write_text(
-        'dofile(' + json.dumps(str(SOURCE / "assets/hyprland/layouts.lua")) + ')\n'
         'hl.monitor({output="",mode="1280x800@60",position="0x0",scale=1})\n'
         'hl.config({input={follow_mouse=0},cursor={no_warps=true}})\n'
-        'dofile(' + json.dumps(str(SOURCE / "assets/hyprland/displays.lua")) + ')\n')
+        'dofile(' + json.dumps(str(user_config)) + ')\n')
     shell = base / "shell"
     shell.mkdir()
     for name in ["services", "components", "modules", "assets", "utils"]:
@@ -148,7 +149,8 @@ def main():
             if k.startswith("XDG_") or k in ["HOME", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
                                              "DBUS_SYSTEM_BUS_ADDRESS"]]], env=env, check=True)
         launch([qs, "--path", str(shell), "--no-duplicate", "--no-color"], "shell")
-        wait(lambda: len(status().get("outputs") or []) == 1, "shell startup")
+        wait(lambda: len(status().get("outputs") or []) == 1 and status().get("manualOutputs") == [],
+             "shell startup")
         first = output("WAYLAND-1")
         assert first and first["width"] == 1280 and first["scale"] == 1, first
         parsed = status()["parsedMode"]
@@ -283,6 +285,7 @@ def main():
         wait(lambda: stored_file("PANEL-2").get("disabled") is True, "disabled stored")
         ipc("apply", "PANEL-2", '{"disabled":false}')
         wait(lambda: not output("PANEL-2")["disabled"], "output re-enabled")
+        wait(lambda: stored_file("PANEL-2").get("disabled") is False, "output re-enabled on disk")
         assert output("PANEL-2")["x"] == 640, output("PANEL-2")
         print("PASS: disabling and re-enabling restores the stored settings", flush=True)
 
@@ -365,19 +368,58 @@ def main():
 
         ipc("setNightLight", "true", "false", "22:00", "07:00")
         wait(lambda: status()["nightLight"]["active"] is True, "forced night light active")
+        if state["nightLight"]["available"]:
+            def sunset(*args):
+                try:
+                    return ctl("hyprsunset", *args)
+                except subprocess.CalledProcessError:
+                    return ""
+
+            wait(lambda: sunset("temperature") == "4500" and sunset("identity", "get") == "false",
+                 "hyprsunset applies night light")
+            for temperature in (3900, 4100, 3300):
+                ipc("setNightTemperature", str(temperature))
+            wait(lambda: sunset("temperature") == "3300", "hyprsunset applies the latest temperature")
         ipc("setNightLight", "false", "false", "22:00", "07:00")
         wait(lambda: status()["nightLight"]["active"] is False, "night light reset")
+        if state["nightLight"]["available"]:
+            wait(lambda: sunset("identity", "get") == "true", "hyprsunset resets the colour matrix")
         print("PASS: forced night light still works without a schedule", flush=True)
 
         # An extreme drag used to pan the camera until no monitor was visible;
         # the clamped target must still leave every rect inside the field.
         ipc("back")
         wait(lambda: status().get("subpages") == [], "back to displays page")
+        wait(lambda: len(json.loads(ipc("layoutRects"))) == 2, "both displays drawn before far drag")
+        before_drag = stored_file("PANEL-2")
         ipc("dragMonitor", "PANEL-2", "100000", "100000", "false")
+        wait(lambda: stored_file("PANEL-2") != before_drag, "far drag stored")
+        wait(lambda: len(json.loads(ipc("layoutRects"))) == 2, "both displays drawn after far drag")
         rects = json.loads(ipc("layoutRects"))
-        assert len(rects) == 2, rects
         assert all(-10 <= r["x"] < 2000 and -10 <= r["y"] < 1000 for r in rects), rects
         print("PASS: far drag keeps every monitor inside the canvas", flush=True)
+
+        # Manual rules override saved geometry, and stay in effect when the
+        # shell edits another output or tries to arrange every display.
+        (prefs / "monitors.lua").write_text(
+            'hl.monitor({output="PANEL-2",mode="1280x800@60",position="640x0",scale=1,'
+            'sdr_max_luminance=350,vrr=1})\n')
+        ctl("reload")
+        wait(lambda: status().get("manualOutputs") == ["PANEL-2"], "manual rule discovered")
+        wait(lambda: output("PANEL-2")["x"] == 640 and output("PANEL-2")["white"] == 350,
+             "manual rule applied")
+        saved = stored_file("PANEL-2")
+        ipc("apply", "PANEL-2", '{"scale":2}')
+        ipc("autoArrange")
+        ctl("eval", 'hyprstack_displays.apply({output="PANEL-2",sdr_max_luminance=80})')
+        ipc("apply", "WAYLAND-1", '{"x":0,"y":30,"autoPosition":false}')
+        wait(lambda: output("WAYLAND-1")["y"] == 30, "another output moves")
+        ipc("apply", "WAYLAND-1", '{"x":630,"y":0,"autoPosition":false}')
+        time.sleep(.3)
+        assert output("WAYLAND-1")["x"] == 0, "a manual monitor must stay clear"
+        assert output("PANEL-2")["x"] == 640 and output("PANEL-2")["white"] == 350
+        assert stored_file("PANEL-2") == saved
+        print("PASS: runtime edits and auto-arrange preserve manual monitor rules", flush=True)
 
         log = (base / "shell.log").read_text()
         errors = [line for line in log.splitlines()

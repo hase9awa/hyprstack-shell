@@ -16,6 +16,7 @@ PageBase {
 
     readonly property var output: Monitors.output(nState.selectedMonitor) ?? Monitors.outputs.find(o => !o.disabled) ?? Monitors.outputs[0] ?? null
     readonly property var record: output ? Monitors.recordFor(output.name) : null
+    readonly property bool canConfigure: Monitors.canConfigure(output?.name ?? "")
     readonly property var modes: {
         const parsed = [];
         for (const mode of output?.availableModes ?? []) {
@@ -87,12 +88,17 @@ PageBase {
             text: root.output?.name ?? ""
         }
 
+        SectionHeader {
+            visible: Monitors.manualOutputs?.includes(root.output?.name) === true
+            text: Tr.tr("Managed by your Hyprland configuration")
+        }
+
         ToggleRow {
             first: true
             text: Tr.trCtx("Enabled", "toggle label")
             subtext: Tr.tr("Use this output")
             checked: root.output !== null && !root.output.disabled
-            enabled: root.output !== null && (root.output.disabled || root.enabledCount > 1)
+            enabled: root.canConfigure && (root.output.disabled || root.enabledCount > 1)
             onToggled: Monitors.apply(root.output.name, {
                 disabled: !checked
             })
@@ -114,6 +120,7 @@ PageBase {
 
         SelectRow {
             visible: !root.output?.disabled
+            enabled: root.canConfigure
             first: true
             label: Tr.tr("Resolution")
             menuItems: resolutionItems.instances
@@ -141,6 +148,7 @@ PageBase {
 
         SelectRow {
             visible: !root.output?.disabled
+            enabled: root.canConfigure
             label: Tr.tr("Refresh rate")
             menuItems: rateItems.instances
             active: menuItems.find(i => Math.abs(i.value - root.currentRate) < 0.05) ?? null
@@ -163,6 +171,7 @@ PageBase {
 
         SelectRow {
             visible: !root.output?.disabled
+            enabled: root.canConfigure
             last: true
             label: Tr.tr("Scale")
             subtext: root.logicalSizeText || Tr.tr("Size of interface elements on this screen")
@@ -194,6 +203,7 @@ PageBase {
 
         SelectRow {
             visible: !root.output?.disabled
+            enabled: root.canConfigure
             first: true
             last: true
             label: Tr.tr("Orientation")
@@ -242,6 +252,7 @@ PageBase {
 
         SelectRow {
             visible: root.vrrCapable && !root.output?.disabled
+            enabled: root.canConfigure
             first: true
             last: true
             label: Tr.tr("Adaptive sync")
@@ -291,6 +302,7 @@ PageBase {
 
         ToggleRow {
             visible: root.output?.hardwareDetails?.hdr === true && !root.output?.disabled
+            enabled: root.canConfigure
             first: true
             last: true
             text: "HDR"

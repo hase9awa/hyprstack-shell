@@ -88,30 +88,29 @@ Singleton {
             probeProcess.running = true;
     }
 
-    // Pushes the current config state to hyprsunset. Safe to call often:
-    // commands are queued only while a run is in flight.
+    readonly property string requestedTemperature: active ? String(temperature) : ""
+    property string sentTemperature: ""
+    property bool filterApplied: false
+    property bool launchAttempted: false
+    property int attempts: 0
+
     function sync(): void {
         if (!available)
             return;
-        if (active) {
-            if (!daemon.running) {
-                pendingSync = true;
-                daemon.running = true;
-                return;
-            }
-            sendTemperature();
-        } else if (daemon.running && !reset.running) {
-            reset.running = true;
-        }
+        attempts = 8;
+        launchAttempted = false;
+        applyTimer.restart();
     }
 
-    property bool pendingSync: false
-
-    function sendTemperature(): void {
-        if (temperatureProcess.running)
+    function applyPending(): void {
+        if (control.running || attempts === 0 || (!active && !filterApplied && !daemon.running))
             return;
-        temperatureProcess.command = ["hyprctl", "hyprsunset", "temperature", String(temperature)];
-        temperatureProcess.running = true;
+        --attempts;
+        sentTemperature = requestedTemperature;
+        control.command = sentTemperature
+            ? ["hyprctl", "hyprsunset", "temperature", sentTemperature]
+            : ["hyprctl", "hyprsunset", "identity"];
+        control.running = true;
     }
 
     Component.onCompleted: {
@@ -137,6 +136,13 @@ Singleton {
         onTriggered: root.updateSchedule()
     }
 
+    Timer {
+        id: applyTimer
+
+        interval: 120
+        onTriggered: root.applyPending()
+    }
+
     Process {
         id: probeProcess
 
@@ -151,24 +157,30 @@ Singleton {
 
     Process {
         id: daemon
+    }
 
-        command: ["hyprsunset"]
-        onExited: root.pendingSync = false
-        onStarted: if (root.pendingSync) {
-            root.pendingSync = false;
-            Qt.callLater(root.sendTemperature);
+    Process {
+        id: control
+
+        stdout: StdioCollector {
+            id: reply
         }
-    }
 
-    Process {
-        id: temperatureProcess
-
-        onExited: root.pendingSync = false
-    }
-
-    Process {
-        id: reset
-
-        command: ["hyprctl", "hyprsunset", "identity"]
+        onExited: code => {
+            if (code === 0 && reply.text.trim() === "ok") {
+                root.filterApplied = !!root.sentTemperature;
+                if (root.requestedTemperature !== root.sentTemperature)
+                    applyTimer.restart();
+                return;
+            }
+            // Reuse an existing daemon when its socket accepts the command.
+            if (root.active && !daemon.running && !root.launchAttempted) {
+                root.launchAttempted = true;
+                daemon.command = ["hyprsunset", "--temperature", root.requestedTemperature];
+                daemon.running = true;
+            }
+            if (root.attempts > 0)
+                applyTimer.restart();
+        }
     }
 }

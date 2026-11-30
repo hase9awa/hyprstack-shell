@@ -3,7 +3,7 @@
 , libinput, systemd, wayland, libxkbcommon, pango, cairo, libglvnd, nlohmann_json
 , fuzzel, btop, pavucontrol, wl-clipboard, cliphist
 , grim, slurp, wf-recorder, libnotify, brightnessctl, networkmanager
-, pipewire, wireplumber, polkit, hyprlock, hyprpicker, xdg-utils, xdg-user-dirs
+, pipewire, wireplumber, polkit, hyprlock, hyprpicker, hyprsunset, xdg-utils, xdg-user-dirs
 , libxml2, adwaita-icon-theme, xkeyboard_config, src
 }:
 let

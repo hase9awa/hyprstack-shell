@@ -7688,6 +7688,10 @@ msgid "Logical resolution: %1×%2"
 msgstr "Логическое разрешение: %1×%2"
 
 #: modules/nexus/pages/displays/MonitorPage.qml
+msgid "Managed by your Hyprland configuration"
+msgstr "Управляется конфигурацией Hyprland"
+
+#: modules/nexus/pages/displays/MonitorPage.qml
 msgid "Use this output"
 msgstr "Использовать этот выход"
 

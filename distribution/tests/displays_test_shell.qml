@@ -168,6 +168,7 @@ ShellRoot {
                 visible: win.visible,
                 page: nexus.nState.currentPageIdx,
                 subpages: nexus.nState.subPageIdxStack,
+                manualOutputs: Monitors.manualOutputs,
                 outputs: Monitors.outputs.map(o => ({
                             name: o.name,
                             width: o.width,
@@ -178,7 +179,8 @@ ShellRoot {
                             y: o.y,
                             transform: o.transform,
                             disabled: o.disabled,
-                            hdr: o.hardwareDetails?.hdr === true
+                            hdr: o.hardwareDetails?.hdr === true,
+                            white: o.sdrMaxLuminance
                         })),
                 parsedMode: Monitors.parseMode(Monitors.recordFor("WAYLAND-1")?.mode ?? ""),
                 nightLight: {

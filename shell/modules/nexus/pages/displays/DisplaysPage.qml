@@ -51,6 +51,7 @@ PageBase {
             icon: "view_column"
             text: Tr.tr("Arrange automatically")
             subtext: Tr.tr("Line the screens up side by side without overlaps")
+            disabled: !Monitors.canAutoArrange
             onClicked: Monitors.autoArrange()
         }
 
@@ -104,6 +105,8 @@ PageBase {
         }
 
         TextFieldRow {
+            id: startTimeRow
+
             visible: NightLight.available && GlobalConfig.display.nightLightScheduleEnabled
             label: Tr.tr("From")
             subtext: Tr.tr("HH:MM (24-hour)")
@@ -112,11 +115,13 @@ PageBase {
             smallField: true
             onEditingFinished: value => {
                 NightLight.setStartTime(value);
-                field.text = Qt.binding(() => root.value);
+                startTimeRow.field.text = Qt.binding(() => startTimeRow.value);
             }
         }
 
         TextFieldRow {
+            id: endTimeRow
+
             visible: NightLight.available && GlobalConfig.display.nightLightScheduleEnabled
             label: Tr.tr("To")
             subtext: Tr.tr("HH:MM (24-hour)")
@@ -125,7 +130,7 @@ PageBase {
             smallField: true
             onEditingFinished: value => {
                 NightLight.setEndTime(value);
-                field.text = Qt.binding(() => root.value);
+                endTimeRow.field.text = Qt.binding(() => endTimeRow.value);
             }
         }
 

@@ -10,14 +10,21 @@ Singleton {
     id: root
 
     property var outputs: []
+    property var manualOutputs: null
 
     function refresh(): void {
         if (!query.running)
             query.running = true;
+        if (Hypr.usingLua && !manualQuery.running)
+            manualQuery.running = true;
     }
 
     function output(name: string): var {
         return outputs.find(o => o.name === name) ?? null;
+    }
+
+    function canConfigure(name: string): bool {
+        return output(name) !== null && (!Hypr.usingLua || (manualOutputs !== null && !manualOutputs.includes(name)));
     }
 
     function parseMode(mode: string): var {
@@ -133,13 +140,17 @@ Singleton {
     // neighbour is also given an explicit rule at its current position:
     // auto-positioned outputs get re-arranged by the compositor on every
     // rule change, which reads as "snapping somewhere on its own".
-    function resolveOverlaps(changedName: string, record: var, pin: bool): void {
+    function resolveOverlaps(changedName: string, record: var, pin: bool): bool {
         const changed = logicalRect(changedName, record);
         if (!changed)
-            return;
-        const placed = [changed];
+            return true;
         const others = outputs.filter(o => o.name !== changedName && !o.disabled && o.width > 0).map(o => logicalRect(o.name, recordFromRuntime(o))).filter(r => r !== null).sort((a, b) => a.x - b.x || a.y - b.y);
-        for (const rect of others) {
+        const fixed = others.filter(r => !canConfigure(r.name));
+        if (fixed.some(r => intersects(r, changed)))
+            return false;
+        const placed = [changed, ...fixed];
+        const movable = others.filter(r => canConfigure(r.name));
+        for (const rect of movable) {
             for (let guard = 0; guard < 10; guard++) {
                 const hit = placed.find(p => intersects(rect, p));
                 if (!hit)
@@ -151,6 +162,11 @@ Singleton {
                 else
                     rect.y = Math.round(hit.y + hit.h);
             }
+            if (placed.some(r => intersects(r, rect)))
+                return false;
+            placed.push(rect);
+        }
+        for (const rect of movable) {
             const current = output(rect.name);
             if (current && (pin || rect.x !== current.x || rect.y !== current.y)) {
                 const r = Object.assign(recordFromRuntime(current), {
@@ -161,11 +177,13 @@ Singleton {
                 writeRecord(rect.name, r);
                 applyRuntime(rect.name, r);
             }
-            placed.push(rect);
         }
+        return true;
     }
 
     function apply(name: string, change: var): void {
+        if (!canConfigure(name) || (change.disabled === true && outputs.filter(o => !o.disabled).length < 2))
+            return;
         const base = recordFor(name) ?? {
             mode: "preferred",
             x: null,
@@ -181,8 +199,9 @@ Singleton {
         // Never hand Hyprland a scale it would reject and approximate.
         if (!record.disabled && record.scale > 0)
             record.scale = snapScale(record.scale, record.mode);
-        if (!record.disabled && ["mode", "scale", "transform", "disabled", "x", "y"].some(k => k in change))
-            resolveOverlaps(name, record, "x" in change || "y" in change);
+        if (!record.disabled && ["mode", "scale", "transform", "disabled", "x", "y"].some(k => k in change)
+                && !resolveOverlaps(name, record, "x" in change || "y" in change))
+            return;
         writeRecord(name, record);
         applyRuntime(name, record);
         refreshTimer.restart();
@@ -207,7 +226,12 @@ Singleton {
 
     // Hand every enabled output back to the compositor's auto-arranger:
     // the escape hatch from scattered or unreachable manual layouts.
+    readonly property bool canAutoArrange: outputs.some(o => !o.disabled && o.width > 0)
+        && outputs.every(o => o.disabled || o.width <= 0 || canConfigure(o.name))
+
     function autoArrange(): void {
+        if (!canAutoArrange)
+            return;
         for (const o of outputs) {
             if (o.disabled || o.width <= 0)
                 continue;
@@ -236,7 +260,7 @@ Singleton {
 
     function applyRuntime(name: string, r: var): void {
         if (Hypr.usingLua) {
-            Hypr.extras.message(`eval hl.monitor(${luaTable(name, r)})`);
+            Hypr.extras.message(`eval hyprstack_displays.apply(${luaTable(name, r)})`);
         } else if (r.disabled) {
             Hypr.extras.message(`keyword monitor ${name},disable`);
         } else {
@@ -257,8 +281,8 @@ Singleton {
         if (r.disabled)
             return `{ output = ${JSON.stringify(name)}, disabled = true }`;
         // An output disabled earlier stays off unless the rule says otherwise.
-        const vrr = typeof r.vrr === "number" && r.vrr >= 0 ? `, vrr = ${Math.round(r.vrr)}` : "";
-        return `{ output = ${JSON.stringify(name)}, mode = ${JSON.stringify(r.mode)}, position = ${JSON.stringify(position(r))}, scale = ${r.scale}, transform = ${r.transform ?? 0}, bitdepth = ${r.hdr ? 10 : 8}, cm = ${JSON.stringify(r.hdr ? "hdr" : "auto")}${vrr}, disabled = false }`;
+        const vrr = typeof r.vrr === "number" ? Math.round(r.vrr) : -1;
+        return `{ output = ${JSON.stringify(name)}, mode = ${JSON.stringify(r.mode)}, position = ${JSON.stringify(position(r))}, scale = ${r.scale}, transform = ${r.transform ?? 0}, bitdepth = ${r.hdr ? 10 : 8}, cm = ${JSON.stringify(r.hdr ? "hdr" : "auto")}, vrr = ${vrr}, disabled = false }`;
     }
 
     Timer {
@@ -266,6 +290,22 @@ Singleton {
 
         interval: 150
         onTriggered: root.refresh()
+    }
+
+    Process {
+        id: manualQuery
+
+        command: ["hyprctl", "repl", "return hyprstack_displays and hyprstack_displays.manual_outputs()"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const names = JSON.parse(text);
+                    root.manualOutputs = Array.isArray(names) ? names : null;
+                } catch (error) {
+                    root.manualOutputs = null;
+                }
+            }
+        }
     }
 
     Process {
@@ -285,7 +325,7 @@ Singleton {
 
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
-            if (event.name.includes("mon"))
+            if (event.name.startsWith("monitor"))
                 root.refresh();
         }
 
@@ -293,8 +333,13 @@ Singleton {
     }
 
     Connections {
-        function onConfigReloaded(): void {
+        function onUsingLuaChanged(): void {
             root.refresh();
+        }
+
+        function onConfigReloaded(): void {
+            root.manualOutputs = null;
+            refreshTimer.restart();
         }
 
         target: Hypr
