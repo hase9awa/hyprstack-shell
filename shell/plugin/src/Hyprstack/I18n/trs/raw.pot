@@ -5621,6 +5621,35 @@ msgid "Routing profile"
 msgstr ""
 
 #: modules/vpn/VpnWindow.qml
+msgid "Always direct"
+msgstr ""
+
+#: modules/vpn/VpnWindow.qml
+msgid "These sites bypass the VPN with any routing profile. Use *.example.com for subdomains, =example.com for one domain, or an IP/CIDR."
+msgstr ""
+
+#: modules/vpn/VpnWindow.qml
+msgid "Domain or IP"
+msgstr ""
+
+#: modules/vpn/VpnWindow.qml
+#, qt-format
+msgid "Remove %1"
+msgstr ""
+
+#: assets/vpn.py
+msgid "Invalid direct-routing exception"
+msgstr ""
+
+#: assets/vpn.py
+msgid "Enter a domain or IP address to bypass the VPN"
+msgstr ""
+
+#: assets/vpn.py
+msgid "Too many direct-routing exceptions"
+msgstr ""
+
+#: modules/vpn/VpnWindow.qml
 msgid "Send hardware ID"
 msgstr ""
 

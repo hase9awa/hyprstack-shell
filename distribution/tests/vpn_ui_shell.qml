@@ -71,7 +71,7 @@ ShellRoot {
                 const value = Object.assign({profiles:[
                     {id:"a12bc34d",name:"Server A",type:"trojan",latency_ms:23,country:"DE"},
                     {id:"b56de78f",name:"Server B",type:"vless",latency_ms:-1,country:"FR"}],
-                    groups:[],routes:[{id:"all",name:"All traffic",active:true}],
+                    groups:[],exceptions:[],routes:[{id:"all",name:"All traffic",active:true}],
                     selectedProfile:"a12bc34d",mode:"tun",connected:false,
                     installed:true,canTun:true,fixtureSerial:++serial}, changes ?? {});
                 ManagedVPN.run("fixture", value);
@@ -306,6 +306,41 @@ ShellRoot {
                     click(toggle);
                     tryVerify(() => !ManagedVPN.busy && ManagedVPN.data.sendHwid === false);
                     compare(ManagedVPN.data.userAgent, "custom-agent/2");
+                } finally {
+                    ManagedVPN.window.advancedOpen = false;
+                    control("vpnScrollView").contentItem.contentY = 0;
+                }
+            }
+            function test_exceptions_are_added_and_removed() {
+                function ensureVisible(item) {
+                    const scroll = control("vpnScrollView");
+                    const flick = scroll.contentItem;
+                    const p = item.mapToItem(scroll, 0, 0);
+                    if (p.y >= 0 && p.y + item.height <= scroll.height)
+                        return;
+                    const delta = p.y < 0 ? p.y - 8 : p.y + item.height - scroll.height + 8;
+                    flick.contentY = Math.max(0, Math.min(flick.contentHeight - scroll.height, flick.contentY + delta));
+                    wait(80);
+                }
+                try {
+                    click(control("vpnAdvancedButton"));
+                    const field = control("vpnExceptionsField");
+                    const add = control("vpnExceptionsAdd");
+                    verify(!!field && !!add);
+                    verify(add.disabled);
+                    field.text = "Example.COM";
+                    tryVerify(() => !add.disabled);
+                    ensureVisible(add);
+                    click(add);
+                    tryVerify(() => !ManagedVPN.busy && ManagedVPN.data.exceptions?.indexOf("example.com") >= 0);
+                    compare(ManagedVPN.data.operations[ManagedVPN.data.operations.length - 1], "exceptions-add");
+                    compare(field.text, "");
+                    tryVerify(() => !!control("vpnExceptionsRemove_0"));
+                    const remove = control("vpnExceptionsRemove_0");
+                    ensureVisible(remove);
+                    click(remove);
+                    tryVerify(() => !ManagedVPN.busy && ManagedVPN.data.exceptions?.length === 0);
+                    compare(ManagedVPN.data.operations[ManagedVPN.data.operations.length - 1], "exceptions-remove");
                 } finally {
                     ManagedVPN.window.advancedOpen = false;
                     control("vpnScrollView").contentItem.contentY = 0;

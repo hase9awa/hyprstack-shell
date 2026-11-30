@@ -179,6 +179,90 @@ class VpnStartupTests(unittest.TestCase):
             self.assertEqual(vpn.read_json(self.root / 'config.json'), config)
             self.assertEqual(service.call_args.args, ('stop',))
 
+    def test_user_exceptions_are_direct_for_both_cores_and_routes(self):
+        entries = ['Example.COM', 'https://sub.example.org/path', '=Exact.Test', '10.0.0.7', '2001:0db8::1']
+        suffixes = {'example.com', 'sub.example.org'}
+        russian = {'domain_suffix': ['ru'], 'ip_cidr': ['91.0.0.0/8']}
+        with patch.object(vpn, 'direct_ipv6_available', return_value=True), \
+             patch.object(vpn, 'routing_rules', return_value=russian):
+            for engine in ('sing-box', 'xray'):
+                for route in ('all', 'bypass-ru'):
+                    with self.subTest(engine=engine, route=route):
+                        config = vpn.configuration(dict(self.profile, engine=engine), route=route, exceptions=entries)
+                        if engine == 'sing-box':
+                            direct = [r for r in config['route']['rules'] if r.get('outbound') == 'direct']
+                            domains = {d for r in direct for d in r.get('domain_suffix', [])}
+                            addresses = {a for r in direct for a in r.get('ip_cidr', [])}
+                            full = {d for r in direct for d in r.get('domain', [])}
+                            self.assertTrue(suffixes <= domains)
+                            self.assertTrue({'91.0.0.0/8'} <= addresses if route == 'bypass-ru' else '91.0.0.0/8' not in addresses)
+                            self.assertIn('exact.test', full)
+                            self.assertTrue(any(r.get('server') == 'direct-resolver'
+                                                and 'example.com' in r.get('domain_suffix', [])
+                                                for r in config['dns']['rules']))
+                            resolvers = [s for s in config['dns']['servers'] if s['tag'] == 'direct-resolver']
+                            self.assertEqual(len(resolvers), 1)
+                            self.assertNotIn('detour', resolvers[0])
+                        else:
+                            direct = [r for r in config['routing']['rules'] if r.get('outboundTag') == 'direct']
+                            domains = {d for r in direct for d in r.get('domain', [])}
+                            addresses = {a for r in direct for a in r.get('ip', [])}
+                            self.assertTrue({'domain:example.com', 'domain:sub.example.org', 'full:exact.test'} <= domains)
+                            self.assertTrue({'91.0.0.0/8'} <= addresses if route == 'bypass-ru' else '91.0.0.0/8' not in addresses)
+                        self.assertTrue({'10.0.0.7/32', '2001:db8::1/128'} <= addresses)
+                        self.assertEqual('domain:ru' in domains or 'ru' in domains, route == 'bypass-ru')
+
+    def test_direct_exceptions_precede_ipv6_fallback_and_resolve_directly(self):
+        for engine in ('sing-box', 'xray'):
+            with self.subTest(engine=engine):
+                with patch.object(vpn, 'direct_ipv6_available', return_value=False), \
+                     patch.object(vpn, 'routing_rules', return_value={}):
+                    config = vpn.configuration(dict(self.profile, engine=engine), mode='tun',
+                                               route='all', exceptions=['example.com', '2001:db8::/32'])
+                if engine == 'sing-box':
+                    rules = config['route']['rules']
+                    direct = next(i for i, r in enumerate(rules)
+                                  if r.get('outbound') == 'direct' and r.get('ip_cidr') == ['2001:db8::/32'])
+                    fallback = next(i for i, r in enumerate(rules)
+                                    if r.get('outbound') == 'vpn' and r.get('ip_version') == 6)
+                    self.assertLess(direct, fallback)
+                    self.assertTrue(any(r.get('domain_suffix') == ['example.com'] and r.get('query_type') == ['AAAA']
+                                        for r in config['dns']['rules']))
+                    self.assertTrue(any(r.get('server') == 'direct-resolver'
+                                        and r.get('domain_suffix') == ['example.com']
+                                        for r in config['dns']['rules']))
+                else:
+                    rules = config['routing']['rules']
+                    direct = next(i for i, r in enumerate(rules)
+                                  if r.get('outboundTag') == 'direct' and '2001:db8::/32' in r.get('ip', []))
+                    fallback = next(i for i, r in enumerate(rules)
+                                    if r.get('outboundTag') == 'vpn' and '::/0' in r.get('ip', []))
+                    self.assertLess(direct, fallback)
+                    self.assertTrue(any('domain:example.com' in r.get('domains', [])
+                                        for r in config['dns']['servers'] if isinstance(r, dict)))
+
+    def test_exception_actions_validate_normalize_persist_and_reconnect(self):
+        value = dict(self.model, profiles=[], groups=[], selectedProfile=-1, exceptions=['old.test'])
+        vpn.atomic_json(self.root / 'profiles.json', value)
+        with patch.object(vpn, 'connection_status', return_value={'connected': True}), \
+             patch.object(vpn, 'connect') as reconnect:
+            with self.assertRaisesRegex(vpn.VpnError, 'Invalid direct-routing exception'):
+                vpn.dispatch('exceptions-add', {'entries': ['bad!domain']})
+            self.assertEqual(vpn.read_json(self.root / 'profiles.json')['exceptions'], ['old.test'])
+
+            state = vpn.dispatch('exceptions-add', {'entries': [' Example.COM ', '*.example.org',
+                                                                'https://Site.Test/path', '=Exact.Test',
+                                                                '10.0.0.7', 'example.com']})
+            expected = ['old.test', 'example.com', 'example.org', 'site.test', '=exact.test', '10.0.0.7/32']
+            self.assertEqual(state['exceptions'], expected)
+            self.assertEqual(reconnect.call_args.args[0]['exceptions'], expected)
+
+            state = vpn.dispatch('exceptions-remove', {'entries': ['example.com', '10.0.0.7']})
+            expected = ['old.test', 'example.org', 'site.test', '=exact.test']
+            self.assertEqual(state['exceptions'], expected)
+            self.assertEqual(vpn.read_json(self.root / 'profiles.json')['exceptions'], expected)
+            self.assertEqual(reconnect.call_count, 2)
+
 
 if __name__ == '__main__':
     unittest.main()

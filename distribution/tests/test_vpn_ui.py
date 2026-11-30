@@ -33,6 +33,12 @@ elif action not in ('overview','status'):
  if action=='connect':value['connected']=True;value['server']=next(p['name']for p in value['profiles']if p['id']==value['selectedProfile'])
  if action=='disconnect':value['connected']=False
  if action=='select':value['selectedProfile']=payload['id']
+ if action=='exceptions-add':
+  items=value.setdefault('exceptions',[])
+  for entry in payload['entries']:
+   if entry.lower() not in items:items.append(entry.lower())
+ if action=='exceptions-remove':
+  value['exceptions']=[entry for entry in value.get('exceptions',[]) if entry not in payload['entries']]
  if action=='settings':value.update(payload)
  if action=='import':value['profiles'].append({'id':'c9012abc','name':'Imported','type':'trojan','latency_ms':-1})
  if action=='delete':value['profiles']=[p for p in value['profiles']if p['id']!=payload['id']]
