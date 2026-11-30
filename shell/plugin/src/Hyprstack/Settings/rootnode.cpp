@@ -9,6 +9,7 @@ RootNode::RootNode(const QString& path, RootNode* fallback, QObject* parent)
     , m_file(new SettingsFile(path, this)) {
     QObject::connect(batcher(), &ChangeBatcher::dirtied, this, &RootNode::saveToFile);
     QObject::connect(m_file, &SettingsFile::changed, this, &RootNode::reloadFromFile);
+    QObject::connect(m_file, &SettingsFile::saved, this, &RootNode::saved);
     QObject::connect(m_file, &SettingsFile::readFailed, this, [this](const QString& error) {
         emit treeLoadFailed(this, error);
     });

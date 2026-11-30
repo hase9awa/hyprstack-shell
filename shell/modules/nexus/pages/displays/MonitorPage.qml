@@ -88,11 +88,6 @@ PageBase {
             text: root.output?.name ?? ""
         }
 
-        SectionHeader {
-            visible: Monitors.manualOutputs?.includes(root.output?.name) === true
-            text: Tr.tr("Managed by your Hyprland configuration")
-        }
-
         ToggleRow {
             first: true
             text: Tr.trCtx("Enabled", "toggle label")
@@ -122,6 +117,7 @@ PageBase {
             visible: !root.output?.disabled
             enabled: root.canConfigure
             first: true
+            objectName: "displayResolution"
             label: Tr.tr("Resolution")
             menuItems: resolutionItems.instances
             active: menuItems.find(i => i.value === root.currentResolution) ?? null
@@ -149,6 +145,7 @@ PageBase {
         SelectRow {
             visible: !root.output?.disabled
             enabled: root.canConfigure
+            objectName: "displayRefreshRate"
             label: Tr.tr("Refresh rate")
             menuItems: rateItems.instances
             active: menuItems.find(i => Math.abs(i.value - root.currentRate) < 0.05) ?? null
@@ -173,6 +170,7 @@ PageBase {
             visible: !root.output?.disabled
             enabled: root.canConfigure
             last: true
+            objectName: "displayScale"
             label: Tr.tr("Scale")
             subtext: root.logicalSizeText || Tr.tr("Size of interface elements on this screen")
             menuItems: scaleItems.instances

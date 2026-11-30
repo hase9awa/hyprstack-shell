@@ -13,6 +13,9 @@ class DisplayConfig : public settings::ObjectNode {
     // Written by the Displays settings page; hypr-user.lua turns managed
     // records into hl.monitor rules when Hyprland starts.
     CONFIG_PROPERTY(bool, managed, false)
+    // Persist priorities for settings the user edited in the shell.
+    CONFIG_PROPERTY(QStringList, overrides, {})
+    CONFIG_PROPERTY(QString, description, {})
     CONFIG_PROPERTY(bool, disabled, false)
     CONFIG_PROPERTY(QString, mode, {}) // "1920x1080@75"; empty = preferred
     CONFIG_PROPERTY(bool, autoPosition, true)

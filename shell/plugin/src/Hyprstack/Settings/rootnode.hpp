@@ -20,6 +20,7 @@ public:
 
 signals:
     void diagnosticsChanged();
+    void saved();
     void treeLoaded(RootNode* self);
     void treeLoadFailed(RootNode* self, const QString& error);
     void treeSaveFailed(RootNode* self, const QString& error);

@@ -209,6 +209,11 @@ class VpnStartupTests(unittest.TestCase):
                             addresses = {a for r in direct for a in r.get('ip', [])}
                             self.assertTrue({'domain:example.com', 'domain:sub.example.org', 'full:exact.test'} <= domains)
                             self.assertTrue({'91.0.0.0/8'} <= addresses if route == 'bypass-ru' else '91.0.0.0/8' not in addresses)
+                            resolver = config['dns']['servers'][0]
+                            self.assertTrue(resolver['address'].startswith('https+local://'))
+                            self.assertEqual(set(resolver['domains']),
+                                             {'domain:example.com', 'domain:sub.example.org', 'full:exact.test'})
+                            self.assertTrue(config['dns']['disableFallbackIfMatch'])
                         self.assertTrue({'10.0.0.7/32', '2001:db8::1/128'} <= addresses)
                         self.assertEqual('domain:ru' in domains or 'ru' in domains, route == 'bypass-ru')
 
@@ -226,6 +231,8 @@ class VpnStartupTests(unittest.TestCase):
                     fallback = next(i for i, r in enumerate(rules)
                                     if r.get('outbound') == 'vpn' and r.get('ip_version') == 6)
                     self.assertLess(direct, fallback)
+                    self.assertGreater(next(i for i, r in enumerate(rules)
+                                            if r.get('domain_suffix') == ['example.com']), fallback)
                     self.assertTrue(any(r.get('domain_suffix') == ['example.com'] and r.get('query_type') == ['AAAA']
                                         for r in config['dns']['rules']))
                     self.assertTrue(any(r.get('server') == 'direct-resolver'
@@ -238,8 +245,17 @@ class VpnStartupTests(unittest.TestCase):
                     fallback = next(i for i, r in enumerate(rules)
                                     if r.get('outboundTag') == 'vpn' and '::/0' in r.get('ip', []))
                     self.assertLess(direct, fallback)
-                    self.assertTrue(any('domain:example.com' in r.get('domains', [])
-                                        for r in config['dns']['servers'] if isinstance(r, dict)))
+                    self.assertGreater(next(i for i, r in enumerate(rules)
+                                            if 'domain:example.com' in r.get('domain', [])), fallback)
+                    self.assertEqual(config['dns']['servers'][0]['domains'], ['domain:example.com'])
+                    self.assertTrue(config['dns']['servers'][0]['address'].startswith('https+local://'))
+
+    def test_exceptions_validate_domains_and_networks(self):
+        self.assertEqual(vpn.normalize_exception('https://пример.рф./page'), 'xn--e1afmkfd.xn--p1ai')
+        self.assertEqual(vpn.normalize_exception('=https://example.org/path'), '=example.org')
+        for invalid in (None, 42, 'https://[::bad', 'fe80::1%eth0', 'a' * 64 + '.test'):
+            with self.subTest(invalid=invalid), self.assertRaises(vpn.VpnError):
+                vpn.normalize_exception(invalid)
 
     def test_exception_actions_validate_normalize_persist_and_reconnect(self):
         value = dict(self.model, profiles=[], groups=[], selectedProfile=-1, exceptions=['old.test'])

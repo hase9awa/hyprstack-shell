@@ -64,6 +64,14 @@ ShellRoot {
                 verify(item.visible);
                 mouseClick(item, item.width / 2, item.height / 2);
             }
+            function ensureVisible(item) {
+                const flick = control("vpnScrollView").contentItem;
+                wait(80);
+                const center = item.mapToItem(flick.contentItem, item.width / 2, item.height / 2);
+                const last = flick.originY + Math.max(0, flick.contentHeight - flick.height);
+                flick.contentY = Math.max(flick.originY, Math.min(last, center.y - flick.height / 2));
+                wait(80);
+            }
             function fixture(changes) {
                 VPN.otherConnected = false;
                 VPN.nativeSelected = true;
@@ -276,16 +284,6 @@ ShellRoot {
                 compare(ManagedVPN.window.primaryAction, "connect");
             }
             function test_hwid_toggle_and_user_agent_field_persist() {
-                function ensureVisible(item) {
-                    const scroll = control("vpnScrollView");
-                    const flick = scroll.contentItem;
-                    const p = item.mapToItem(scroll, 0, 0);
-                    if (p.y >= 0 && p.y + item.height <= scroll.height)
-                        return;
-                    const delta = p.y < 0 ? p.y - 8 : p.y + item.height - scroll.height + 8;
-                    flick.contentY = Math.max(0, Math.min(flick.contentHeight - scroll.height, flick.contentY + delta));
-                    wait(80);
-                }
                 try {
                     click(control("vpnAdvancedButton"));
                     const toggle = control("vpnSendHwidToggle");
@@ -306,22 +304,15 @@ ShellRoot {
                     click(toggle);
                     tryVerify(() => !ManagedVPN.busy && ManagedVPN.data.sendHwid === false);
                     compare(ManagedVPN.data.userAgent, "custom-agent/2");
+                } catch (error) {
+                    console.error("VPN_UI_ASSERTION", error.stack);
+                    throw error;
                 } finally {
                     ManagedVPN.window.advancedOpen = false;
                     control("vpnScrollView").contentItem.contentY = 0;
                 }
             }
             function test_exceptions_are_added_and_removed() {
-                function ensureVisible(item) {
-                    const scroll = control("vpnScrollView");
-                    const flick = scroll.contentItem;
-                    const p = item.mapToItem(scroll, 0, 0);
-                    if (p.y >= 0 && p.y + item.height <= scroll.height)
-                        return;
-                    const delta = p.y < 0 ? p.y - 8 : p.y + item.height - scroll.height + 8;
-                    flick.contentY = Math.max(0, Math.min(flick.contentHeight - scroll.height, flick.contentY + delta));
-                    wait(80);
-                }
                 try {
                     click(control("vpnAdvancedButton"));
                     const field = control("vpnExceptionsField");
@@ -341,6 +332,9 @@ ShellRoot {
                     click(remove);
                     tryVerify(() => !ManagedVPN.busy && ManagedVPN.data.exceptions?.length === 0);
                     compare(ManagedVPN.data.operations[ManagedVPN.data.operations.length - 1], "exceptions-remove");
+                } catch (error) {
+                    console.error("VPN_UI_ASSERTION", error.stack);
+                    throw error;
                 } finally {
                     ManagedVPN.window.advancedOpen = false;
                     control("vpnScrollView").contentItem.contentY = 0;
@@ -383,5 +377,13 @@ ShellRoot {
         }
     }
     Timer { interval:100;running:true;onTriggered:ManagedVPN.openSettings() }
-    Timer { interval:30000;running:true;onTriggered:{console.error("VPN_UI_TIMEOUT");Qt.quit();} }
+    Timer {
+        interval: 30000
+        running: true
+        onTriggered: {
+            console.error("VPN_UI_TIMEOUT", ManagedVPN.loaded, ManagedVPN.error,
+                          ManagedVPN.windowComponent?.errorString());
+            Qt.quit();
+        }
+    }
 }

@@ -163,12 +163,19 @@ ShellRoot {
             nexus.nState.closeSubPage();
         }
 
+        function modeControlsEnabled(): bool {
+            return ["displayResolution", "displayRefreshRate", "displayScale"].every(name => {
+                const control = findItem(nexus, name);
+                return control && control.enabled;
+            });
+        }
+
         function status(): string {
             return JSON.stringify({
                 visible: win.visible,
                 page: nexus.nState.currentPageIdx,
                 subpages: nexus.nState.subPageIdxStack,
-                manualOutputs: Monitors.manualOutputs,
+                manualOutputs: Monitors.manualRules?.map(rule => rule.name) ?? null,
                 outputs: Monitors.outputs.map(o => ({
                             name: o.name,
                             width: o.width,
@@ -180,7 +187,10 @@ ShellRoot {
                             transform: o.transform,
                             disabled: o.disabled,
                             hdr: o.hardwareDetails?.hdr === true,
-                            white: o.sdrMaxLuminance
+                            colour: o.colorManagementPreset,
+                            format: o.currentFormat,
+                            white: o.sdrMaxLuminance,
+                            vrrPolicy: Monitors.vrrPolicy(o.name)
                         })),
                 parsedMode: Monitors.parseMode(Monitors.recordFor("WAYLAND-1")?.mode ?? ""),
                 nightLight: {

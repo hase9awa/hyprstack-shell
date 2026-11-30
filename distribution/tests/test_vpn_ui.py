@@ -94,6 +94,8 @@ class VpnInterfaceTests(unittest.TestCase):
             copy("fixtures/NotificationCenterButton.qml", ROOT / "shell/modules/bar/components/NotificationCenterButton.qml")
             for name in ("PopoutState", "VpnQuickActions", "NotificationQuickActions"):
                 copy("modules/bar/popouts/" + name + ".qml", ROOT / "shell/modules/bar/popouts" / (name + ".qml"))
+            write("modules/drawers/ContentWindow.qml", 'import QtQuick\nimport Quickshell\n'
+                'PanelWindow { readonly property Item interactionWrapper: contentItem }\n')
             copy("utils/scripts/vpn-flow.js", ROOT / "shell/utils/scripts/vpn-flow.js")
             copy("utils/scripts/vpn-location.js", ROOT / "shell/utils/scripts/vpn-location.js")
             for name in ("RowButton", "ConnectedRect", "ToggleRow", "TextFieldRow", "InfoRow", "SectionHeader", "AnimatedLogo"):
@@ -156,7 +158,10 @@ QtObject {
             output = result.stdout + result.stderr
             marker = next((line.split("VPN_UI_COMPLETE ", 1)[1] for line in output.splitlines() if "VPN_UI_COMPLETE " in line), None)
             self.assertIsNotNone(marker, output[-12000:])
-            self.assertEqual(json.loads(marker)["failures"], 0, output[-16000:])
+            results = "\n".join(line for line in output.splitlines() if any(
+                tag in line for tag in ("VPN_UI_", "FAIL!", "Assertion", "TypeError", "ReferenceError")
+            ))
+            self.assertEqual(json.loads(marker)["failures"], 0, results)
             self.assertNotIn("TypeError:", output)
             self.assertNotIn("ReferenceError:", output)
             self.assertNotIn("Binding loop", output)

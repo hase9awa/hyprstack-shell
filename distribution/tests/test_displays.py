@@ -399,27 +399,51 @@ def main():
         assert all(-10 <= r["x"] < 2000 and -10 <= r["y"] < 1000 for r in rects), rects
         print("PASS: far drag keeps every monitor inside the canvas", flush=True)
 
-        # Manual rules override saved geometry, and stay in effect when the
-        # shell edits another output or tries to arrange every display.
+        # In a mixed setup, edit a manual monitor in the shell. The untouched
+        # colour and VRR settings should come from the original rule.
+        ctl("output", "create", "headless", "MANUAL-3")
+        wait(lambda: output("MANUAL-3"), "manual output connected")
+        outputs = json.loads(ctl("-j", "monitors", "all"))
+        info = next(o for o in outputs if o["name"] == "MANUAL-3")
+        description = info["description"]
+        unique_description = description and sum(o["description"] == description for o in outputs) == 1
+        selector = "desc:" + description if unique_description else info["name"]
         (prefs / "monitors.lua").write_text(
-            'hl.monitor({output="PANEL-2",mode="1280x800@60",position="640x0",scale=1,'
-            'sdr_max_luminance=350,vrr=1})\n')
+            f'hl.monitor({{output={json.dumps(selector)},position="2560x0",scale=1,'
+            'mode="modeline 83.50 1280 1352 1480 1680 800 803 809 831 +hsync -vsync",'
+            'cm="hdr",bitdepth=10,supports_hdr=1,supports_wide_color=1})\n'
+            f'hl.monitor({{output={json.dumps(selector)},sdr_max_luminance=350,vrr=1}})\n')
         ctl("reload")
-        wait(lambda: status().get("manualOutputs") == ["PANEL-2"], "manual rule discovered")
-        wait(lambda: output("PANEL-2")["x"] == 640 and output("PANEL-2")["white"] == 350,
+        wait(lambda: "MANUAL-3" in (status().get("manualOutputs") or []), "manual rule discovered")
+        wait(lambda: output("MANUAL-3")["x"] == 2560 and output("MANUAL-3")["white"] == 350,
              "manual rule applied")
-        saved = stored_file("PANEL-2")
-        ipc("apply", "PANEL-2", '{"scale":2}')
-        ipc("autoArrange")
-        ctl("eval", 'hyprstack_displays.apply({output="PANEL-2",sdr_max_luminance=80})')
+        ipc("select", "MANUAL-3")
+        ipc("sub", "1")
+        wait(lambda: ipc("modeControlsEnabled") == "true", "manual monitor resolution and refresh controls enabled")
+        ipc("apply", "MANUAL-3", '{"scale":2}')
+        wait(lambda: output("MANUAL-3")["scale"] == 2, "scale applied over the manual rule")
+        wait(lambda: stored_file("MANUAL-3").get("overrides") == ["scale"], "only the edited field is saved as an override")
+        original = output("MANUAL-3")
+        assert original["white"] == 350 and original["colour"] == "hdr" and original["vrrPolicy"] == 1, original
+        saved = stored_file("MANUAL-3")
         ipc("apply", "WAYLAND-1", '{"x":0,"y":30,"autoPosition":false}')
         wait(lambda: output("WAYLAND-1")["y"] == 30, "another output moves")
-        ipc("apply", "WAYLAND-1", '{"x":630,"y":0,"autoPosition":false}')
-        time.sleep(.3)
-        assert output("WAYLAND-1")["x"] == 0, "a manual monitor must stay clear"
-        assert output("PANEL-2")["x"] == 640 and output("PANEL-2")["white"] == 350
-        assert stored_file("PANEL-2") == saved
-        print("PASS: runtime edits and auto-arrange preserve manual monitor rules", flush=True)
+        ctl("reload")
+        wait(lambda: "MANUAL-3" in (status().get("manualOutputs") or []), "manual rule rediscovered")
+        wait(lambda: output("MANUAL-3") == original, "HDR, VRR and the new scale restored")
+        assert stored_file("MANUAL-3") == saved
+        print("PASS: manual monitor can be edited and retains HDR and VRR through reload", flush=True)
+
+        ctl("eval", "display_test_mode_pending = true")
+        ipc("apply", "MANUAL-3", '{"mode":"1280x800@60"}')
+        wait(lambda: stored_file("MANUAL-3").get("mode") == "1280x800@60"
+             and "mode" in stored_file("MANUAL-3").get("overrides", []), "new mode saved")
+        wait(lambda: ctl("repl", "return tostring(display_test_mode_pending)") == "nil",
+             "modeline override reloads after the save")
+        wait(lambda: output("MANUAL-3")["white"] == 350 and output("MANUAL-3")["scale"] == 2
+             and output("MANUAL-3")["colour"] == "hdr" and output("MANUAL-3")["vrrPolicy"] == 1,
+             "other monitor options retained after switching from a modeline")
+        print("PASS: changing a manual modeline preserves unrelated display fields", flush=True)
 
         log = (base / "shell.log").read_text()
         errors = [line for line in log.splitlines()

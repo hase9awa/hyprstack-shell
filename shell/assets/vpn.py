@@ -104,24 +104,35 @@ def selected(value):
 
 def normalize_exception(value):
     """Canonical form of a site that must always bypass the tunnel."""
-    text = str(value).strip().lower()
-    if '://' in text:
-        text = urllib.parse.urlsplit(text).hostname or ''
+    error = 'Invalid direct-routing exception'
+    if not isinstance(value, str):
+        raise VpnError(error)
+    text = value.strip().lower()
     exact = text.startswith('=')
     if exact:
         text = text[1:].strip()
+    if '://' in text:
+        try:
+            text = urllib.parse.urlsplit(text).hostname or ''
+        except ValueError as exc:
+            raise VpnError(error) from exc
     if text.startswith('*.'):
         if exact:
-            raise VpnError('Invalid direct-routing exception')
+            raise VpnError(error)
         text = text[2:]
-    if not text or len(text) > 253 or any(char.isspace() for char in text):
-        raise VpnError('Invalid direct-routing exception')
+    if not text or len(text) > 255 or any(char.isspace() for char in text) or '%' in text:
+        raise VpnError(error)
     try:
         return str(ipaddress.ip_network(text, strict=False))
     except ValueError:
         pass
-    if any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]*[a-z0-9])?', label) for label in text.split('.')):
-        raise VpnError('Invalid direct-routing exception')
+    try:
+        text = text.encode('idna').decode('ascii').removesuffix('.')
+    except UnicodeError as exc:
+        raise VpnError(error) from exc
+    if len(text) > 253 or any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label)
+                              for label in text.split('.')):
+        raise VpnError(error)
     return ('=' if exact else '') + text
 
 
@@ -142,12 +153,18 @@ def exception_rules(entries):
     return {key: sorted(set(values)) for key, values in result.items()}
 
 
-def direct_rules(route='all', exceptions=()):
+def direct_rules(route, user_rules):
     """User exceptions win over the selected routing profile in both cores."""
     result = {key: list(values) for key, values in routing_rules().items()} if route == 'bypass-ru' else {}
-    for key, values in exception_rules(exceptions).items():
+    for key, values in user_rules.items():
         result.setdefault(key, []).extend(values)
     return {key: sorted(set(values)) for key, values in result.items()}
+
+
+def xray_domains(rules):
+    prefixes = {'domain': 'full:', 'domain_suffix': 'domain:',
+                'domain_keyword': 'keyword:', 'domain_regex': 'regexp:'}
+    return [prefix + value for key, prefix in prefixes.items() for value in rules.get(key, [])]
 
 
 def can_tun(path):
@@ -398,9 +415,13 @@ def configuration(profile, mode='proxy', route='all', port=2080, http_port=2081,
     outbound = copy.deepcopy(profile['outbound'])
     outbound['tag'] = 'vpn'
     private = ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10']
-    bypass = direct_rules(route, exceptions)
+    user_direct = exception_rules(exceptions)
+    bypass = direct_rules(route, user_direct)
     ipv4_only = not direct_ipv6_available()
     ipv4_bypass = bool(bypass) and ipv4_only
+    explicit_ipv6 = [cidr for cidr in user_direct.get('ip_cidr', []) if ':' in cidr] if ipv4_bypass else []
+    if explicit_ipv6:
+        bypass['ip_cidr'] = [cidr for cidr in bypass['ip_cidr'] if cidr not in explicit_ipv6]
     if profile['engine'] == 'sing-box':
         inbounds = [{'type': 'socks', 'tag': 'socks', 'listen': '127.0.0.1', 'listen_port': port}]
         if http_port:
@@ -414,7 +435,6 @@ def configuration(profile, mode='proxy', route='all', port=2080, http_port=2081,
         dns_servers = [{'type': 'https', 'tag': 'remote', 'server': '1.1.1.1', 'detour': 'vpn'},
                        {'type': 'udp', 'tag': 'bootstrap', 'server': '1.1.1.1'}]
         dns_rules = []
-        user_direct = exception_rules(exceptions)
         if any(key != 'ip_cidr' for key in user_direct):
             # The remote resolver is detoured through the tunnel; exceptions
             # need a resolver that is not, or their DNS still leaves via VPN.
@@ -425,13 +445,14 @@ def configuration(profile, mode='proxy', route='all', port=2080, http_port=2081,
             # A TUN can acknowledge IPv6 TCP before the direct dial fails. That
             # prevents browsers from falling back to IPv4 after TLS resets.
             direct['domain_resolver'] = {'server': 'bootstrap', 'strategy': 'ipv4_only'}
-        for key, values in bypass.items():
-            rules.append({key: values, 'outbound': 'direct'})
-        if ipv4_bypass:
-            # Direct exceptions are matched first, including explicit IPv6 CIDRs.
+            if explicit_ipv6:
+                rules.append({'ip_cidr': explicit_ipv6, 'outbound': 'direct'})
             rules.append({'ip_version': 6, 'outbound': 'vpn'})
             dns_rules = [{key: values, 'query_type': ['AAAA'], 'action': 'predefined', 'rcode': 'NOERROR'}
                          for key, values in bypass.items() if key != 'ip_cidr'] + dns_rules
+        for key, values in bypass.items():
+            if values:
+                rules.append({key: values, 'outbound': 'direct'})
         return {'log': {'level': 'warn', 'timestamp': False}, 'inbounds': inbounds,
                 'outbounds': [outbound, direct],
                 'dns': {'servers': dns_servers, 'final': 'remote', 'rules': dns_rules},
@@ -448,24 +469,30 @@ def configuration(profile, mode='proxy', route='all', port=2080, http_port=2081,
     rules = [{'type': 'field', 'inboundTag': ['tun'], 'port': 53, 'outboundTag': 'dns'},
              {'type': 'field', 'ip': private, 'outboundTag': 'direct'}]
     direct = {'tag': 'direct', 'protocol': 'freedom'}
+    user_domains = xray_domains(user_direct)
     if ipv4_bypass:
         direct['settings'] = {'domainStrategy': 'UseIPv4'}
-    domains = []
-    for key, prefix in (('domain', 'full:'), ('domain_suffix', 'domain:'), ('domain_keyword', 'keyword:'), ('domain_regex', 'regexp:')):
-        domains.extend(prefix + text for text in bypass.get(key, []))
+        if explicit_ipv6:
+            rules.append({'type': 'field', 'ip': explicit_ipv6, 'outboundTag': 'direct'})
+        rules.append({'type': 'field', 'ip': ['::/0'], 'outboundTag': 'vpn'})
+    elif user_domains:
+        direct['settings'] = {'domainStrategy': 'UseIP'}
+    domains = xray_domains(bypass)
     if domains:
         rules.append({'type': 'field', 'domain': domains, 'outboundTag': 'direct'})
     if bypass.get('ip_cidr'):
         rules.append({'type': 'field', 'ip': bypass['ip_cidr'], 'outboundTag': 'direct'})
-    if ipv4_bypass:
-        # Direct exceptions are matched first, including explicit IPv6 CIDRs.
-        rules.append({'type': 'field', 'ip': ['::/0'], 'outboundTag': 'vpn'})
     dns_servers = ['https://1.1.1.1/dns-query']
-    if ipv4_bypass and domains:
-        dns_servers.insert(0, {'address': dns_servers[0], 'domains': domains, 'queryStrategy': 'UseIPv4', 'skipFallback': True})
+    dns = {'servers': dns_servers, 'queryStrategy': 'UseIPv4' if ipv4_only else 'UseIP'}
+    if user_domains:
+        # Local DoH leaves through the system connection. Keep matched DNS
+        # queries on that resolver if it fails, and leave other queries routed.
+        dns_servers.insert(0, {'address': 'https+local://1.1.1.1/dns-query', 'domains': user_domains,
+                               'skipFallback': True})
+        dns['disableFallbackIfMatch'] = True
     return {'log': {'loglevel': 'warning'}, 'inbounds': inbounds,
             'outbounds': [outbound, direct, {'tag': 'dns', 'protocol': 'dns'}],
-            'dns': {'servers': dns_servers, 'queryStrategy': 'UseIPv4' if ipv4_only else 'UseIP'},
+            'dns': dns,
             'routing': {'domainStrategy': 'IPIfNonMatch', 'rules': rules}}
 
 
@@ -855,6 +882,8 @@ def dispatch(action, payload):
                 requested = payload.get('entries')
                 if not isinstance(requested, list) or not requested:
                     raise VpnError('Enter a domain or IP address to bypass the VPN')
+                if len(requested) > MAX_EXCEPTIONS:
+                    raise VpnError('Too many direct-routing exceptions')
                 entries = [normalize_exception(entry) for entry in requested]
                 current = value['exceptions']
                 if action == 'exceptions-add':
