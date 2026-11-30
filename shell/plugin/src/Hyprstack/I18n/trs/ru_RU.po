@@ -5796,6 +5796,35 @@ msgid "Routing profile"
 msgstr "Профиль маршрутизации"
 
 #. VPN controls
+msgid "Always direct"
+msgstr "Всегда напрямую"
+
+#. VPN controls
+msgid "These sites bypass the VPN with any routing profile. Use *.example.com for subdomains, =example.com for one domain, or an IP/CIDR."
+msgstr "Эти сайты обходят VPN при любом профиле маршрутизации. Используйте *.example.com для поддоменов, =example.com для одного домена или IP/CIDR."
+
+#. VPN controls
+msgid "Domain or IP"
+msgstr "Домен или IP"
+
+#. VPN controls
+#, qt-format
+msgid "Remove %1"
+msgstr "Удалить %1"
+
+#. VPN controls
+msgid "Invalid direct-routing exception"
+msgstr "Некорректное исключение маршрутизации"
+
+#. VPN controls
+msgid "Enter a domain or IP address to bypass the VPN"
+msgstr "Укажите домен или IP-адрес для обхода VPN"
+
+#. VPN controls
+msgid "Too many direct-routing exceptions"
+msgstr "Слишком много исключений маршрутизации"
+
+#. VPN controls
 msgid "Send hardware ID"
 msgstr "Передавать аппаратный идентификатор"
 

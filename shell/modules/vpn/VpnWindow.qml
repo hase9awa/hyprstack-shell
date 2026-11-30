@@ -128,6 +128,13 @@ FloatingWindow {
                 id: id
             });
     }
+    function addException(): void {
+        if (working)
+            return;
+        const entry = exceptionField.text.trim();
+        if (entry)
+            ManagedVPN.run("exceptions-add", { entries: [entry] });
+    }
 
     color: Colours.palette.m3surface
     contentItem.Config.screen: screen.name
@@ -154,6 +161,8 @@ FloatingWindow {
                 linkInput.clear();
                 subscriptionName.text = "";
             }
+            if (command === "exceptions-add" && success)
+                exceptionField.text = "";
         }
 
         target: ManagedVPN
@@ -451,6 +460,77 @@ FloatingWindow {
                         onActivated: index => ManagedVPN.run("route", {
                                 id: ManagedVPN.routes[index].id
                             })
+                    }
+                    StyledText {
+                        font: Tokens.font.title.small
+                        text: Tr.tr("Always direct")
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        color: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.small
+                        text: Tr.tr("These sites bypass the VPN with any routing profile. Use *.example.com for subdomains, =example.com for one domain, or an IP/CIDR.")
+                        wrapMode: Text.Wrap
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing.small
+
+                        StyledTextField {
+                            id: exceptionField
+
+                            Layout.fillWidth: true
+                            enabled: !root.working
+                            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                            maximumLength: 253
+                            objectName: "vpnExceptionsField"
+                            placeholderText: Tr.tr("Domain or IP")
+
+                            onAccepted: root.addException()
+                        }
+                        IconTextButton {
+                            id: exceptionAdd
+
+                            disabled: root.working || !exceptionField.text.trim()
+                            icon: "add"
+                            objectName: "vpnExceptionsAdd"
+                            text: Tr.tr("Add")
+                            type: IconTextButton.Tonal
+
+                            onClicked: root.addException()
+                        }
+                    }
+                    Repeater {
+                        objectName: "vpnExceptionsList"
+                        model: ManagedVPN.data.exceptions ?? []
+
+                        delegate: RowLayout {
+                            required property int index
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.small
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                color: Colours.palette.m3onSurfaceVariant
+                                font: Tokens.font.body.small
+                                text: modelData
+                                textFormat: Text.PlainText
+                                wrapMode: Text.WrapAnywhere
+                            }
+                            IconButton {
+                                Accessible.name: Tr.tr("Remove %1").arg(modelData)
+                                disabled: root.working
+                                icon: "close"
+                                objectName: "vpnExceptionsRemove_" + index
+                                type: IconButton.Text
+
+                                onClicked: ManagedVPN.run("exceptions-remove", {
+                                    entries: [modelData]
+                                })
+                            }
+                        }
                     }
                     ToggleRow {
                         id: hwidToggle
