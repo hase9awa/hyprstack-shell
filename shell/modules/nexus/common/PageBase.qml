@@ -87,6 +87,7 @@ ColumnLayout {
                 active: root.isSubPage
                 asynchronous: true
                 sourceComponent: IconButton {
+                    objectName: "subPageBackButton"
                     icon: "arrow_back"
                     font: Tokens.font.icon.medium
                     type: IconButton.Tonal

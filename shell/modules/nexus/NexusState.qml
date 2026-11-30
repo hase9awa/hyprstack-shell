@@ -19,6 +19,7 @@ QtObject {
     property DesktopEntry selectedApp
     property int editingVpnIndex: -1
     property string selectedNetworkSsid
+    property string selectedMonitor
     property string selectedEthernetInterface
     property bool networkDetailsFromSaved
 

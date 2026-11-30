@@ -10,8 +10,14 @@ if not os.getenv("HYPRSTACK_SESSION_COMMAND") then
     end
 end
 dofile(installed .. "/shell/assets/hyprland/layouts.lua")
+-- Per-monitor display settings from Settings > Displays; manual rules in
+-- monitors.lua and local.lua are sourced afterwards and keep priority.
+local displays = dofile(installed .. "/shell/assets/hyprland/displays.lua")
 for _, name in ipairs({ "monitors.lua", "local.lua" }) do
     local path = config .. "/hyprstack/" .. name
     local file = io.open(path)
-    if file then file:close(); dofile(path) end
+    if file then
+        file:close()
+        displays.load_user_config(path)
+    end
 end
