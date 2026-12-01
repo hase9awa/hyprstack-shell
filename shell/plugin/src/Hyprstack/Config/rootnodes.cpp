@@ -1,5 +1,8 @@
 #include "rootnodes.hpp"
 
+#include <qdir.h>
+#include <qfileinfo.h>
+
 #include "core/toaster.hpp"
 #include "util/i18n.hpp"
 #include "common.hpp"
@@ -12,6 +15,15 @@ namespace {
 
 QString nameFor(const QString& key) {
     return key.isEmpty() ? u"global"_s : key;
+}
+
+settings::SettingsFile::Location profileLocation(const QString& path, bool tokens) {
+    const auto directory = configDir();
+    const auto profile = directory + u"/shell.json"_s;
+    const auto file = QFileInfo(path);
+    if (file.absolutePath() == directory)
+        return { profile, tokens ? QStringList { u"tokens"_s } : QStringList {}, tokens ? path : QString {} };
+    return { profile, { tokens ? u"monitorTokens"_s : u"monitors"_s, file.dir().dirName() }, path };
 }
 
 } // namespace
@@ -63,7 +75,7 @@ void saveFailed(ConfigKind kind, const QString& error, const QString& screen) {
 } // namespace detail
 
 ConfigRoot::ConfigRoot(const QString& path, ConfigRoot* fallback, QObject* parent)
-    : RootNode(path, fallback, parent) {
+    : RootNode(profileLocation(path, false), fallback, parent) {
     bindTokens();
     qCDebug(lcConfig) << "Created config root for" << nameFor(key());
 }
@@ -93,7 +105,7 @@ void ConfigRoot::bindTokens() {
 }
 
 TokensRoot::TokensRoot(const QString& path, TokensRoot* fallback, QObject* parent)
-    : RootNode(path, fallback, parent)
+    : RootNode(profileLocation(path, true), fallback, parent)
     , m_scaledSizes(new ScaledSizeTokens(m_sizes, this)) {
     qCDebug(lcConfig) << "Created tokens root for" << nameFor(key());
 }

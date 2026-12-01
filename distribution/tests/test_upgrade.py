@@ -342,8 +342,9 @@ def main():
         (panel_dir / "shell.qml").write_text('import QtQuick\nimport Quickshell\nimport Quickshell.Io\n'
             'ShellRoot { id: root; property string mode: "stacking"; '
             'readonly property ShellScreen output: Quickshell.screens.find(s => s.name === "WAYLAND-1") ?? null; '
-            'FileView { path: ' + json.dumps(str(prefs / "layouts.json")) + '; watchChanges: true; '
-            'onFileChanged: reload(); onLoaded: root.mode = JSON.parse(text()).mode; }\n' + zones + '\n}\n')
+            'FileView { path: ' + json.dumps(str(prefs / "shell.json")) + '; watchChanges: true; '
+            'onFileChanged: reload(); onLoaded: root.mode = JSON.parse(text()).preferences?.layouts?.mode ?? "stacking"; }\n'
+            + zones + '\n}\n')
         panels = launch(["qs", "--path", str(panel_dir)], "reservation-shell")
 
         def reservations():

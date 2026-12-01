@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.utils
 
 Singleton {
@@ -49,12 +48,9 @@ Singleton {
         persist();
     }
 
-    FileView {
+    PreferenceFile {
         id: storage
-        path: `${Paths.config}/file-dialog.json`
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        section: "file-dialog"
         onLoaded: {
             try {
                 const data = JSON.parse(text());
@@ -67,6 +63,5 @@ Singleton {
             }
             root.loaded = true;
         }
-        onLoadFailed: root.loaded = true
     }
 }

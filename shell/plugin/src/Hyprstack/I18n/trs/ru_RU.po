@@ -1623,8 +1623,8 @@ msgid "Allow nearby devices to pair with this one"
 msgstr "Разрешить устройствам поблизости создавать сопряжение"
 
 #: modules/nexus/pages/KeybindsPage.qml
-msgid "Current Hyprland shortcuts, including your custom bindings. Super is the Windows/Meta key."
-msgstr "Текущие сочетания Hyprland, включая пользовательские. Super — это клавиша Windows/Meta."
+msgid "Edit Hyprstack shortcuts with the pencil button. Super is the Windows/Meta key."
+msgstr "Нажмите на карандаш, чтобы изменить сочетание. Super — клавиша Windows/Meta."
 
 #: modules/nexus/pages/KeybindsPage.qml
 msgid "Search keyboard shortcuts"
@@ -1641,6 +1641,39 @@ msgstr "Переключение окон"
 #: modules/nexus/pages/KeybindsPage.qml
 msgid "No matching shortcuts"
 msgstr "Подходящие сочетания не найдены"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Edit shortcut"
+msgstr "Изменить сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "No shortcut assigned"
+msgstr "Сочетание не назначено"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Record shortcut"
+msgstr "Записать сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Press a key combination"
+msgstr "Нажмите сочетание клавиш"
+
+#: modules/nexus/pages/KeybindsPage.qml
+#, qt-format
+msgid "Already assigned to %1"
+msgstr "Уже назначено действию «%1»"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove shortcut"
+msgstr "Удалить сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Restore default shortcut"
+msgstr "Восстановить сочетание"
+
+#: services/Keybinds.qml
+msgid "Unable to apply keyboard shortcut"
+msgstr "Не удалось применить сочетание клавиш"
 
 #: modules/nexus/pages/LanguageAndRegion.qml
 msgid "Automatic by IP"

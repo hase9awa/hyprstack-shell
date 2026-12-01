@@ -1,5 +1,6 @@
 -- Restore shell settings while retaining the fields from each manual monitor rule.
 local json = require("utils.json")
+local settings = require("utils.settings")
 local displays = {}
 local monitor = hl.monitor
 local manual_rules = {}
@@ -140,27 +141,37 @@ local function saved_rule(name, d)
     }
 end
 
-local dir = config .. "/hyprstack/monitors"
-local escaped = "'" .. dir:gsub("'", "'\\''") .. "'"
-local entries = io.popen("ls -1 -- " .. escaped .. " 2>/dev/null")
-if entries then
-    for name in entries:lines() do
-        local d = read_display(dir .. "/" .. name .. "/shell.json")
-        if d and d.managed == true then
-            if type(d.overrides) == "table" and #d.overrides > 0 then
-                saved[name] = d
-            elseif d.disabled == true then
-                monitor({ output = name, disabled = true })
-            else
-                -- Older records were loaded before any personal config.
-                monitor(saved_rule(name, d))
-            end
+local function restore_saved(name, d)
+    if type(d) == "table" and d.managed == true then
+        if type(d.overrides) == "table" and #d.overrides > 0 then
+            saved[name] = d
+        elseif d.disabled == true then
+            monitor({ output = name, disabled = true })
+        else
+            -- Older records were loaded before any personal config.
+            monitor(saved_rule(name, d))
         end
     end
-    entries:close()
 end
 
-local global = read_display(config .. "/hyprstack/shell.json")
+local profile = settings.profile()
+local outputs = type(profile.monitors) == "table" and profile.monitors or {}
+for name, data in pairs(outputs) do
+    if type(data) == "table" then restore_saved(name, data.display) end
+end
+if (tonumber(profile.schemaVersion) or 0) < 1 then
+    local dir = config .. "/hyprstack/monitors"
+    local escaped = "'" .. dir:gsub("'", "'\\''") .. "'"
+    local entries = io.popen("ls -1 -- " .. escaped .. " 2>/dev/null")
+    if entries then
+        for name in entries:lines() do
+            if not outputs[name] then restore_saved(name, read_display(dir .. "/" .. name .. "/shell.json")) end
+        end
+        entries:close()
+    end
+end
+
+local global = type(profile.display) == "table" and profile.display
 local primary = global and global.primaryMonitor
 if type(primary) == "string" and primary ~= "" then
     hl.config({ cursor = { default_monitor = primary } })

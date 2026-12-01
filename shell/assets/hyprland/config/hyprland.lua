@@ -75,3 +75,4 @@ require("hyprland.keybinds")
 -- User configs
 maybe_create(config .. "/hyprstack/hypr-user.lua")
 require("hypr-user")
+require("utils.shortcuts").finish()

@@ -17,5 +17,26 @@
   },
   "services": { "smartScheme": false, "weatherEnabled": false, "weatherLocation": "", "weatherProvider": "open-meteo" },
   "background": { "wallpaperEnabled": true, "visualiser": { "enabled": false } },
-  "dashboard": { "resourceUpdateInterval": 2000, "showWeather": false }
+  "dashboard": { "resourceUpdateInterval": 2000, "showWeather": false },
+  "preferences": {
+    "layouts": { "mode": "scrolling" },
+    "workspaces": { "per_monitor": true, "count": 10, "monitor_bases": {}, "secondary_on_special": false },
+    "effects": {
+      "blur": false,
+      "windowShadows": true,
+      "uiShadows": true,
+      "shadowSize": 18,
+      "shadowOpacity": 0.35,
+      "blurVariant": 0,
+      "blurSize": 8,
+      "blurPasses": 2,
+      "proportionalBlur": false,
+      "windowWobble": false,
+      "wobbleIntensity": 0.2,
+      "wobbleStiffness": 200,
+      "wobbleDamping": 12,
+      "motionBlur": false,
+      "motionBlurSamples": 7
+    }
+  }
 }

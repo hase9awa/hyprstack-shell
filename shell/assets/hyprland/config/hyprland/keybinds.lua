@@ -1,5 +1,6 @@
 local vars = require("variables")
 local fn   = require("utils.functions")
+local shortcuts = require("utils.shortcuts")
 
 
 local descriptions = {
@@ -101,10 +102,12 @@ local function create_bind(keybinds, action, flags, description)
     end
 
     for _, key in ipairs(flatten_keybinds(keybinds)) do
-        local options = {}
-        for name, value in pairs(get_flags(key) or {}) do options[name] = value end
-        options.description = description
-        hl.bind(key, action, options)
+        shortcuts.bind(key, action, function(chord)
+            local options = {}
+            for name, value in pairs(get_flags(chord) or {}) do options[name] = value end
+            options.description = description
+            return options
+        end)
     end
 end
 

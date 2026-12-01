@@ -33,6 +33,9 @@ class ConfigRoot : public settings::RootNode {
     CONFIG_NODE_NO_CTOR(ConfigRoot, settings::RootNode)
     QML_ANONYMOUS
 
+    CONFIG_GLOBAL_PROPERTY(int, schemaVersion, 0)
+    CONFIG_GLOBAL_PROPERTY(QVariantMap, preferences, {})
+    CONFIG_GLOBAL_PROPERTY(QVariantMap, keybinds, {})
     CONFIG_PROPERTY(bool, enabled, true)
     CONFIG_SUBOBJECT(AppearanceConfig, appearance)
     CONFIG_SUBOBJECT(GeneralConfig, general)

@@ -3,6 +3,7 @@
 #include <qfilesystemwatcher.h>
 #include <qjsonvalue.h>
 #include <qobject.h>
+#include <qstringlist.h>
 #include <qtimer.h>
 
 namespace hyprstack::settings {
@@ -18,7 +19,13 @@ public:
         Error,
     };
 
-    explicit SettingsFile(QString path, QObject* parent = nullptr);
+    struct Location {
+        QString path;
+        QStringList section;
+        QString legacyPath;
+    };
+
+    explicit SettingsFile(Location location, QObject* parent = nullptr);
 
     [[nodiscard]] std::optional<QJsonValue> read() const;
     void write(const QJsonValue& json);
@@ -32,7 +39,7 @@ signals:
     void writeFailed(const QString& error);
 
 private:
-    QString m_path;
+    Location m_location;
     QFileSystemWatcher* m_watcher;
     QTimer* m_saveDebounce;
     QTimer* m_loadDebounce;

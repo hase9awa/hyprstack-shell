@@ -7,4 +7,5 @@ export QML2_IMPORT_PATH="$data_dir/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
 export HYPRSTACK_LIB_DIR="$data_dir/lib"
 export PATH="$PATH:$HOME/.local/bin"
 export PYTHONDONTWRITEBYTECODE=1
+"$data_dir/shell/assets/settings_store.py" || true
 exec qs --path "$HYPRSTACK_SHELL_DIR" --no-duplicate "$@"

@@ -41,6 +41,12 @@ Item {
     property string layoutPayload: ""
     property bool holdLayout: false
     property WindowPreview hoveredPreview: null
+    property WindowPreview draggedPreview: null
+    property point dragPoint
+    property real dragAnchor
+    property bool dropPending: false
+    readonly property WindowPreview dropTarget: !dropPending && draggedPreview && list.contains(dragPoint)
+        ? previewAt(list.contentX + dragPoint.x) : null
     readonly property bool capturePaused: focusRequest.length > 0
     readonly property bool switchingWindow: capturePaused && holdLayout
     readonly property bool opened: popouts.hasCurrent && popouts.currentName === "workspacewindows"
@@ -48,6 +54,8 @@ Item {
     readonly property real maxWidth: Math.max(1, popouts.screen.width - (Tokens.padding.large + Config.border.thickness * Tokens.scale) * 2)
     readonly property real maxPreviewWidth: Math.min(maxWidth, Math.max(1, Tokens.sizes.bar.windowPreviewSize))
     readonly property real heightLimit: Math.min(maxPreviewWidth * 9 / 16, popouts.screen.height * 0.3)
+    readonly property int resizeDuration: GameMode.animationsSuppressed ? 0
+        : Math.round(GlobalConfig.appearance.anim.durations.expressiveFastSpatial * 0.65)
     readonly property real previewScale: {
         if (!windowSizes.length)
             return 1;
@@ -73,11 +81,15 @@ Item {
             return offset;
         });
     }
-    readonly property real rowWidth: previewSizes.reduce((width, size) => width + size.width, 0)
+    readonly property real targetRowWidth: previewSizes.reduce((width, size) => width + size.width, 0)
         + Math.max(0, windowSizes.length - 1) * spacing
-    readonly property real rowHeight: previewSizes.reduce((height, size) => Math.max(height, size.height), 0)
+    property real rowWidth: targetRowWidth
+    property real rowHeight: previewSizes.reduce((height, size) => Math.max(height, size.height), 0)
     implicitWidth: Math.min(maxWidth, windowSizes.length ? rowWidth : 360 * Tokens.scale)
     implicitHeight: windowSizes.length ? rowHeight + (rowWidth > maxWidth ? Tokens.padding.small : 0) : 46 * Tokens.scale
+
+    Behavior on rowWidth { PreviewAnimation {} }
+    Behavior on rowHeight { PreviewAnimation {} }
 
     Binding on windowSizes {
         when: !root.switchingWindow
@@ -125,6 +137,8 @@ Item {
             Hypr.extras.refreshClients();
         focusRequest = "";
         layoutPayload = "";
+        if (dropPending)
+            clearDrag();
     }
 
     function waitForLayout(resizing: bool): void {
@@ -144,6 +158,8 @@ Item {
     }
 
     function act(window: HyprlandToplevel, operation: string): void {
+        if (draggedPreview)
+            return;
         const client = Hypr.clientData(window);
         if (!client?.address || (Hypr.usingLua && !client.stableId))
             return;
@@ -169,6 +185,37 @@ Item {
             commands.push("keyword cursor:no_warps false");
         }
         Hypr.extras.batchMessage(commands);
+    }
+
+    function previewAt(x: real): WindowPreview {
+        for (let i = 0; i < previews.count; ++i) {
+            const preview = previews.itemAt(i);
+            if (preview && x >= preview.slotX - spacing / 2 && x < preview.slotX + preview.width + spacing / 2)
+                return preview !== draggedPreview && preview.reorderable && preview.client.floating === draggedPreview.client?.floating
+                    ? preview : null;
+        }
+        return null;
+    }
+
+    function clearDrag(): void {
+        if (opened && draggedPreview?.hovered)
+            hoveredPreview = draggedPreview;
+        draggedPreview = null;
+        dropPending = false;
+        updateActionHover();
+    }
+
+    function dropWindow(): void {
+        const from = draggedPreview?.client;
+        const to = dropTarget?.client;
+        if (!opened || !from?.stableId || !to?.stableId) {
+            clearDrag();
+            return;
+        }
+        dropPending = true;
+        const args = [from.address, from.stableId, to.address, to.stableId, beginFocusTransition(true)]
+            .map(value => JSON.stringify(value)).join(", ");
+        Hypr.extras.message(`eval hyprstack_layouts.swap_preview_windows(${args})`);
     }
 
     function updateActionHover(): void {
@@ -216,6 +263,20 @@ Item {
         }
     }
 
+    Timer {
+        interval: 16
+        repeat: true
+        running: !!root.draggedPreview && !root.dropPending && list.contentWidth > list.width
+        onTriggered: {
+            const edge = Math.min(32 * Tokens.scale, list.width / 4);
+            const x = root.dragPoint.x;
+            const step = x < edge ? x - edge : Math.max(0, x - list.width + edge);
+            if (step)
+                list.contentX = Math.max(list.originX, Math.min(list.contentX + step / 4,
+                    list.originX + list.contentWidth - list.width));
+        }
+    }
+
     StyledText {
         anchors.fill: parent
         visible: root.windowSizes.length === 0
@@ -236,6 +297,7 @@ Item {
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton
 
         WheelHandler {
             target: null
@@ -267,6 +329,7 @@ Item {
         }
 
         Repeater {
+            id: previews
             // Keep each capture and its rendered frame when the layout reorders
             // windows or another window opens or closes.
             model: ScriptModel { values: root.shownWindows }
@@ -288,17 +351,17 @@ Item {
         readonly property real visibleRight: Math.min(list.width, offset + (thumbnail?.width ?? 0))
         readonly property real availableWidth: visibleRight - visibleLeft - 2 * inset
         readonly property real availableHeight: (thumbnail?.height ?? 0) - 2 * inset
+        readonly property int rowCount: 4 / columns
         readonly property real buttonSize: Math.max(0, Math.min(28 * Tokens.scale,
             (availableWidth - (columns - 1) * spacing) / columns,
-            (availableHeight - (rows - 1) * spacing) / rows))
+            (availableHeight - (rowCount - 1) * spacing) / rowCount))
 
         columns: availableWidth >= 4 * minimumSize + 3 * spacing ? 4
             : availableWidth >= 2 * minimumSize + spacing ? 2 : 1
-        rows: 4 / columns
         x: visibleRight - inset - width
         y: inset
         spacing: Tokens.spacing.extraSmall
-        visible: root.opened && !!thumbnail?.inViewport && !!thumbnail?.modelData && buttonSize >= minimumSize
+        visible: root.opened && !root.draggedPreview && !!thumbnail?.inViewport && !!thumbnail?.modelData && buttonSize >= minimumSize
 
         HoverHandler {
             id: actionHover
@@ -359,9 +422,14 @@ Item {
             parent: button
             visible: button.visible && button.hovered
             delay: 600
-            y: -height - Tokens.spacing.extraSmall
+            y: -height - button.Tokens.spacing.extraSmall
             text: button.actionLabel
         }
+    }
+
+    component PreviewAnimation: NumberAnimation {
+        duration: root.opened ? root.resizeDuration : 0
+        easing.type: Easing.OutCubic
     }
 
     component WindowPreview: Item {
@@ -375,40 +443,65 @@ Item {
         readonly property string windowTitle: modelData?.title || client?.class || ""
         readonly property bool inViewport: x + width > list.contentX && x < list.contentX + list.width
         readonly property bool hovered: hover.hovered
+        readonly property bool reorderable: Hypr.usingLua && !!client?.stableId && !client.fullscreen && !client.pinned
+        readonly property bool dragging: root.draggedPreview === thumbnail
+        readonly property real slotX: (root.previewOffsets[index] ?? 0) + Math.max(0, (list.width - root.rowWidth) / 2)
 
-        x: (root.previewOffsets[index] ?? 0) + Math.max(0, (list.width - root.rowWidth) / 2)
+        x: dragging ? list.contentX + root.dragPoint.x - root.dragAnchor : slotX
+        z: dragging ? 1 : 0
         width: root.previewSizes[index]?.width ?? 0
         height: root.previewSizes[index]?.height ?? 0
         readonly property real rounding: Math.min(root.previewRounding,
             Math.max(0, Math.min(width, height) / 2 - root.borderWidth))
+
+        Behavior on x {
+            enabled: !thumbnail.dragging
+            PreviewAnimation {}
+        }
+        Behavior on width { PreviewAnimation {} }
+        Behavior on height { PreviewAnimation {} }
 
         Accessible.role: Accessible.Button
         Accessible.name: windowTitle
         Accessible.onPressAction: root.act(modelData, "focus-preview")
 
         // The image sits above the focus border even while the border repaints.
-        Canvas {
+        Item {
+            id: frame
             objectName: "workspaceWindowFrame"
 
-            readonly property var style: hover.hovered || (root.hoveredPreview === thumbnail && actionHover.hovered)
+            readonly property var style: thumbnail.dragging || root.dropTarget === thumbnail
+                || (!root.draggedPreview && (hover.hovered || (root.hoveredPreview === thumbnail && actionHover.hovered)))
                 ? root.hoverBorder : root.inactiveBorder
             readonly property real thickness: root.borderWidth
             readonly property real rounding: thumbnail.rounding
             anchors.fill: parent
             visible: thumbnail.inViewport
-            onStyleChanged: requestPaint()
-            onThicknessChanged: requestPaint()
-            onRoundingChanged: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            onVisibleChanged: if (visible) requestPaint()
 
-            onPaint: {
-                if (!visible || width <= thickness || height <= thickness)
-                    return;
-                const ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-                if (style.colors.length > 1) {
+            Rectangle {
+                anchors.fill: parent
+                visible: frame.style.colors.length === 1
+                color: frame.style.colors[0]
+                radius: frame.rounding > 0 ? Math.min(frame.rounding + frame.thickness, width / 2, height / 2) : 0
+            }
+
+            Canvas {
+                readonly property var style: frame.style
+                readonly property real radius: frame.rounding > 0
+                    ? Math.min(frame.rounding + frame.thickness, width / 2, height / 2) : 0
+                anchors.fill: parent
+                visible: style.colors.length > 1
+                onStyleChanged: if (visible) requestPaint()
+                onRadiusChanged: if (visible) requestPaint()
+                onWidthChanged: if (visible) requestPaint()
+                onHeightChanged: if (visible) requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
+
+                onPaint: {
+                    if (!visible || width <= frame.thickness || height <= frame.thickness)
+                        return;
+                    const ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
                     const sine = Math.sin(style.angle);
                     const x = Math.sign(Math.cos(style.angle)) * (1 - Math.abs(sine)) / width;
                     const y = sine / height;
@@ -417,17 +510,13 @@ Item {
                         width / 2 + x * span, height / 2 + y * span);
                     style.colors.forEach((color, index) => gradient.addColorStop(index / (style.colors.length - 1), color));
                     ctx.fillStyle = gradient;
-                } else {
-                    ctx.fillStyle = style.colors[0];
+                    ctx.beginPath();
+                    if (radius > 0)
+                        ctx.roundedRect(0, 0, width, height, radius, radius);
+                    else
+                        ctx.rect(0, 0, width, height);
+                    ctx.fill();
                 }
-                ctx.beginPath();
-                if (rounding > 0) {
-                    const radius = Math.min(rounding + thickness, width / 2, height / 2);
-                    ctx.roundedRect(0, 0, width, height, radius, radius);
-                } else {
-                    ctx.rect(0, 0, width, height);
-                }
-                ctx.fill();
             }
         }
 
@@ -455,6 +544,7 @@ Item {
         HoverHandler {
             id: hover
             enabled: thumbnail.inViewport
+            cursorShape: thumbnail.reorderable ? Qt.OpenHandCursor : Qt.PointingHandCursor
             onHoveredChanged: {
                 if (hovered) {
                     hideActions.stop();
@@ -463,17 +553,48 @@ Item {
                     root.updateActionHover();
                 }
             }
+            onPointChanged: {
+                if (hovered && !root.draggedPreview && root.hoveredPreview !== thumbnail) {
+                    hideActions.stop();
+                    root.hoveredPreview = thumbnail;
+                }
+            }
         }
 
-        MouseArea {
-            anchors.fill: parent
+        TapHandler {
+            enabled: !root.draggedPreview
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: event => {
-                if (event.button === Qt.RightButton)
+            gesturePolicy: TapHandler.DragThreshold
+            onTapped: (point, button) => {
+                if (button === Qt.RightButton)
                     root.popouts.windowInfoRequested(thumbnail.modelData);
                 else
                     root.act(thumbnail.modelData, "focus-preview");
+            }
+        }
+
+        DragHandler {
+            id: drag
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            acceptedButtons: Qt.LeftButton
+            enabled: root.opened && thumbnail.reorderable
+            cursorShape: Qt.ClosedHandCursor
+            onCentroidChanged: {
+                if (active && thumbnail.dragging && !root.dropPending)
+                    root.dragPoint = list.mapFromItem(null, centroid.scenePosition);
+            }
+            onGrabChanged: (transition, point) => {
+                if (transition === PointerDevice.GrabExclusive && !root.draggedPreview && !root.capturePaused) {
+                    root.dragAnchor = list.mapFromItem(null, centroid.scenePressPosition).x + list.contentX - thumbnail.x;
+                    root.dragPoint = list.mapFromItem(null, point.scenePosition);
+                    root.draggedPreview = thumbnail;
+                    hideActions.stop();
+                } else if (thumbnail.dragging && transition === PointerDevice.UngrabExclusive) {
+                    root.dropWindow();
+                } else if (thumbnail.dragging && transition === PointerDevice.CancelGrabExclusive) {
+                    root.clearDrag();
+                }
             }
         }
     }

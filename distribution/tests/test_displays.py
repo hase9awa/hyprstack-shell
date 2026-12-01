@@ -4,7 +4,7 @@
 Run with HYPRSTACK_TEST_PREFIX pointing at a staged installation.
 Requires Hyprland 0.57 and an existing Wayland session.
 Covers page navigation, runtime monitor changes, per-monitor persistence in
-monitors/<name>/shell.json and reapplication of the stored settings across
+shell.json and reapplication of the stored settings across
 a compositor config reload.
 """
 import json
@@ -132,11 +132,11 @@ def main():
             return {}
 
     def stored_file(name):
-        path = prefs / "monitors" / name / "shell.json"
+        path = prefs / "shell.json"
         if not path.exists():
             return {}
         try:
-            return json.loads(path.read_text()).get("display", {})
+            return json.loads(path.read_text()).get("monitors", {}).get(name, {}).get("display", {})
         except json.JSONDecodeError:
             return {}
 
