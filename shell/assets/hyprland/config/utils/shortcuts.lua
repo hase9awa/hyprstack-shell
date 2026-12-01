@@ -4,12 +4,57 @@ local shortcuts = {}
 local registered, editable = {}, {}
 local on_applied
 
+local modifier_codes = {
+    shift_l = 50, shift_r = 62, control_l = 37, control_r = 105,
+    alt_l = 64, alt_r = 108, super_l = 133, super_r = 134,
+}
+local pressed_keys = {}
+local solo_key, released_solo_key, keyboard_listener
+
+local function track_solo_key()
+    if keyboard_listener then return end
+    keyboard_listener = hl.on("input.keyboard.key", function(code, _, state)
+        released_solo_key = nil
+        if state == 1 then
+            solo_key = next(pressed_keys) == nil and code or nil
+            pressed_keys[code] = true
+        else
+            pressed_keys[code] = nil
+            if solo_key == code then
+                released_solo_key, solo_key = code, nil
+            end
+        end
+    end)
+end
+
+local function modifier_binding(code, callback, options)
+    track_solo_key()
+    local flags = {}
+    for name, value in pairs(options) do flags[name] = value end
+    flags.release, flags.repeating, flags.non_consuming = true, false, true
+    return function()
+        if released_solo_key ~= code then return end
+        local bars = hl.plugin.hyprbars
+        if (code == 133 or code == 134) and bars and bars.solo_super and not bars.solo_super() then return end
+        if type(callback) == "function" then return callback() end
+        return hl.dispatch(callback)
+    end, flags
+end
+
 -- Keep the compositor's own handles so overrides affect only the intended
 -- shortcut, even when a personal config uses the same keys or description.
+function shortcuts.bind_action(chord, callback, options)
+    local code = modifier_codes[chord:lower()]
+    if code then callback, options = modifier_binding(code, callback, options) end
+    return hl.bind(chord, callback, options)
+end
+
 function shortcuts.bind(key, action, options, make_action)
     local get_options = type(options) == "function" and options or function() return options end
     local function bind(chord)
-        return hl.bind(chord, make_action and make_action(chord) or action, get_options(chord) or {})
+        local callback = make_action and make_action(chord) or action
+        local flags = get_options(chord) or {}
+        return shortcuts.bind_action(chord, callback, flags)
     end
     local handle = bind(key)
     local opts = get_options(key) or {}
@@ -49,6 +94,7 @@ end
 
 function shortcuts.apply()
     local overrides = settings.profile().keybinds
+    local uses_solo_modifier = false
     for _, entry in ipairs(editable) do
         local choices = type(overrides) == "table" and overrides[entry.description]
         local key
@@ -63,6 +109,12 @@ function shortcuts.apply()
                 entry.handle, entry.key = replacement, key
             end
         end
+        uses_solo_modifier = uses_solo_modifier or (entry.key and modifier_codes[entry.key:lower()] ~= nil)
+    end
+    if keyboard_listener and not uses_solo_modifier then
+        keyboard_listener:remove()
+        keyboard_listener, solo_key, released_solo_key = nil, nil, nil
+        pressed_keys = {}
     end
     if on_applied then on_applied() end
     return shortcuts.catalog()

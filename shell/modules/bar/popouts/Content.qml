@@ -31,8 +31,9 @@ Item {
         function onReadyChanged(): void {Qt.callLater(root.captureSize);}
         function onItemChanged(): void {Qt.callLater(root.captureSize);}
     }
-    implicitWidth: flowing ? readySize.width : currentPopout ? currentPopout.implicitWidth+Tokens.padding.large*2 : 0
-    implicitHeight: flowing ? readySize.height : currentPopout ? currentPopout.implicitHeight+Tokens.padding.large*2 : 0
+    readonly property bool cachedSize: flowing && popouts.currentName !== "workspacewindows"
+    implicitWidth: cachedSize ? readySize.width : currentPopout ? currentPopout.implicitWidth+Tokens.padding.large*2 : 0
+    implicitHeight: cachedSize ? readySize.height : currentPopout ? currentPopout.implicitHeight+Tokens.padding.large*2 : 0
 
     Item {
         id: content
@@ -196,7 +197,7 @@ Item {
 
         PopoutContentReveal {
             target: popout.item
-            active: root.flowing && popout.shouldBeActive && popout.name !== "network" && popout.name !== "tasks"
+            active: root.flowing && popout.shouldBeActive && !["network", "tasks", "workspacewindows"].includes(popout.name)
             revision: popout.name === "traymenu" ? root.popouts.trayRevision : 0
         }
 

@@ -1,7 +1,10 @@
 .pragma library
 
 function keyName(value) {
-    var names = {SUPER_L: "Super", SUPER_R: "Super", Alt_L: "Alt", Alt_R: "Alt", Return: "Enter", Escape: "Esc",
+    const modifier = {super: "Super", control: "Ctrl", alt: "Alt", shift: "Shift"}[value.toLowerCase().replace(/_[lr]$/, "")];
+    if (modifier && /_[lr]$/i.test(value))
+        return modifier;
+    var names = {Return: "Enter", Escape: "Esc",
         Space: "Space", space: "Space", Period: ".", Comma: ",", Minus: "−", Equal: "=",
         Backslash: "\\", Page_Up: "Page Up", Page_Down: "Page Down", mouse_down: "Wheel down",
         mouse_up: "Wheel up", "mouse:272": "Left mouse button", "mouse:273": "Right mouse button",
@@ -53,6 +56,21 @@ function displayChord(chord) {
     return [...new Set(labels)].join(" + ");
 }
 
+function sidedModifier(event) {
+    const keys = {
+        [Qt.Key_Meta]: ["Super", 134, Qt.MetaModifier],
+        [Qt.Key_Control]: ["Control", 105, Qt.ControlModifier],
+        [Qt.Key_Alt]: ["Alt", 108, Qt.AltModifier],
+        [Qt.Key_Shift]: ["Shift", 62, Qt.ShiftModifier]
+    };
+    const key = keys[event.key];
+    if (!key)
+        return null;
+    const [name, right, mask] = key;
+    return { chord: name + (event.nativeScanCode === right ? "_R" : "_L"),
+        scanCode: event.nativeScanCode, key: event.key, mask };
+}
+
 function capture(event) {
     const key = event.key;
     if (event.isAutoRepeat || [Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Shift, Qt.Key_Meta].includes(key))
@@ -98,7 +116,9 @@ function conflict(chord, scanCode, entry, bindings) {
     const key = parts.pop();
     const modifiers = {shift: 1, caps: 2, ctrl: 4, control: 4, alt: 8, mod1: 8, mod2: 16,
         mod3: 32, super: 64, win: 64, mod4: 64, mod5: 128};
-    const mask = parts.reduce((value, part) => value | (modifiers[part] ?? 0), 0);
+    const modifierKey = /^(shift|control|alt|super)_[lr]$/.exec(key);
+    const mask = parts.reduce((value, part) => value | (modifiers[part] ?? 0),
+        modifierKey ? modifiers[modifierKey[1]] : 0);
     const cycle = ["Windows: Next window", "Windows: Previous window"].includes(entry.description);
     return bindings.find(bind => {
         const boundKey = bind.key?.toLowerCase() || "code:" + bind.keycode;

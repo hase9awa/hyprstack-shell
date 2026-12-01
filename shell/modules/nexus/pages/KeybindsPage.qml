@@ -147,6 +147,7 @@ PageBase {
         property string chord
         property int scanCode
         property bool recording
+        property var modifierCandidate: null
         property bool resetting
         readonly property var conflict: entry && Bindings.conflict(resetting ? entry.default : chord,
             scanCode, entry, Keybinds.compositorBindings)
@@ -165,12 +166,21 @@ PageBase {
                 close();
         }
 
+        function recorded(value: string, scan: int): void {
+            chord = value;
+            scanCode = scan;
+            recording = false;
+        }
+
+        onRecordingChanged: if (!recording) modifierCandidate = null
+
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(root.width - root.Tokens.padding.large * 2, 510 * root.Tokens.scale)
         implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
         modal: true
         focus: true
+        closePolicy: recording ? Popup.CloseOnPressOutside : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         padding: root.Tokens.padding.large
         header: null
         footer: null
@@ -216,12 +226,13 @@ PageBase {
                 Layout.fillWidth: true
                 Tokens.screen: root.Tokens.screen
                 type: TextButton.Tonal
-                text: editor.recording ? Tr.tr("Press a key combination")
+                text: editor.recording ? Tr.tr("Press a key or key combination")
                     : editor.chord ? root.chordLabel(editor.chord)
                     : editor.entry?.key ? root.chordLabel(editor.entry.key) : Tr.tr("Record shortcut")
                 Accessible.name: Tr.tr("Record shortcut")
                 onClicked: {
                     editor.resetting = false;
+                    editor.modifierCandidate = null;
                     editor.recording = true;
                     forceActiveFocus();
                 }
@@ -229,16 +240,27 @@ PageBase {
                     if (!editor.recording)
                         return;
                     event.accepted = true;
-                    if (event.key === Qt.Key_Escape && !event.modifiers) {
-                        editor.recording = false;
+                    if (event.isAutoRepeat)
+                        return;
+                    const modifier = Bindings.sidedModifier(event);
+                    if (modifier) {
+                        const otherModifiers = (Qt.MetaModifier | Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)
+                            & event.modifiers & ~modifier.mask;
+                        editor.modifierCandidate = !editor.modifierCandidate && !otherModifiers ? modifier : null;
                         return;
                     }
+                    editor.modifierCandidate = null;
                     const chord = Bindings.capture(event);
-                    if (chord) {
-                        editor.chord = chord;
-                        editor.scanCode = event.nativeScanCode;
-                        editor.recording = false;
-                    }
+                    if (chord)
+                        editor.recorded(chord, event.nativeScanCode);
+                }
+                Keys.onReleased: event => {
+                    if (!editor.recording)
+                        return;
+                    event.accepted = true;
+                    const candidate = editor.modifierCandidate;
+                    if (!event.isAutoRepeat && candidate?.key === event.key && candidate.scanCode === event.nativeScanCode)
+                        editor.recorded(candidate.chord, candidate.scanCode);
                 }
             }
 

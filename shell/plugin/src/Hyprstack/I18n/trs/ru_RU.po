@@ -1655,8 +1655,8 @@ msgid "Record shortcut"
 msgstr "Записать сочетание"
 
 #: modules/nexus/pages/KeybindsPage.qml
-msgid "Press a key combination"
-msgstr "Нажмите сочетание клавиш"
+msgid "Press a key or key combination"
+msgstr "Нажмите клавишу или сочетание"
 
 #: modules/nexus/pages/KeybindsPage.qml
 #, qt-format

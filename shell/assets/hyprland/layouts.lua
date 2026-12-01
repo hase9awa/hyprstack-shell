@@ -1540,6 +1540,16 @@ function layouts.restore_window(window, focus)
     save()
 end
 
+local function send_preview_payload(event, request, data)
+    local payload = json.encode(data)
+    local prefix = "hyprstack-preview-" .. event .. ":" .. request .. ":"
+    -- Hyprland caps the data of a socket event at 1024 bytes.
+    local chunk_size = math.max(1, 1024 - #prefix)
+    for offset = 1, #payload, chunk_size do
+        hl.dispatch(hl.dsp.event(prefix .. payload:sub(offset, offset + chunk_size - 1)))
+    end
+end
+
 function layouts.settle_previews(monitor_name, request, only_if_moving, resizing)
     if type(request) ~= "string" or request == "" then return end
     local previous = preview_timers[monitor_name]
@@ -1547,8 +1557,7 @@ function layouts.settle_previews(monitor_name, request, only_if_moving, resizing
 
     local module = hl.plugin.hyprstack_previews
     local moving = module and module.workspace_moving
-    local function notify()
-        preview_timers[monitor_name] = nil
+    local function snapshot(include_sizes)
         local monitor = hl.get_monitor(monitor_name)
         local workspace = monitor and (monitor.active_special_workspace or monitor.active_workspace)
         local windows = {}
@@ -1556,20 +1565,30 @@ function layouts.settle_previews(monitor_name, request, only_if_moving, resizing
             for _, window in ipairs(workspace:get_windows()) do
                 if window.mapped then
                     local column = not window.floating and window.layout and window.layout.column
-                    windows[window.stable_id] = { wide = column and column.width >= 0.99 or false, visible = window.visible }
+                    local state = { wide = column and column.width >= 0.99 or false, visible = window.visible }
+                    if include_sizes then
+                        local size = window.size
+                        state.size = { size.x, size.y }
+                    end
+                    windows[window.stable_id] = state
                 end
             end
         end
-        local state = { windows = windows, standalone = module ~= nil and module.capture ~= nil
+        return { windows = windows, standalone = module ~= nil and module.capture ~= nil
             and not hl.get_config("ecosystem.enforce_permissions") }
-        local payload = json.encode(state)
-        local prefix = "hyprstack-preview-state:" .. request .. ":"
-        -- Hyprland caps the data of a socket event at 1024 bytes.
-        local chunk_size = math.max(1, 1024 - #prefix)
-        for offset = 1, #payload, chunk_size do
-            hl.dispatch(hl.dsp.event(prefix .. payload:sub(offset, offset + chunk_size - 1)))
-        end
+    end
+    local function notify()
+        preview_timers[monitor_name] = nil
+        send_preview_payload("state", request, snapshot(false))
         hl.dispatch(hl.dsp.event("hyprstack-preview-settled:" .. request))
+    end
+    if resizing then
+        -- Dispatchers have already set the geometry goals. Resize the existing
+        -- thumbnails now and keep the last buffers until the clients settle.
+        local target = snapshot(true)
+        target.animate = hl.get_config("animations.enabled") == true
+        send_preview_payload("resize", request, target)
+        hl.dispatch(hl.dsp.event("hyprstack-preview-resize-ready:" .. request))
     end
     if only_if_moving and (not moving or not moving(monitor_name, resizing)) then
         notify()
@@ -1591,20 +1610,36 @@ function layouts.settle_previews(monitor_name, request, only_if_moving, resizing
     preview_timers[monitor_name] = hl.timer(check, { timeout = elapsed, type = "oneshot" })
 end
 
-function layouts.swap_preview_windows(address, stable_id, target_address, target_id, request)
+function layouts.reorder_preview_window(address, stable_id, steps_json, request)
     local window = hl.get_window("address:" .. address)
-    local target = hl.get_window("address:" .. target_address)
     local monitor = window and window.monitor
     local workspace = monitor and (monitor.active_special_workspace or monitor.active_workspace)
     if not workspace then return end
-    if window.mapped and window.stable_id == stable_id and window.workspace == workspace
-        and target and target ~= window and target.mapped and target.stable_id == target_id
-        and target.workspace == workspace and target.floating == window.floating
-        and window.fullscreen == 0 and target.fullscreen == 0 and not window.pinned and not target.pinned then
+
+    local function eligible(candidate, id)
+        return candidate and candidate.mapped and candidate.stable_id == id and candidate.workspace == workspace
+            and candidate.floating == window.floating and candidate.fullscreen == 0 and not candidate.pinned
+    end
+    local function reorder()
+        if not eligible(window, stable_id) then return end
+        local ok, steps = pcall(json.decode, steps_json)
+        if not ok or type(steps) ~= "table" then return end
+        local targets, seen = {}, { [stable_id] = true }
+        for _, step in ipairs(steps) do
+            if type(step) ~= "table" or type(step.address) ~= "string" or type(step.stableId) ~= "string"
+                or seen[step.stableId] then return end
+            local target = hl.get_window("address:" .. step.address)
+            if not eligible(target, step.stableId) then return end
+            targets[#targets + 1] = target
+            seen[step.stableId] = true
+        end
         without_cursor_warps(function()
-            hl.dispatch(hl.dsp.window.swap({ window = window, target = target }))
+            for _, target in ipairs(targets) do
+                hl.dispatch(hl.dsp.window.swap({ window = window, target = target }))
+            end
         end)
     end
+    reorder()
     layouts.settle_previews(monitor.name, request, true, true)
 end
 
@@ -2258,7 +2293,7 @@ shortcuts.on_applied(function()
             for _, chord in ipairs(keys) do
                 local modifier = cycle_modifier(chord)
                 if modifier then modifiers[modifier] = true end
-                switcher_binds[#switcher_binds + 1] = hl.bind(chord, function() layouts.window_cycle(action[3], chord) end,
+                switcher_binds[#switcher_binds + 1] = shortcuts.bind_action(chord, function() layouts.window_cycle(action[3], chord) end,
                     { repeating = true, description = action[2] })
             end
         end

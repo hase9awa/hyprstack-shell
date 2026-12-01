@@ -20,6 +20,8 @@ CustomMouseArea {
 
     property point dragStart
     property point pointerPosition: Qt.point(mouseX, mouseY)
+    property point workspaceHoverAnchor: Qt.point(-1, -1)
+    readonly property bool holdingWorkspaceHover: workspaceHoverAnchor.x >= 0
     property bool dashboardShortcutActive
     property bool dashboardHoverBlocked
     property bool dashboardTabHoverHeld
@@ -128,7 +130,13 @@ CustomMouseArea {
     // enter/leave events must not repeatedly close and recreate the drawers.
     HoverHandler {
         id: surfaceHover
-        onHoveredChanged: if (!hovered) { utilitiesCornerTimer.stop(); popoutLeaveTimer.restart(); bar.resumePopoutHover(); }
+        onHoveredChanged: if (!hovered) {
+            if (!root.popouts.workspaceInteraction)
+                root.workspaceHoverAnchor = Qt.point(-1, -1);
+            utilitiesCornerTimer.stop();
+            popoutLeaveTimer.restart();
+            bar.resumePopoutHover();
+        }
         onPointChanged: if (hovered) root.updatePointer(point.position.x, point.position.y)
     }
 
@@ -137,6 +145,8 @@ CustomMouseArea {
     function updatePointer(x: real, y: real): void {
         if (dashboardTabHoverHeld && ((!panels.dashboard.resizing && inDashboard(x, y)) || !inDashboardInteraction(x, y)))
             releaseDashboardHover();
+        if (holdingWorkspaceHover && (Math.abs(x - workspaceHoverAnchor.x) > 1 || Math.abs(y - workspaceHoverAnchor.y) > 1))
+            workspaceHoverAnchor = Qt.point(-1, -1);
         pointerPosition = Qt.point(x, y);
         if (popouts.isDetached)
             return;
@@ -300,6 +310,8 @@ CustomMouseArea {
         }
 
         // Show popouts on hover
+        if (popouts.workspaceInteraction || holdingWorkspaceHover)
+            return;
         if (inBar(x, y) && !screenState.dashboard) {
             bar.checkPopout(x, y);
         } else if (!panels.popoutsWrapper.hovered && (!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1)
@@ -337,10 +349,27 @@ CustomMouseArea {
                 root.bar.isHovered = false;
             if (root.Config.sidebar.showOnHover)
                 root.screenState.sidebar = false;
-            if (!root.panels.popoutsWrapper.hovered
+            if (!root.popouts.workspaceInteraction && !root.holdingWorkspaceHover && !root.panels.popoutsWrapper.hovered
                 && (!root.popouts.currentName.startsWith("traymenu") || ((root.popouts.current as StackView)?.depth ?? 0) <= 1)) {
                 root.popouts.hasCurrent = false;
                 root.bar.closeTray();
+            }
+        }
+    }
+
+    Connections {
+        target: root.popouts
+
+        function onWorkspaceResizeSequenceChanged(): void {
+            const point = root.pointerPosition;
+            root.workspaceHoverAnchor = root.popouts.workspaceResizeSequence && root.inPopouts(point.x, point.y)
+                ? point : Qt.point(-1, -1);
+        }
+
+        function onWorkspaceInteractionChanged(): void {
+            if (!root.popouts.workspaceInteraction && !root.containsMouse && !surfaceHover.hovered) {
+                root.workspaceHoverAnchor = Qt.point(-1, -1);
+                popoutLeaveTimer.restart();
             }
         }
     }

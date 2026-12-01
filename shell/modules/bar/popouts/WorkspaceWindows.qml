@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -34,27 +35,52 @@ Item {
         return entries.map(entry => entry.window);
     }
     property var shownWindows: []
-    property var windowSizes: []
+    property var settledSizes: []
     property string focusRequest: ""
     property int focusSequence: 0
+    property int resizeSequence: 0
     property var previewLayout: ({})
     property string layoutPayload: ""
+    property string resizePayload: ""
     property bool holdLayout: false
+    property var resizeTarget: null
+    property var resizeStart: ({})
+    property real resizeProgress: 1
+    property var windowMotion: null
     property WindowPreview hoveredPreview: null
     property WindowPreview draggedPreview: null
     property point dragPoint
     property real dragAnchor
-    property bool dropPending: false
-    readonly property WindowPreview dropTarget: !dropPending && draggedPreview && list.contains(dragPoint)
-        ? previewAt(list.contentX + dragPoint.x) : null
+    property var submittedOrder: null
+    readonly property bool dropPending: submittedOrder !== null
+    readonly property var dragOrder: submittedOrder ?? orderUnderPointer()
     readonly property bool capturePaused: focusRequest.length > 0
     readonly property bool switchingWindow: capturePaused && holdLayout
+    readonly property bool interacting: capturePaused || !!draggedPreview || resizeMotion.running
     readonly property bool opened: popouts.hasCurrent && popouts.currentName === "workspacewindows"
+    readonly property var windowSizes: {
+        if (!resizeTarget)
+            return settledSizes;
+        return shownWindows.map((window, index) => {
+            const id = Hypr.clientData(window)?.stableId;
+            const goal = resizeTarget.windows[id]?.size;
+            const start = resizeStart[id] ?? settledSizes[index] ?? Qt.size(1280, 720);
+            return goal?.[0] > 0 && goal?.[1] > 0 ? Qt.size(
+                start.width + (goal[0] - start.width) * resizeProgress,
+                start.height + (goal[1] - start.height) * resizeProgress
+            ) : start;
+        });
+    }
+    readonly property bool resizeConfirmed: !!resizeTarget && shownWindows.every(window => {
+        const client = Hypr.clientData(window);
+        const goal = resizeTarget.windows[client?.stableId]?.size;
+        return !goal || (client?.size?.[0] === goal[0] && client?.size?.[1] === goal[1]);
+    })
     readonly property real spacing: Tokens.spacing.small
     readonly property real maxWidth: Math.max(1, popouts.screen.width - (Tokens.padding.large + Config.border.thickness * Tokens.scale) * 2)
     readonly property real maxPreviewWidth: Math.min(maxWidth, Math.max(1, Tokens.sizes.bar.windowPreviewSize))
     readonly property real heightLimit: Math.min(maxPreviewWidth * 9 / 16, popouts.screen.height * 0.3)
-    readonly property int resizeDuration: GameMode.animationsSuppressed ? 0
+    readonly property int slideDuration: GameMode.animationsSuppressed ? 0
         : Math.round(GlobalConfig.appearance.anim.durations.expressiveFastSpatial * 0.65)
     readonly property real previewScale: {
         if (!windowSizes.length)
@@ -73,14 +99,9 @@ Item {
     readonly property var previewSizes: windowSizes.map(size => Qt.size(
         Math.max(1, Math.round(size.width * previewScale)) + borderWidth * 2,
         Math.max(1, Math.round(size.height * previewScale)) + borderWidth * 2))
-    readonly property var previewOffsets: {
-        let left = 0;
-        return previewSizes.map(size => {
-            const offset = left;
-            left += size.width + spacing;
-            return offset;
-        });
-    }
+    readonly property var naturalOrder: previewSizes.map((_, index) => index)
+    readonly property var naturalOffsets: offsetsFor(naturalOrder)
+    readonly property var previewOffsets: dragOrder ? offsetsFor(dragOrder.indices) : naturalOffsets
     readonly property real targetRowWidth: previewSizes.reduce((width, size) => width + size.width, 0)
         + Math.max(0, windowSizes.length - 1) * spacing
     property real rowWidth: targetRowWidth
@@ -88,10 +109,10 @@ Item {
     implicitWidth: Math.min(maxWidth, windowSizes.length ? rowWidth : 360 * Tokens.scale)
     implicitHeight: windowSizes.length ? rowHeight + (rowWidth > maxWidth ? Tokens.padding.small : 0) : 46 * Tokens.scale
 
-    Behavior on rowWidth { PreviewAnimation {} }
-    Behavior on rowHeight { PreviewAnimation {} }
+    Behavior on rowWidth { enabled: !root.resizeTarget; PreviewAnimation {} }
+    Behavior on rowHeight { enabled: !root.resizeTarget; PreviewAnimation {} }
 
-    Binding on windowSizes {
+    Binding on settledSizes {
         when: !root.switchingWindow
         value: root.shownWindows.map(window => {
             const size = Hypr.clientData(window)?.size;
@@ -108,7 +129,7 @@ Item {
     }
 
     function refreshWindowModel(): void {
-        if (switchingWindow)
+        if (switchingWindow || draggedPreview)
             return;
         if (windows.length !== shownWindows.length || windows.some((window, index) => window !== shownWindows[index]))
             shownWindows = windows;
@@ -116,13 +137,18 @@ Item {
 
     onWindowsChanged: refreshWindowModel()
     onSwitchingWindowChanged: if (!switchingWindow) refreshWindowModel()
+    onResizeConfirmedChanged: releaseResize()
     onOpenedChanged: {
         if (opened) {
             Hypr.extras.refreshOptions();
             Hypr.extras.refreshClients();
+            readMotion.running = true;
             waitForLayout(false);
         } else {
             hoveredPreview = null;
+            clearDrag();
+            resizeMotion.stop();
+            resizeTarget = null;
             finishFocusTransition();
         }
     }
@@ -137,22 +163,67 @@ Item {
             Hypr.extras.refreshClients();
         focusRequest = "";
         layoutPayload = "";
+        resizePayload = "";
         if (dropPending)
             clearDrag();
+        releaseResize();
+    }
+
+    function releaseResize(): void {
+        if (!resizeTarget || capturePaused || resizeMotion.running)
+            return;
+        if (resizeConfirmed) {
+            resizeTimeout.stop();
+            resizeTarget = null;
+        } else {
+            resizeTimeout.restart();
+        }
+    }
+
+    function animateResize(target: var): void {
+        const start = {};
+        let changed = false;
+        shownWindows.forEach((window, index) => {
+            const id = Hypr.clientData(window)?.stableId;
+            if (!id)
+                return;
+            start[id] = windowSizes[index] ?? Qt.size(1280, 720);
+            const goal = target.windows[id]?.size;
+            changed = changed || (goal?.[0] > 0 && goal?.[1] > 0
+                && (start[id].width !== goal[0] || start[id].height !== goal[1]));
+        });
+        previewLayout = target;
+        Hypr.extras.refreshClients();
+        if (!changed && !resizeTarget)
+            return;
+        resizeTimeout.stop();
+        resizeMotion.stop();
+        resizeStart = start;
+        resizeProgress = changed ? 0 : 1;
+        resizeTarget = target;
+        if (changed) {
+            const animate = target.animate && !GameMode.animationsSuppressed && Animations.windowPreset !== "reduced";
+            resizeMotion.duration = animate ? windowMotion?.duration ?? slideDuration : 0;
+            resizeMotion.easing.bezierCurve = windowMotion?.curve ?? [0.25, 0.1, 0.25, 1, 1, 1];
+            resizeMotion.start();
+        }
     }
 
     function waitForLayout(resizing: bool): void {
         if (Hypr.usingLua) {
-            const args = [popouts.screen.name, beginFocusTransition(resizing), true, resizing]
+            const args = [popouts.screen.name, beginFocusTransition(resizing, resizing), true, resizing]
                 .map(value => JSON.stringify(value)).join(", ");
             Hypr.extras.message(`eval hyprstack_layouts.settle_previews(${args})`);
         }
     }
 
-    function beginFocusTransition(freezeLayout: bool): string {
+    function beginFocusTransition(freezeLayout: bool, resizing: bool): string {
         holdLayout = freezeLayout;
         layoutPayload = "";
+        resizePayload = "";
         focusRequest = `${popouts.screen.name}-${Date.now()}-${++focusSequence}`;
+        if (resizing)
+            ++resizeSequence;
         focusTimeout.restart();
         return focusRequest;
     }
@@ -164,7 +235,8 @@ Item {
         if (!client?.address || (Hypr.usingLua && !client.stableId))
             return;
 
-        const request = beginFocusTransition(operation !== "close");
+        const request = beginFocusTransition(operation !== "close",
+            operation === "maximize-preview" || operation === "toggle-floating");
 
         if (Hypr.usingLua) {
             const args = [operation, client.address, client.stableId, request].map(value => JSON.stringify(value)).join(", ");
@@ -187,35 +259,66 @@ Item {
         Hypr.extras.batchMessage(commands);
     }
 
-    function previewAt(x: real): WindowPreview {
-        for (let i = 0; i < previews.count; ++i) {
-            const preview = previews.itemAt(i);
-            if (preview && x >= preview.slotX - spacing / 2 && x < preview.slotX + preview.width + spacing / 2)
-                return preview !== draggedPreview && preview.reorderable && preview.client.floating === draggedPreview.client?.floating
-                    ? preview : null;
+    function offsetsFor(order: var): var {
+        const offsets = [];
+        let left = 0;
+        for (const index of order) {
+            offsets[index] = left;
+            left += previewSizes[index].width + spacing;
         }
-        return null;
+        return offsets;
+    }
+
+    function orderUnderPointer(): var {
+        if (!draggedPreview || !list.contains(dragPoint))
+            return null;
+        const source = draggedPreview.index;
+        const size = previewSizes[source];
+        if (!size)
+            return null;
+        const center = list.contentX + dragPoint.x - dragAnchor + size.width / 2
+            - Math.max(0, (list.width - rowWidth) / 2);
+        const direction = center < naturalOffsets[source] + size.width / 2 ? -1 : 1;
+        const indices = naturalOrder.slice();
+        const steps = [];
+        let slot = source;
+        // Use the original slot centers so moving a neighbor does not change
+        // the point at which the dragged window crosses it.
+        for (let index = source + direction; index >= 0 && index < indices.length; index += direction) {
+            const boundary = naturalOffsets[index] + previewSizes[index].width / 2;
+            if (direction * (center - boundary) < -0.5)
+                break;
+            const preview = previews.itemAt(index);
+            if (!preview?.reorderable || preview.client.floating !== draggedPreview.client?.floating)
+                continue;
+            indices[slot] = index;
+            indices[index] = source;
+            slot = index;
+            steps.push({ address: preview.client.address, stableId: preview.client.stableId });
+        }
+        return { indices, steps };
     }
 
     function clearDrag(): void {
         if (opened && draggedPreview?.hovered)
             hoveredPreview = draggedPreview;
         draggedPreview = null;
-        dropPending = false;
+        submittedOrder = null;
+        refreshWindowModel();
         updateActionHover();
     }
 
     function dropWindow(): void {
         const from = draggedPreview?.client;
-        const to = dropTarget?.client;
-        if (!opened || !from?.stableId || !to?.stableId) {
+        const order = dragOrder;
+        if (!opened || !from?.stableId || !order?.steps.length) {
             clearDrag();
             return;
         }
-        dropPending = true;
-        const args = [from.address, from.stableId, to.address, to.stableId, beginFocusTransition(true)]
+        submittedOrder = order;
+        const args = [from.address, from.stableId, JSON.stringify(order.steps), beginFocusTransition(true, false)]
             .map(value => JSON.stringify(value)).join(", ");
-        Hypr.extras.message(`eval hyprstack_layouts.swap_preview_windows(${args})`);
+        Hypr.extras.message(`eval hyprstack_layouts.reorder_preview_window(${args})`);
     }
 
     function updateActionHover(): void {
@@ -231,8 +334,15 @@ Item {
         function onRawEvent(event: HyprlandEvent): void {
             if (root.capturePaused && event.name === "custom") {
                 const prefix = "hyprstack-preview-state:" + root.focusRequest + ":";
+                const resizePrefix = "hyprstack-preview-resize:" + root.focusRequest + ":";
                 if (event.data.startsWith(prefix)) {
                     root.layoutPayload += event.data.slice(prefix.length);
+                } else if (event.data.startsWith(resizePrefix)) {
+                    root.resizePayload += event.data.slice(resizePrefix.length);
+                } else if (event.data === "hyprstack-preview-resize-ready:" + root.focusRequest) {
+                    if (root.resizePayload)
+                        root.animateResize(JSON.parse(root.resizePayload));
+                    root.resizePayload = "";
                 } else if (event.data === "hyprstack-preview-settled:" + root.focusRequest) {
                     try {
                         if (root.layoutPayload)
@@ -246,6 +356,50 @@ Item {
                 root.waitForLayout(true);
             }
         }
+    }
+
+    Process {
+        id: readMotion
+        command: ["hyprctl", "-j", "animations"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const [animations, curves] = JSON.parse(text);
+                    const move = ["windowsMove", "windows", "global"]
+                        .map(name => animations.find(value => value.name === name))
+                        .find(value => value?.overridden);
+                    const curve = curves.find(value => value.name === move?.bezier);
+                    if (move)
+                        root.windowMotion = {
+                            duration: move.enabled ? Math.round(move.speed * 100) : 0,
+                            curve: curve ? [curve.X0, curve.Y0, curve.X1, curve.Y1, 1, 1] : null
+                        };
+                } catch (error) {
+                    root.windowMotion = null;
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: Hypr
+        function onConfigReloaded(): void { if (root.opened) readMotion.running = true; }
+    }
+
+    NumberAnimation {
+        id: resizeMotion
+        target: root
+        property: "resizeProgress"
+        from: 0
+        to: 1
+        easing.type: Easing.BezierSpline
+        onFinished: root.releaseResize()
+    }
+
+    Timer {
+        id: resizeTimeout
+        interval: 400
+        onTriggered: if (!root.capturePaused && !resizeMotion.running) root.resizeTarget = null
     }
 
     Timer {
@@ -428,7 +582,7 @@ Item {
     }
 
     component PreviewAnimation: NumberAnimation {
-        duration: root.opened ? root.resizeDuration : 0
+        duration: root.opened ? root.slideDuration : 0
         easing.type: Easing.OutCubic
     }
 
@@ -447,7 +601,7 @@ Item {
         readonly property bool dragging: root.draggedPreview === thumbnail
         readonly property real slotX: (root.previewOffsets[index] ?? 0) + Math.max(0, (list.width - root.rowWidth) / 2)
 
-        x: dragging ? list.contentX + root.dragPoint.x - root.dragAnchor : slotX
+        x: dragging && !root.dropPending ? list.contentX + root.dragPoint.x - root.dragAnchor : slotX
         z: dragging ? 1 : 0
         width: root.previewSizes[index]?.width ?? 0
         height: root.previewSizes[index]?.height ?? 0
@@ -455,11 +609,11 @@ Item {
             Math.max(0, Math.min(width, height) / 2 - root.borderWidth))
 
         Behavior on x {
-            enabled: !thumbnail.dragging
+            enabled: (!thumbnail.dragging || root.dropPending) && !root.resizeTarget
             PreviewAnimation {}
         }
-        Behavior on width { PreviewAnimation {} }
-        Behavior on height { PreviewAnimation {} }
+        Behavior on width { enabled: !root.resizeTarget; PreviewAnimation {} }
+        Behavior on height { enabled: !root.resizeTarget; PreviewAnimation {} }
 
         Accessible.role: Accessible.Button
         Accessible.name: windowTitle
@@ -470,7 +624,7 @@ Item {
             id: frame
             objectName: "workspaceWindowFrame"
 
-            readonly property var style: thumbnail.dragging || root.dropTarget === thumbnail
+            readonly property var style: thumbnail.dragging
                 || (!root.draggedPreview && (hover.hovered || (root.hoveredPreview === thumbnail && actionHover.hovered)))
                 ? root.hoverBorder : root.inactiveBorder
             readonly property real thickness: root.borderWidth
