@@ -599,6 +599,8 @@ Item {
         readonly property bool hovered: hover.hovered
         readonly property bool reorderable: Hypr.usingLua && !!client?.stableId && !client.fullscreen && !client.pinned
         readonly property bool dragging: root.draggedPreview === thumbnail
+        readonly property bool moving: !!root.draggedPreview || slide.running
+        readonly property bool drawBackground: !(moving || root.capturePaused) || capture.hasFrame
         readonly property real slotX: (root.previewOffsets[index] ?? 0) + Math.max(0, (list.width - root.rowWidth) / 2)
 
         x: dragging && !root.dropPending ? list.contentX + root.dragPoint.x - root.dragAnchor : slotX
@@ -610,7 +612,7 @@ Item {
 
         Behavior on x {
             enabled: (!thumbnail.dragging || root.dropPending) && !root.resizeTarget
-            PreviewAnimation {}
+            PreviewAnimation { id: slide }
         }
         Behavior on width { enabled: !root.resizeTarget; PreviewAnimation {} }
         Behavior on height { enabled: !root.resizeTarget; PreviewAnimation {} }
@@ -630,7 +632,7 @@ Item {
             readonly property real thickness: root.borderWidth
             readonly property real rounding: thumbnail.rounding
             anchors.fill: parent
-            visible: thumbnail.inViewport
+            visible: thumbnail.inViewport && thumbnail.drawBackground
 
             Rectangle {
                 anchors.fill: parent
@@ -678,16 +680,17 @@ Item {
             anchors.fill: parent
             anchors.margins: root.borderWidth
             radius: thumbnail.rounding
-            color: Colours.palette.m3surfaceContainerLowest
-            visible: thumbnail.inViewport
+            color: thumbnail.drawBackground ? Colours.palette.m3surfaceContainerLowest : "transparent"
+            visible: thumbnail.inViewport || (thumbnail.moving && capture.hasFrame)
 
             WindowCapture {
+                id: capture
                 objectName: "windowCapture"
                 anchors.fill: parent
                 client: thumbnail.modelData
                 screen: root.popouts.screen
                 captureEnabled: root.opened && thumbnail.inViewport
-                paused: root.capturePaused
+                paused: root.capturePaused || (thumbnail.moving && hasFrame)
                 fit: false
                 refreshOffscreen: true
                 // Use the standalone renderer for windows covered by native maximize.
