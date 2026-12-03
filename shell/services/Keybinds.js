@@ -42,6 +42,27 @@ function fromHyprland(values) {
     });
 }
 
+// Mouse combos never come from the keyboard recorder, so the editable rows
+// leave them out of what they show.
+function isMouse(value) {
+    return value.includes("mouse") || value.includes("Wheel") || value.includes("wheel");
+}
+
+// The spelling the settings app shows for a stored combination: variables.lua
+// writes SUPER/CTRL/ALT/SHIFT, hyprctl reports Super/Ctrl/Alt/Shift.
+function formatCombo(value) {
+    var mods = {SUPER: "Super", SUPER_L: "Super", SUPER_R: "Super", CTRL: "Ctrl", ALT: "Alt", SHIFT: "Shift",
+        Control_L: "Ctrl", Control_R: "Ctrl", Alt_L: "Alt", Alt_R: "Alt", Shift_L: "Shift", Shift_R: "Shift"};
+    return value.split(" + ").map(token => mods[token] || keyName(token)).join(" + ");
+}
+
+// The modifier of a "mod + key" combination, for the binds that take the
+// workspace number as their key.
+function modifierOf(value) {
+    var tokens = value.split(" + ");
+    return tokens.length > 1 ? tokens.slice(0, -1).join(" + ") : value;
+}
+
 function matches(entry, query, translate) {
     if (query.includes("+")) {
         var chord = query.toLowerCase().replace(/\s+/g, "");
@@ -68,5 +89,8 @@ function translateDescription(text, translate) {
 }
 
 function translateShortcut(text, translate) {
-    return text.split(" + ").map(value => translate(value)).join(" + ");
+    // Single letters are key names here ("K"), not words: the catalogue has
+    // unrelated translations for them, while direction letters are only ever
+    // translated as descriptions (translateDescription).
+    return text.split(" + ").map(value => value.length > 1 ? translate(value) : value).join(" + ");
 }

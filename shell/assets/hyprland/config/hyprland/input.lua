@@ -4,11 +4,11 @@ hl.config({
     input = {
         follow_mouse       = 2,
         float_switch_override_focus = 0,
-        kb_layout          = "us,ru",
-        kb_options         = "grp:alt_shift_toggle",
-        numlock_by_default = false,
-        repeat_delay       = 250,
-        repeat_rate        = 35,
+        kb_layout          = vars.kbLayout,
+        kb_options         = vars.kbOptions == "none" and "" or vars.kbOptions,
+        numlock_by_default = vars.kbNumlock,
+        repeat_delay       = vars.kbRepeatDelay,
+        repeat_rate        = vars.kbRepeatRate,
         focus_on_close     = 1,
 
         touchpad           = {

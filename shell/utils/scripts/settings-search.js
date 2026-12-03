@@ -2914,13 +2914,109 @@ var catalogue = [
     "page": 9,
     "subpages": [],
     "path": [
-      "Keyboard shortcuts"
+      "Keyboard"
     ],
-    "label": "Keyboard shortcuts",
+    "label": "Keyboard",
     "context": "",
     "target": "",
     "match": "",
-    "keywords": ""
+    "keywords": "keyboard клавиатура layout раскладка switch сочетание shortcut хоткеи бинды keybinds repeat"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Layouts",
+    "context": "",
+    "target": "keyboardLayouts",
+    "match": "Layouts",
+    "keywords": "keyboard layout раскладка языки клавиатуры xkb"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Switch layout",
+    "context": "",
+    "target": "keyboardSwitchLayout",
+    "match": "Switch layout",
+    "keywords": "switch layout переключение раскладки alt shift super space комбинация"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Num Lock on startup",
+    "context": "",
+    "target": "keyboardNumLock",
+    "match": "Num Lock on startup",
+    "keywords": "num lock numlock цифровой блокировка startup запуск"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Repeat delay",
+    "context": "",
+    "target": "keyboardRepeatDelay",
+    "match": "Repeat delay",
+    "keywords": "repeat delay автоповтор задержка typing печать"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Repeat rate",
+    "context": "",
+    "target": "keyboardRepeatRate",
+    "match": "Repeat rate",
+    "keywords": "repeat rate скорость автоповтора частота печати"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Search keyboard shortcuts",
+    "context": "",
+    "target": "keyboardShortcutsSearch",
+    "match": "Search keyboard shortcuts",
+    "keywords": "search keyboard shortcuts поиск сочетаний хоткеев биндов"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Add shortcut",
+    "context": "",
+    "target": "keyboardAddShortcut",
+    "match": "Add shortcut",
+    "keywords": "add shortcut добавить сочетание хоткей команда custom"
+  },
+  {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard"
+    ],
+    "label": "Restore defaults",
+    "context": "",
+    "target": "keyboardRestoreDefaults",
+    "match": "Restore defaults",
+    "keywords": "restore defaults сброс по умолчанию reset"
   },
   {
     "page": 10,

@@ -68,6 +68,14 @@ return {
     ---- KEYBINDS ----
     ------------------
 
+    -- Layouts and typing (hyprland/input.lua). kbOptions uses the literal
+    -- "none" for "no layout switcher" so an unset value can stay empty.
+    kbLayout                     = "us,ru",
+    kbOptions                    = "grp:alt_shift_toggle",
+    kbNumlock                    = false,
+    kbRepeatDelay                = 250,
+    kbRepeatRate                 = 35,
+
     -- Modifier only, the actual binds will be mod + 0-9. These should be strings and not arrays.
     kbGoToWs                   = "SUPER",
     kbGoToWsGroup              = "CTRL + SUPER",
@@ -103,6 +111,17 @@ return {
 
     kbMoveWindow               = "SUPER + Z",
     kbResizeWindow             = "SUPER + X",
+
+    -- Focus and move in a direction
+    kbFocusLeft                = "SUPER + left",
+    kbFocusRight               = "SUPER + right",
+    kbFocusUp                  = "SUPER + up",
+    kbFocusDown                = "SUPER + down",
+    kbMoveWinLeft              = "SUPER + SHIFT + left",
+    kbMoveWinRight             = "SUPER + SHIFT + right",
+    kbMoveWinUp                = "SUPER + SHIFT + up",
+    kbMoveWinDown              = "SUPER + SHIFT + down",
+
     kbCenterWindow             = "CTRL + SUPER + Backslash",
     kbNormalizeWindow          = "CTRL + SUPER + ALT + Backslash",
     kbWindowPip                = "SUPER + ALT + Backslash",
@@ -134,12 +153,22 @@ return {
     kbRecordRegion             = "SUPER + SHIFT + ALT + R",
     kbColorPicker              = "SUPER + SHIFT + C",
 
-    -- Media
-    kbMediaToggle              = "CTRL + SUPER + Space",
-    kbMediaNext                = "CTRL + SUPER + Equal",
-    kbMediaPrev                = "CTRL + SUPER + Minus",
-    kbMediaStop                = "CTRL + SUPER + Backspace",
-    kbVolumeMute               = "SUPER + SHIFT + M",
+    -- Media. The XF86 keys ride along with the regular combos so an override
+    -- of the variable decides both.
+    kbMediaToggle              = { "CTRL + SUPER + Space", "XF86AudioPlay", "XF86AudioPause" },
+    kbMediaNext                = { "CTRL + SUPER + Equal", "XF86AudioNext" },
+    kbMediaPrev                = { "CTRL + SUPER + Minus", "XF86AudioPrev" },
+    kbMediaStop                = { "CTRL + SUPER + Backspace", "XF86AudioStop" },
+    kbVolumeMute               = { "SUPER + SHIFT + M", "XF86AudioMute" },
+    kbVolumeUp                 = "XF86AudioRaiseVolume",
+    kbVolumeDown               = "XF86AudioLowerVolume",
+    kbMicMute                  = "XF86AudioMicMute",
+    kbBrightnessUp             = "XF86MonBrightnessUp",
+    kbBrightnessDown           = "XF86MonBrightnessDown",
+
+    -- Shell lifecycle
+    kbShellStop                = "CTRL + SUPER + SHIFT + R",
+    kbShellRestart             = "CTRL + SUPER + ALT + R",
 
     -- Misc
     kbLauncher                 = "SUPER + SUPER_L",
@@ -155,4 +184,8 @@ return {
     kbClipboard                = "SUPER + V",
     kbClipboardPasteLatest     = "CTRL + SHIFT + ALT + V",
     kbEmoji                    = "SUPER + Period",
+
+    -- Shortcuts the user adds in the settings app: a list of
+    -- { keys = {...}, command = "...", description = "..." } entries.
+    kbCustom                   = {},
 }
