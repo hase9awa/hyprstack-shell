@@ -367,31 +367,35 @@ PageBase {
                     onClicked: addMenu.item.expanded = !addMenu.item.expanded
                     Accessible.name: Tr.tr("Add layout")
                 }
+            }
 
-                Loader {
-                    id: addMenu
+            // The menu overlay reparents itself to the window and takes the
+            // window's size, so it must stay outside the row: inside it the
+            // row's implicit height would follow the window and stretch the
+            // box far beyond the chips.
+            Loader {
+                id: addMenu
 
-                    active: addLayoutBtn.visible
-                    sourceComponent: Menu {
-                        attachTo: addLayoutBtn
-                        items: layoutVariants.instances
-                        marginY: Tokens.spacing.small
-                        active: null
-                        onItemSelected: item => root.addLayout(item.value)
-                    }
+                active: addLayoutBtn.visible
+                sourceComponent: Menu {
+                    attachTo: addLayoutBtn
+                    items: layoutVariants.instances
+                    marginY: Tokens.spacing.small
+                    active: null
+                    onItemSelected: item => root.addLayout(item.value)
                 }
+            }
 
-                Variants {
-                    id: layoutVariants
+            Variants {
+                id: layoutVariants
 
-                    model: root.availableLayouts
+                model: root.availableLayouts
 
-                    MenuItem {
-                        required property var modelData
+                MenuItem {
+                    required property var modelData
 
-                        text: modelData.name
-                        value: modelData.code
-                    }
+                    text: modelData.name
+                    value: modelData.code
                 }
             }
         }
