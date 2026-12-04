@@ -269,7 +269,10 @@ void ListNode::resetToDefaults() {
     if (fallbackNode() && m_globalOnly)
         return;
 
-    const WriteScope scope(this, WriteOrigin::FileReset);
+    // No write scope, callers should create the scope: a reset from the
+    // settings app runs as QmlReset so the cleared list is written back to
+    // the file, while a reset for keys missing from the file runs as
+    // FileReset and must not rewrite it.
     setValue(valuesKey(), fallbackNode() ? fallbackNode()->value(valuesKey()) : QVariant::fromValue(defaultValue()));
 }
 

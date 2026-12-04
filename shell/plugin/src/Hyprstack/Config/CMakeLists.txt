@@ -22,6 +22,7 @@ qml_module(hyprstack-config
         nexusconfig.hpp
         notifsconfig.hpp
         osdconfig.hpp
+        keyboardconfig.hpp
         pointerconfig.hpp
         serviceconfig.hpp
         sessionconfig.hpp

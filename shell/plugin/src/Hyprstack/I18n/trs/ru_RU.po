@@ -1277,13 +1277,13 @@ msgstr "Язык и регион"
 msgid "UI language, weather location, display units"
 msgstr "Язык интерфейса, город для погоды и единицы измерения"
 
-#: modules/nexus/PageRegistry.qml modules/nexus/pages/KeybindsPage.qml
-msgid "Keyboard shortcuts"
-msgstr "Сочетания клавиш"
+#: modules/nexus/PageRegistry.qml
+msgid "Keyboard"
+msgstr "Клавиатура"
 
 #: modules/nexus/PageRegistry.qml
-msgid "Current key bindings and mouse gestures"
-msgstr "Текущие сочетания клавиш и жесты мыши"
+msgid "Layouts, typing and keyboard shortcuts"
+msgstr "Раскладки, печать и сочетания клавиш"
 
 #: modules/nexus/PageRegistry.qml modules/nexus/pages/AboutPage.qml
 msgid "About"
@@ -1635,12 +1635,124 @@ msgid "Refresh"
 msgstr "Обновить"
 
 #: modules/nexus/pages/KeybindsPage.qml
-msgid "Window switcher"
-msgstr "Переключение окон"
-
-#: modules/nexus/pages/KeybindsPage.qml
 msgid "No matching shortcuts"
 msgstr "Подходящие сочетания не найдены"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Layouts"
+msgstr "Раскладки"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Add layout"
+msgstr "Добавить раскладку"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove layout"
+msgstr "Убрать раскладку"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Switch layout"
+msgstr "Переключение раскладки"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "The combination that switches between keyboard layouts"
+msgstr "Сочетание для переключения раскладок клавиатуры"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Alt + Shift"
+msgstr "Alt + Shift"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Ctrl + Shift"
+msgstr "Ctrl + Shift"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Super + Space"
+msgstr "Super + Space"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Keep the Hyprland default"
+msgstr "Оставить настройку Hyprland по умолчанию"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Num Lock on startup"
+msgstr "Num Lock при запуске"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Turn Num Lock on when the session starts"
+msgstr "Включать Num Lock при старте сессии"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Typing"
+msgstr "Печать"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Repeat delay"
+msgstr "Задержка автоповтора"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Milliseconds before a held key starts repeating"
+msgstr "Миллисекунд до начала автоповтора удерживаемой клавиши"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Repeat rate"
+msgstr "Скорость автоповтора"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Keystrokes per second while a key is held"
+msgstr "Нажатий в секунду при удержании клавиши"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Shortcuts"
+msgstr "Сочетания"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Press the modifiers. Esc cancels."
+msgstr "Нажмите модификаторы. Esc отменяет."
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Press a key combination. Esc cancels."
+msgstr "Нажмите сочетание клавиш. Esc отменяет."
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Not bound"
+msgstr "Не назначено"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Defined in your Hyprland configuration; change it there"
+msgstr "Задано в конфигурации Hyprland; измените её там"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Change shortcut"
+msgstr "Изменить сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Restore default"
+msgstr "Сбросить"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Custom shortcuts"
+msgstr "Пользовательские сочетания"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Add shortcut"
+msgstr "Добавить сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove shortcut"
+msgstr "Удалить сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Run when the combination is pressed"
+msgstr "Запускать при нажатии сочетания"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "e.g. kitty"
+msgstr "напр. kitty"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "e.g. Open terminal"
+msgstr "напр. Открыть терминал"
 
 #: modules/nexus/pages/LanguageAndRegion.qml
 msgid "Automatic by IP"
@@ -4899,9 +5011,17 @@ msgid "Frost"
 msgstr "Иней"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Go to workspace"
+msgstr "Перейти на рабочее пространство"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
 msgid "Go to workspace %1"
 msgstr "Перейти на рабочее пространство %1"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Go to workspace group"
+msgstr "Перейти к группе рабочих пространств"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
@@ -5065,9 +5185,17 @@ msgid "Move window to special workspace"
 msgstr "Переместить окно на специальное рабочее пространство"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Move window to workspace"
+msgstr "Переместить окно на рабочее пространство"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
 msgid "Move window to workspace %1"
 msgstr "Переместить окно на рабочее пространство %1"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Move window to workspace group"
+msgstr "Переместить окно в группу рабочих пространств"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
@@ -5085,6 +5213,10 @@ msgstr "Выключить микрофон"
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Native plugin ABI"
 msgstr "ABI нативного плагина"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Next column"
+msgstr "Следующий столбец"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Next media track"
@@ -5221,6 +5353,10 @@ msgstr "Воспроизведение или пауза"
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Polar Night"
 msgstr "Полярная ночь"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Previous column"
+msgstr "Предыдущий столбец"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Previous media track"

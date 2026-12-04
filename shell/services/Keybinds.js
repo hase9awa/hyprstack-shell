@@ -17,6 +17,15 @@ function fromHyprland(values) {
     if (!Array.isArray(values)) throw new Error("Expected a list of bindings");
     var groups = new Map();
     for (var bind of values) {
+        // The shell listens on the lock keys to refresh devices; a release
+        // of Caps Lock or Num Lock is state, not a shortcut.
+        if (!bind.description && (bind.key === "Caps_Lock" || bind.key === "Num_Lock"))
+            continue;
+        // The recorder's capture submap holds a placeholder bind so the
+        // submap can be entered at all; it is an implementation detail of
+        // recording, not a shortcut.
+        if (bind.submap === "hyprstack-keyrec")
+            continue;
         var raw = bind.description || ((bind.dispatcher === "__lua" ? "Custom shortcut" : bind.dispatcher)
             + (bind.dispatcher === "__lua" || !bind.arg ? "" : " " + bind.arg));
         var split = raw.indexOf(": ");
@@ -40,6 +49,27 @@ function fromHyprland(values) {
         return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi)
             || a.category.localeCompare(b.category) || a.action.localeCompare(b.action, undefined, {numeric:true});
     });
+}
+
+// Mouse combos never come from the keyboard recorder, so the editable rows
+// leave them out of what they show.
+function isMouse(value) {
+    return value.includes("mouse") || value.includes("Wheel") || value.includes("wheel");
+}
+
+// The spelling the settings app shows for a stored combination: variables.lua
+// writes SUPER/CTRL/ALT/SHIFT, hyprctl reports Super/Ctrl/Alt/Shift.
+function formatCombo(value) {
+    var mods = {SUPER: "Super", SUPER_L: "Super", SUPER_R: "Super", CTRL: "Ctrl", ALT: "Alt", SHIFT: "Shift",
+        Control_L: "Ctrl", Control_R: "Ctrl", Alt_L: "Alt", Alt_R: "Alt", Shift_L: "Shift", Shift_R: "Shift"};
+    return value.split(" + ").map(token => mods[token] || keyName(token)).join(" + ");
+}
+
+// The modifier of a "mod + key" combination, for the binds that take the
+// workspace number as their key.
+function modifierOf(value) {
+    var tokens = value.split(" + ");
+    return tokens.length > 1 ? tokens.slice(0, -1).join(" + ") : value;
 }
 
 function matches(entry, query, translate) {
@@ -68,5 +98,8 @@ function translateDescription(text, translate) {
 }
 
 function translateShortcut(text, translate) {
-    return text.split(" + ").map(value => translate(value)).join(" + ");
+    // Single letters are key names here ("K"), not words: the catalogue has
+    // unrelated translations for them, while direction letters are only ever
+    // translated as descriptions (translateDescription).
+    return text.split(" + ").map(value => value.length > 1 ? translate(value) : value).join(" + ");
 }
