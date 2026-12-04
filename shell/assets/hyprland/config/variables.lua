@@ -170,6 +170,24 @@ return {
     kbShellStop                = "CTRL + SUPER + SHIFT + R",
     kbShellRestart             = "CTRL + SUPER + ALT + R",
 
+    -- Shortcuts that layouts.lua binds directly. They used to be hardcoded
+    -- there, which made them read-only in the settings app.
+    kbDashboard                = "SUPER + SUPER_L",
+    kbOverview                 = "SUPER + O",
+    kbToggleGaps               = "SUPER + G",
+    kbToggleColumnWidth        = "SUPER + CTRL + F",
+    kbToggleScrolling          = "SUPER + CTRL + SHIFT + M",
+    kbSwapColumnLeft           = "SUPER + SHIFT + H",
+    kbSwapColumnRight          = "SUPER + SHIFT + L",
+    kbPrevColumn               = "SUPER + H",
+    kbNextColumn               = "SUPER + L",
+    kbMoveWinToMonitorLeft     = "SUPER + SHIFT + Left",
+    kbMoveWinToMonitorRight    = "SUPER + SHIFT + Right",
+    kbMoveWinToMonitorUp       = "SUPER + SHIFT + Up",
+    kbMoveWinToMonitorDown     = "SUPER + SHIFT + Down",
+    kbSwitcherAccept           = "Return",
+    kbSwitcherCancel           = "Escape",
+
     -- Misc
     kbLauncher                 = "SUPER + SUPER_L",
     kbSession                  = "CTRL + ALT + Delete",

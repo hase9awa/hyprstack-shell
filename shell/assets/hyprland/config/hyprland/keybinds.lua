@@ -67,7 +67,6 @@ local descriptions = {
     kbShellRestart = "Session: Restart shell",
     kbSleep = "Session: Suspend",
     kbClipboard = "Clipboard: Open clipboard history",
-    kbClipboardDel = "Clipboard: Delete clipboard entry",
     kbClipboardPasteLatest = "Clipboard: Paste latest entry",
     kbEmoji = "Clipboard: Open emoji picker",
     kbMediaToggle = "Media: Play or pause media",
@@ -132,9 +131,25 @@ local function bind_variable(name, action, flags)
     create_bind(vars[name], action, flags, descriptions[name])
 end
 
+-- The settings app stores a combination as a list, so a modifier-only
+-- variable can arrive as a string or as a list of them; every entry grows
+-- the workspace digit.
 local function extend_keybind(base, suffix)
-    return valid_keybind(base) and base .. " + " .. suffix or nil
+    local keys = {}
+    for _, key in ipairs(flatten_keybinds(base)) do
+        keys[#keys + 1] = key .. " + " .. suffix
+    end
+    return keys
 end
+
+-- The settings app records a combination with the compositor in a capture
+-- submap, so no configured bind fires on the pressed keys. A Lua config only
+-- switches to submaps that hold at least one bind, and that bind has to let
+-- the pressed key through so the page still sees it.
+hl.define_submap("hyprstack-keyrec", function()
+    hl.bind("F13", hl.dsp.no_op(), { non_consuming = true,
+        description = "Shell: Shortcut recording" })
+end)
 
 -- Launcher
 local launcher_default = normalise_keybind("SUPER + SUPER_L")

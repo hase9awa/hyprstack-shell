@@ -125,11 +125,13 @@ PageBase {
         const claimed = new Set();
         const rows = [];
         for (const entry of Catalog.entries) {
+            const prefixes = entry.prefix === undefined ? null
+                : Array.isArray(entry.prefix) ? entry.prefix : [entry.prefix];
             const matches = [];
             for (const group of groups) {
                 if (claimed.has(group) || group.category !== entry.category)
                     continue;
-                if (entry.prefix ? group.action.startsWith(entry.prefix) : group.action === entry.action) {
+                if (prefixes ? prefixes.some(p => group.action.startsWith(p)) : group.action === entry.action) {
                     claimed.add(group);
                     matches.push(group);
                 }
@@ -171,9 +173,15 @@ PageBase {
             return row.shortcuts;
         const override = root.overrideKeys(row.id);
         if (override !== null) {
-            if (row.modifier)
-                return override.length === 1 ? [Bindings.formatCombo(override[0]) + row.tail]
-                    : override.map(v => Bindings.formatCombo(v));
+            if (row.modifier) {
+                // A suffix row stores the whole "mods + SUPER_L" bind while
+                // only the modifiers were recorded, so the fixed suffix is
+                // dropped again for what the row shows.
+                const strip = v => row.suffixKey && v.endsWith(" + " + row.suffixKey)
+                    ? v.slice(0, -(row.suffixKey.length + 3)) : v;
+                return override.length === 1 ? [Bindings.formatCombo(strip(override[0])) + row.tail]
+                    : override.map(v => Bindings.formatCombo(strip(v)));
+            }
             return override.filter(v => !Bindings.isMouse(v)).map(v => Bindings.formatCombo(v));
         }
         const live = row.group ? row.group.shortcuts.filter(v => !Bindings.isMouse(v)) : [];
@@ -571,6 +579,15 @@ PageBase {
                                 text: Tr.tr("Not bound")
                                 color: Colours.palette.m3outline
                                 font: Tokens.font.label.small
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                visible: !entry.edit
+                                text: Tr.tr("Defined in your Hyprland configuration; change it there")
+                                color: Colours.palette.m3outline
+                                font: Tokens.font.label.small
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                         }
 

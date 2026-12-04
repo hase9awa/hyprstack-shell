@@ -1,17 +1,20 @@
 .pragma library
 
 // The shortcuts the settings app can re-bind, in the order they are shown.
-// `action` and `category` must match the description keybinds.lua gives the
-// bind in `hyprctl -j binds`, `keys` is the variables.lua default shown
-// until the compositor answers, `prefix` claims a whole family of runtime
-// descriptions (the workspace number binds) and `modifier` marks the ids
-// that are a modifier only, the key being the workspace number.
+// `action` and `category` must match the description the shell gives the
+// bind in `hyprctl -j binds` (keybinds.lua or layouts.lua), `keys` is the
+// variables.lua default shown until the compositor answers, `prefix` (a
+// string or a list) claims a whole family of runtime descriptions (the
+// workspace number binds) and `modifier` marks the ids that are a modifier
+// only, the key being the workspace number.
 const entries = [
     // Shell
     { id: "kbLauncher", category: "Shell", action: "Open launcher", keys: ["SUPER + SUPER_L"], modifier: true, suffixKey: "SUPER_L" },
     { id: "kbShowSidebar", category: "Shell", action: "Open notification centre", keys: ["SUPER + N"] },
     { id: "kbClearNotifs", category: "Shell", action: "Clear notifications", keys: ["CTRL + ALT + C"] },
     { id: "kbShowPanels", category: "Shell", action: "Show or hide panels", keys: ["SUPER + ALT + K"] },
+    { id: "kbDashboard", category: "Shell", action: "Open dashboard", keys: ["SUPER + SUPER_L"], modifier: true, suffixKey: "SUPER_L" },
+    { id: "kbOverview", category: "Shell", action: "Open overview", keys: ["SUPER + O"] },
 
     // Applications
     { id: "kbTerminal", category: "Applications", action: "Open terminal", keys: ["SUPER + Return"] },
@@ -25,6 +28,8 @@ const entries = [
     { id: "kbWindowCyclePrev", category: "Windows", action: "Previous window", keys: ["SHIFT + ALT + TAB"] },
     { id: "kbWindowGroupCycleNext", category: "Windows", action: "Next window in group", keys: ["CTRL + ALT + TAB"] },
     { id: "kbWindowGroupCyclePrev", category: "Windows", action: "Previous window in group", keys: ["CTRL + SHIFT + ALT + TAB"] },
+    { id: "kbSwitcherAccept", category: "Windows", action: "Activate selected window", keys: ["Return"] },
+    { id: "kbSwitcherCancel", category: "Windows", action: "Cancel window switching", keys: ["Escape"] },
     { id: "kbToggleGroup", category: "Windows", action: "Toggle window group", keys: ["SUPER + Comma"] },
     { id: "kbUngroup", category: "Windows", action: "Remove window from group", keys: ["SUPER + U"] },
     { id: "kbGroupLockActive", category: "Windows", action: "Lock window group", keys: ["SUPER + SHIFT + Comma"] },
@@ -40,6 +45,10 @@ const entries = [
     { id: "kbMoveWinRight", category: "Windows", action: "Move window right", keys: ["SUPER + SHIFT + right"] },
     { id: "kbMoveWinUp", category: "Windows", action: "Move window up", keys: ["SUPER + SHIFT + up"] },
     { id: "kbMoveWinDown", category: "Windows", action: "Move window down", keys: ["SUPER + SHIFT + down"] },
+    { id: "kbMoveWinToMonitorLeft", category: "Windows", action: "Move window to monitor left", keys: ["SUPER + SHIFT + Left"] },
+    { id: "kbMoveWinToMonitorRight", category: "Windows", action: "Move window to monitor right", keys: ["SUPER + SHIFT + Right"] },
+    { id: "kbMoveWinToMonitorUp", category: "Windows", action: "Move window to monitor up", keys: ["SUPER + SHIFT + Up"] },
+    { id: "kbMoveWinToMonitorDown", category: "Windows", action: "Move window to monitor down", keys: ["SUPER + SHIFT + Down"] },
     { id: "kbCenterWindow", category: "Windows", action: "Centre window", keys: ["CTRL + SUPER + Backslash"] },
     { id: "kbNormalizeWindow", category: "Windows", action: "Restore window size", keys: ["CTRL + SUPER + ALT + Backslash"] },
     { id: "kbWindowPip", category: "Windows", action: "Picture in picture", keys: ["SUPER + ALT + Backslash"] },
@@ -50,17 +59,24 @@ const entries = [
     { id: "kbCloseWindow", category: "Windows", action: "Close window", keys: ["SUPER + Q"] },
     { id: "kbMoveWindow", category: "Windows", action: "Drag window", keys: ["SUPER + Z"], mouse: true },
     { id: "kbResizeWindow", category: "Windows", action: "Resize window", keys: ["SUPER + X"], mouse: true },
+    { id: "kbSwapColumnLeft", category: "Windows", action: "Swap column left", keys: ["SUPER + SHIFT + H"] },
+    { id: "kbSwapColumnRight", category: "Windows", action: "Swap column right", keys: ["SUPER + SHIFT + L"] },
+    { id: "kbToggleColumnWidth", category: "Windows", action: "Toggle column width", keys: ["SUPER + CTRL + F"] },
+    { id: "kbToggleScrolling", category: "Windows", action: "Toggle scrolling or stacking", keys: ["SUPER + CTRL + SHIFT + M"] },
+    { id: "kbToggleGaps", category: "Windows", action: "Toggle window gaps", keys: ["SUPER + G"] },
 
     // Workspaces. The four modifier ids come first so their prefix cannot
     // claim the numbered binds of the group variants.
     { id: "kbGoToWsGroup", category: "Workspaces", action: "Go to workspace group", prefix: "Go to workspace group", keys: ["CTRL + SUPER"], modifier: true },
     { id: "kbMoveWinToWsGroup", category: "Workspaces", action: "Move window to workspace group", prefix: "Move window to workspace group", keys: ["CTRL + SUPER + ALT"], modifier: true },
     { id: "kbGoToWs", category: "Workspaces", action: "Go to workspace", prefix: "Go to workspace", keys: ["SUPER"], modifier: true },
-    { id: "kbMoveWinToWs", category: "Workspaces", action: "Move window to workspace", prefix: "Move window to workspace", keys: ["SUPER + ALT"], modifier: true },
+    { id: "kbMoveWinToWs", category: "Workspaces", action: "Move window to workspace", prefix: ["Move window to workspace", "Move and follow window to workspace"], keys: ["SUPER + ALT"], modifier: true },
     { id: "kbPrevWs", category: "Workspaces", action: "Previous workspace", keys: ["SUPER + mouse_up", "CTRL + SUPER + Left", "SUPER + Page_Up"] },
     { id: "kbNextWs", category: "Workspaces", action: "Next workspace", keys: ["SUPER + mouse_down", "CTRL + SUPER + Right", "SUPER + Page_Down"] },
     { id: "kbPrevWsGroup", category: "Workspaces", action: "Previous workspace group", keys: ["CTRL + SUPER + mouse_up"] },
     { id: "kbNextWsGroup", category: "Workspaces", action: "Next workspace group", keys: ["CTRL + SUPER + mouse_down"] },
+    { id: "kbPrevColumn", category: "Workspaces", action: "Previous column", keys: ["SUPER + H"] },
+    { id: "kbNextColumn", category: "Workspaces", action: "Next column", keys: ["SUPER + L"] },
     { id: "kbMoveWinToWsNext", category: "Workspaces", action: "Move window to next workspace", keys: ["SUPER + ALT + mouse_down", "SUPER + ALT + Page_Down", "CTRL + SUPER + SHIFT + Right"] },
     { id: "kbMoveWinToWsPrev", category: "Workspaces", action: "Move window to previous workspace", keys: ["SUPER + ALT + mouse_up", "SUPER + ALT + Page_Up", "CTRL + SUPER + SHIFT + Left"] },
     { id: "kbMoveWinToWsSpecial", category: "Workspaces", action: "Move window to special workspace", keys: ["SUPER + ALT + S", "CTRL + SUPER + SHIFT + Up"] },

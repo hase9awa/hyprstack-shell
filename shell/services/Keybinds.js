@@ -17,6 +17,15 @@ function fromHyprland(values) {
     if (!Array.isArray(values)) throw new Error("Expected a list of bindings");
     var groups = new Map();
     for (var bind of values) {
+        // The shell listens on the lock keys to refresh devices; a release
+        // of Caps Lock or Num Lock is state, not a shortcut.
+        if (!bind.description && (bind.key === "Caps_Lock" || bind.key === "Num_Lock"))
+            continue;
+        // The recorder's capture submap holds a placeholder bind so the
+        // submap can be entered at all; it is an implementation detail of
+        // recording, not a shortcut.
+        if (bind.submap === "hyprstack-keyrec")
+            continue;
         var raw = bind.description || ((bind.dispatcher === "__lua" ? "Custom shortcut" : bind.dispatcher)
             + (bind.dispatcher === "__lua" || !bind.arg ? "" : " " + bind.arg));
         var split = raw.indexOf(": ");

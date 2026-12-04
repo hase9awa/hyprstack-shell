@@ -2173,12 +2173,33 @@ hl.window_rule({ name = "hyprstack-telegram-auxiliary", match = {
     class = telegram_classes, initial_title = "(?i)^(" .. table.concat(telegram_auxiliary_titles, "|") .. ")$"
 }, float = true, center = true, suppress_event = "maximize", ["hyprbars:no_bar"] = no_titlebar })
 
+-- The settings app stores a combination as a list, so every shortcut that
+-- follows a variable has to accept a string, a list or nothing at all.
+local function key_list(value)
+    local keys = {}
+    local function add(entry)
+        if type(entry) == "table" then
+            for _, item in pairs(entry) do add(item) end
+        elseif type(entry) == "string" and entry:match("%S") then
+            keys[#keys + 1] = entry
+        end
+    end
+    add(value)
+    return keys
+end
+
 local function replace_binds(keys, action, description, options)
     if type(keys) == "table" then
         for _, value in pairs(keys) do replace_binds(value, action, description, options) end
     elseif type(keys) == "string" and keys:match("%S") then
         hl.unbind(keys)
-        hl.bind(keys, action, { description = description, repeating = options == "repeat" })
+        local bound = { description = description }
+        if type(options) == "table" then
+            for name, value in pairs(options) do bound[name] = value end
+        else
+            bound.repeating = options == "repeat"
+        end
+        hl.bind(keys, action, bound)
     end
 end
 local shortcut_vars = require("variables")
@@ -2195,10 +2216,14 @@ hl.define_submap("hyprstack-switcher", function()
         { repeating = true, ignore_mods = true, description = "Windows: Next window" })
     hl.bind("Left", function() layouts.window_cycle(-1) end,
         { repeating = true, ignore_mods = true, description = "Windows: Previous window" })
-    hl.bind("Return", function() layouts.end_switcher("Accept") end,
-        { ignore_mods = true, description = "Windows: Activate selected window" })
-    hl.bind("Escape", function() layouts.end_switcher("Cancel") end,
-        { ignore_mods = true, description = "Windows: Cancel window switching" })
+    for _, key in ipairs(key_list(shortcut_vars.kbSwitcherAccept)) do
+        hl.bind(key, function() layouts.end_switcher("Accept") end,
+            { ignore_mods = true, description = "Windows: Activate selected window" })
+    end
+    for _, key in ipairs(key_list(shortcut_vars.kbSwitcherCancel)) do
+        hl.bind(key, function() layouts.end_switcher("Cancel") end,
+            { ignore_mods = true, description = "Windows: Cancel window switching" })
+    end
     for _, key in ipairs({ "Alt_L", "Alt_R" }) do
         hl.bind("ALT + " .. key, function() layouts.end_switcher("Accept") end,
             -- Alt was pressed before entering this submap. Hyprland matches
@@ -2208,56 +2233,64 @@ hl.define_submap("hyprstack-switcher", function()
                 submap_universal = true, transparent = true, description = "Windows: Activate selected window" })
     end
 end)
-hl.unbind("SUPER + CTRL + F")
-hl.bind("SUPER + CTRL + F", layouts.toggle_width, { description = "Windows: Toggle column width" })
+replace_binds(shortcut_vars.kbToggleColumnWidth, layouts.toggle_width, "Windows: Toggle column width")
 for _, direction in ipairs({ "Left", "Right", "Up", "Down" }) do
-    local shortcut = "SUPER + SHIFT + " .. direction
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function() layouts.move_monitor(direction:lower()) end,
-        { description = "Windows: Move window to monitor " .. direction:lower() })
+    replace_binds(shortcut_vars["kbMoveWinToMonitor" .. direction],
+        function() layouts.move_monitor(direction:lower()) end,
+        "Windows: Move window to monitor " .. direction:lower())
 end
-hl.bind("SUPER + CTRL + SHIFT + M", layouts.toggle, { description = "Windows: Toggle scrolling or stacking" })
+replace_binds(shortcut_vars.kbToggleScrolling, layouts.toggle, "Windows: Toggle scrolling or stacking")
 for workspace = 1, 10 do
     local shortcut = "SUPER + SHIFT + " .. tostring(workspace % 10)
     hl.unbind(shortcut)
     hl.bind(shortcut, function() layouts.move(workspace, false) end,
         { description = "Workspaces: Move window to workspace " .. workspace })
     if per_monitor then
-        for _, modifiers in ipairs({ "SUPER", "SUPER + CTRL" }) do
-            local focus_shortcut = modifiers .. " + " .. tostring(workspace % 10)
-            hl.unbind(focus_shortcut)
-            hl.bind(focus_shortcut, function() layouts.focus(workspace) end,
-                { description = "Workspaces: Go to workspace " .. workspace })
-            local move_shortcut = modifiers .. " + ALT + " .. tostring(workspace % 10)
-            hl.unbind(move_shortcut)
-            hl.bind(move_shortcut, function() layouts.move(workspace, true) end,
-                { description = "Workspaces: Move and follow window to workspace " .. workspace })
+        -- The focus and follow binds share their combination with the
+        -- workspace variables, so an override in the settings app moves both.
+        for _, bases in ipairs({
+            { shortcut_vars.kbGoToWs, shortcut_vars.kbMoveWinToWs },
+            { shortcut_vars.kbGoToWsGroup, shortcut_vars.kbMoveWinToWsGroup },
+        }) do
+            for _, base in ipairs(key_list(bases[1])) do
+                local focus_shortcut = base .. " + " .. tostring(workspace % 10)
+                hl.unbind(focus_shortcut)
+                hl.bind(focus_shortcut, function() layouts.focus(workspace) end,
+                    { description = "Workspaces: Go to workspace " .. workspace })
+            end
+            for _, base in ipairs(key_list(bases[2])) do
+                local move_shortcut = base .. " + " .. tostring(workspace % 10)
+                hl.unbind(move_shortcut)
+                hl.bind(move_shortcut, function() layouts.move(workspace, true) end,
+                    { description = "Workspaces: Move and follow window to workspace " .. workspace })
+            end
         end
     end
 end
-for _, direction in ipairs({ { "J", "r+1" }, { "K", "r-1" }, { "H", "left" }, { "L", "right" } }) do
-    local shortcut, target = "SUPER + " .. direction[1], direction[2]
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function()
-        if overview_active then
-            hl.dispatch(hl.dsp.global("hyprstack:overview" .. direction[1]))
-            return
-        end
-        if layouts.mode() ~= "scrolling" then return end
-        if target == "left" or target == "right" then
-            layouts.focus_column(target == "left" and -1 or 1)
-        else
-            layouts.step(target == "r+1" and 1 or -1)
-        end
-    end, { repeating = true, description = "Workspaces: " .. ({ J = "Next workspace", K = "Previous workspace",
-        H = "Previous column", L = "Next column" })[direction[1]] })
+for _, direction in ipairs({ { "J", "r+1" }, { "K", "r-1" }, { "H", "left", "kbPrevColumn" }, { "L", "right", "kbNextColumn" } }) do
+    local shortcuts = direction[3] and key_list(shortcut_vars[direction[3]]) or { "SUPER + " .. direction[1] }
+    local target = direction[2]
+    for _, shortcut in ipairs(shortcuts) do
+        hl.unbind(shortcut)
+        hl.bind(shortcut, function()
+            if overview_active then
+                hl.dispatch(hl.dsp.global("hyprstack:overview" .. direction[1]))
+                return
+            end
+            if layouts.mode() ~= "scrolling" then return end
+            if target == "left" or target == "right" then
+                layouts.focus_column(target == "left" and -1 or 1)
+            else
+                layouts.step(target == "r+1" and 1 or -1)
+            end
+        end, { repeating = true, description = "Workspaces: " .. ({ J = "Next workspace", K = "Previous workspace",
+            H = "Previous column", L = "Next column" })[direction[1]] })
+    end
 end
-for _, direction in ipairs({ { "H", "l" }, { "L", "r" } }) do
-    local shortcut = "SUPER + SHIFT + " .. direction[1]
-    hl.unbind(shortcut)
-    hl.bind(shortcut, function()
-        if layouts.mode() == "scrolling" then hl.dispatch(hl.dsp.layout("swapcol " .. direction[2])) end
-    end, { repeating = true, description = "Windows: Swap column " .. direction[2] })
+for _, direction in ipairs({ { "H", "left", "kbSwapColumnLeft", "l" }, { "L", "right", "kbSwapColumnRight", "r" } }) do
+    replace_binds(shortcut_vars[direction[3]], function()
+        if layouts.mode() == "scrolling" then hl.dispatch(hl.dsp.layout("swapcol " .. direction[4])) end
+    end, "Windows: Swap column " .. direction[2], "repeat")
 end
 for _, direction in ipairs({ { "J", 1 }, { "K", -1 } }) do
     local shortcut = "SUPER + SHIFT + " .. direction[1]
@@ -2269,19 +2302,16 @@ for _, direction in ipairs({ { "J", 1 }, { "K", -1 } }) do
         end
     end, { description = "Workspaces: Move window to " .. (direction[2] == 1 and "next" or "previous") .. " workspace" })
 end
-hl.unbind("SUPER + O")
-hl.bind("SUPER + O", hl.dsp.global("hyprstack:overview"), { description = "Shell: Open overview" })
-hl.unbind("SUPER + G")
-hl.bind("SUPER + G", layouts.toggle_gaps, { description = "Windows: Toggle window gaps" })
-hl.unbind("SUPER + SUPER_L")
+replace_binds(shortcut_vars.kbOverview, hl.dsp.global("hyprstack:overview"), "Shell: Open overview")
+replace_binds(shortcut_vars.kbToggleGaps, layouts.toggle_gaps, "Windows: Toggle window gaps")
 hl.unbind("SUPER + D")
 -- Wrap the global action so Hyprland can shadow the modifier-only shortcut
 -- when another key in a Super chord has already been used.
-hl.bind("SUPER + SUPER_L", function()
+replace_binds(shortcut_vars.kbDashboard, function()
     if hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super and not hl.plugin.hyprbars.solo_super() then return end
     hl.dispatch(hl.dsp.global("hyprstack:dashboard"))
-end, { release = true, ignore_mods = true, transparent = hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super ~= nil,
-    description = "Shell: Open dashboard" })
+end, "Shell: Open dashboard", { release = true, ignore_mods = true,
+    transparent = hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super ~= nil })
 hl.bind("SUPER + D", hl.dsp.global("hyprstack:launcher"), { description = "Shell: Open launcher" })
 if per_monitor then
     for _, direction in ipairs({

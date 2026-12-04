@@ -1719,6 +1719,10 @@ msgid "Not bound"
 msgstr "Не назначено"
 
 #: modules/nexus/pages/KeybindsPage.qml
+msgid "Defined in your Hyprland configuration; change it there"
+msgstr "Задано в конфигурации Hyprland; измените её там"
+
+#: modules/nexus/pages/KeybindsPage.qml
 msgid "Change shortcut"
 msgstr "Изменить сочетание"
 
@@ -5007,9 +5011,17 @@ msgid "Frost"
 msgstr "Иней"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Go to workspace"
+msgstr "Перейти на рабочее пространство"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
 msgid "Go to workspace %1"
 msgstr "Перейти на рабочее пространство %1"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Go to workspace group"
+msgstr "Перейти к группе рабочих пространств"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
@@ -5173,9 +5185,17 @@ msgid "Move window to special workspace"
 msgstr "Переместить окно на специальное рабочее пространство"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Move window to workspace"
+msgstr "Переместить окно на рабочее пространство"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
 msgid "Move window to workspace %1"
 msgstr "Переместить окно на рабочее пространство %1"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Move window to workspace group"
+msgstr "Переместить окно в группу рабочих пространств"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 #, qt-format
@@ -5193,6 +5213,10 @@ msgstr "Выключить микрофон"
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Native plugin ABI"
 msgstr "ABI нативного плагина"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Next column"
+msgstr "Следующий столбец"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Next media track"
@@ -5329,6 +5353,10 @@ msgstr "Воспроизведение или пауза"
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Polar Night"
 msgstr "Полярная ночь"
+
+#: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
+msgid "Previous column"
+msgstr "Предыдущий столбец"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Previous media track"

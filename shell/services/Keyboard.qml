@@ -109,7 +109,7 @@ Singleton {
         if (root.captureActive)
             return;
         root.captureActive = true;
-        Hypr.dispatch(`submap ${root.captureSubmap}`);
+        root.dispatchSubmap(root.captureSubmap);
         captureTimer.restart();
     }
 
@@ -118,7 +118,14 @@ Singleton {
         if (!root.captureActive)
             return;
         root.captureActive = false;
-        Hypr.dispatch("submap reset");
+        root.dispatchSubmap("reset");
+    }
+
+    // With a Lua config Hyprland evaluates the dispatch request as Lua, so
+    // the space-separated string form is a parse error there; the same
+    // dispatcher is reachable as hl.dsp.submap.
+    function dispatchSubmap(name: string): void {
+        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.submap(${JSON.stringify(name)})` : `submap ${name}`);
     }
 
     // Bind changes are written to shell.json by the settings layer, so the
