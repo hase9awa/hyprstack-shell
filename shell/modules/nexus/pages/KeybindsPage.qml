@@ -124,6 +124,29 @@ PageBase {
     function buildRows(groups: var): var {
         const claimed = new Set();
         const rows = [];
+        // A shortcut the settings app owns is listed in its own section
+        // below, so the bind it has in the compositor is claimed here
+        // rather than surfacing again as an unknown, read-only row.
+        for (let i = 0; i < root.cfg.shortcuts.count; i++) {
+            const shortcut = root.cfg.shortcuts.at(i);
+            const name = (shortcut.description ?? "").trim();
+            const wanted = name !== "" ? name : (shortcut.command ?? "");
+            if (wanted === "")
+                continue; // no command, so keybinds.lua binds nothing
+            for (const group of groups) {
+                if (claimed.has(group))
+                    continue;
+                // keybinds.lua describes the bind with the name, or with
+                // "Custom: <command>" while the name is empty, and
+                // fromHyprland splits such a description back in two.
+                const raw = group.category === "Custom" ? group.action
+                    : group.category + ": " + group.action;
+                if (raw === wanted) {
+                    claimed.add(group);
+                    break;
+                }
+            }
+        }
         for (const entry of Catalog.entries) {
             const prefixes = entry.prefix === undefined ? null
                 : Array.isArray(entry.prefix) ? entry.prefix : [entry.prefix];
@@ -455,7 +478,7 @@ PageBase {
 
         StyledText {
             Layout.fillWidth: true
-            text: Tr.tr("Current Hyprland shortcuts, including your custom bindings. Super is the Windows/Meta key.")
+            text: Tr.tr("Current Hyprland shortcuts. Super is the Windows/Meta key.")
             wrapMode: Text.WordWrap
             color: Colours.palette.m3onSurfaceVariant
         }
@@ -713,6 +736,7 @@ PageBase {
                 }
 
                 TextFieldRow {
+                    objectName: "keyboardCommand_" + shortcut.index
                     label: Tr.tr("Command")
                     subtext: Tr.tr("Run when the combination is pressed")
                     placeholderText: Tr.tr("e.g. kitty")
@@ -726,11 +750,17 @@ PageBase {
                 }
 
                 TextFieldRow {
+                    objectName: "keyboardName_" + shortcut.index
                     last: true
                     label: Tr.tr("Name")
                     placeholderText: Tr.tr("e.g. Open terminal")
                     value: shortcut.modelData.description ?? ""
-                    onEditingFinished: v => shortcut.modelData.description = v
+                    onEditingFinished: v => {
+                        if (v !== (shortcut.modelData.description ?? "")) {
+                            shortcut.modelData.description = v;
+                            Keyboard.requestReload();
+                        }
+                    }
                 }
             }
         }

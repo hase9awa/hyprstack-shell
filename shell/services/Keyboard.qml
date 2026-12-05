@@ -196,7 +196,9 @@ Singleton {
     Timer {
         id: reloadTimer
 
-        interval: 200
+        // Long enough to fold a burst of saves into one reload, short
+        // enough that a change reaches the compositor right away.
+        interval: 50
         onTriggered: root.doReload()
     }
 

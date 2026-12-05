@@ -41,6 +41,10 @@ msgid "Ctrl + Shift"
 msgstr ""
 
 #: modules/nexus/pages/KeybindsPage.qml
+msgid "Custom shortcut"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
 msgid "Custom shortcuts"
 msgstr ""
 
@@ -62,6 +66,14 @@ msgstr ""
 
 #: modules/nexus/pages/KeybindsPage.qml
 msgid "Milliseconds before a held key starts repeating"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Name"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "None"
 msgstr ""
 
 #: modules/nexus/pages/KeybindsPage.qml
@@ -1498,9 +1510,7 @@ msgid "Critical battery level"
 msgstr ""
 
 #: modules/nexus/pages/KeybindsPage.qml
-msgid ""
-"Current Hyprland shortcuts, including your custom bindings. Super is the "
-"Windows/Meta key."
+msgid "Current Hyprland shortcuts. Super is the Windows/Meta key."
 msgstr ""
 
 #: modules/nexus/PageRegistry.qml

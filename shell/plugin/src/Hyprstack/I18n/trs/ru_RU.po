@@ -1623,8 +1623,8 @@ msgid "Allow nearby devices to pair with this one"
 msgstr "Разрешить устройствам поблизости создавать сопряжение"
 
 #: modules/nexus/pages/KeybindsPage.qml
-msgid "Current Hyprland shortcuts, including your custom bindings. Super is the Windows/Meta key."
-msgstr "Текущие сочетания Hyprland, включая пользовательские. Super — это клавиша Windows/Meta."
+msgid "Current Hyprland shortcuts. Super is the Windows/Meta key."
+msgstr "Текущие сочетания Hyprland. Super — это клавиша Windows/Meta."
 
 #: modules/nexus/pages/KeybindsPage.qml
 msgid "Search keyboard shortcuts"
@@ -1753,6 +1753,14 @@ msgstr "напр. kitty"
 #: modules/nexus/pages/KeybindsPage.qml
 msgid "e.g. Open terminal"
 msgstr "напр. Открыть терминал"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Name"
+msgstr "Имя"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "None"
+msgstr "Нет"
 
 #: modules/nexus/pages/LanguageAndRegion.qml
 msgid "Automatic by IP"

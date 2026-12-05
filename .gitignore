@@ -63,6 +63,8 @@
 !/distribution/tests/workspace_panel_shell.qml
 !/distribution/tests/test_displays.py
 !/distribution/tests/displays_test_shell.qml
+!/distribution/tests/test_keybinds.py
+!/distribution/tests/keybinds_shell.qml
 !/distribution/tests/test_media_viewer.py
 !/distribution/tests/test_animation_presets.py
 !/distribution/tests/MotionTestDialogs.qml
