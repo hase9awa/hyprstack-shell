@@ -59,6 +59,19 @@ PageBase {
         root.writeLayouts(list);
     }
 
+    // The menu and its ~100 layout items are built on the first press
+    // rather than while the page opens.
+    function toggleAddMenu(): void {
+        root.addMenuBuilt = true;
+        if (addMenu.item)
+            addMenu.item.expanded = !addMenu.item.expanded;
+        else
+            Qt.callLater(() => {
+                if (addMenu.item)
+                    addMenu.item.expanded = true;
+            });
+    }
+
     readonly property list<MenuItem> switchItems: [
         MenuItem {
             text: Tr.tr("Alt + Shift")
@@ -249,6 +262,7 @@ PageBase {
     // Recording a combination
     // ------------------------------------------------------------------
     property string recordingId: ""
+    property bool addMenuBuilt: false
     readonly property bool recording: recordingId !== ""
     readonly property bool recordingCustom: recordingId.startsWith("custom:")
     readonly property int recordingIndex: recordingCustom ? Number(recordingId.slice(7)) : -1
@@ -384,10 +398,11 @@ PageBase {
                 IconButton {
                     id: addLayoutBtn
 
+                    objectName: "keyboardAddLayout"
                     visible: root.availableLayouts.length > 0
                     icon: "add"
                     type: IconButton.Tonal
-                    onClicked: addMenu.item.expanded = !addMenu.item.expanded
+                    onClicked: root.toggleAddMenu()
                     Accessible.name: Tr.tr("Add layout")
                 }
             }
@@ -395,11 +410,13 @@ PageBase {
             // The menu overlay reparents itself to the window and takes the
             // window's size, so it must stay outside the row: inside it the
             // row's implicit height would follow the window and stretch the
-            // box far beyond the chips.
+            // box far beyond the chips. It stays inactive, together with the
+            // Variants that fill it, until the button is pressed.
             Loader {
                 id: addMenu
 
-                active: addLayoutBtn.visible
+                objectName: "keyboardAddLayoutMenu"
+                active: addLayoutBtn.visible && root.addMenuBuilt
                 sourceComponent: Menu {
                     attachTo: addLayoutBtn
                     items: layoutVariants.instances
@@ -412,7 +429,7 @@ PageBase {
             Variants {
                 id: layoutVariants
 
-                model: root.availableLayouts
+                model: root.addMenuBuilt ? root.availableLayouts : []
 
                 MenuItem {
                     required property var modelData

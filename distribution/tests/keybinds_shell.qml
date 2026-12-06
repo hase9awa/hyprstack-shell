@@ -107,6 +107,7 @@ ShellRoot {
 
         function status(): string {
             const layouts = findItem(nexus, "keyboardLayouts");
+            const menu = findItem(nexus, "keyboardAddLayoutMenu");
             return JSON.stringify({
                 visible: win.visible,
                 page: nexus.nState.currentPageIdx,
@@ -116,7 +117,11 @@ ShellRoot {
                 command: field("keyboardCommand_0"),
                 name: field("keyboardName_0"),
                 restore: findItem(nexus, "keyboardRestoreDefaults") !== null,
-                search: (findItem(nexus, "keyboardShortcutsSearch") ?? {}).text ?? ""
+                search: (findItem(nexus, "keyboardShortcutsSearch") ?? {}).text ?? "",
+                // The layout menu must not exist until its button is pressed.
+                menuBuilt: !!(menu && menu.item),
+                menuExpanded: !!(menu && menu.item && menu.item.expanded),
+                menuItems: (menu && menu.item && menu.item.items) ? menu.item.items.length : 0
             });
         }
     }

@@ -150,6 +150,16 @@ def main():
         assert 0 < state["layoutsHeight"] < 150, state["layoutsHeight"]
         print("PASS: keyboard page opens with a compact layouts box", flush=True)
 
+        # The layout menu and its ~100 items are built on the first press,
+        # not while the page opens.
+        assert not state["menuBuilt"], state
+        assert not state["menuItems"], state
+        ipc("click", "keyboardAddLayout")
+        menu = wait(lambda: (lambda s: s if s["menuExpanded"] and s["menuItems"] > 0 else None)(status()),
+                    "the layout menu opens")
+        assert menu["menuBuilt"], menu
+        print(f"PASS: the layout menu builds on first press with {menu['menuItems']} items", flush=True)
+
         # The catalogue still drives the top list.
         assert any(not r["name"].startswith("keyboardShortcut_live_") for r in state["rows"]), state["rows"]
         # ...while the shortcut this app owns is not repeated there with the
