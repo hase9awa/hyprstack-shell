@@ -2114,6 +2114,13 @@ msgstr "Забыть"
 msgid "Signal"
 msgstr "Сигнал"
 
+#. TRANSLATORS: %1 = signal percentage, %2 = signal level; dBm is a unit, leave it untranslated
+
+#: modules/nexus/pages/network/NetworkDetailPage.qml
+#, qt-format
+msgid "%1 (%2 dBm)"
+msgstr "%1 (%2 dBm)"
+
 #: modules/nexus/pages/network/NetworkDetailPage.qml
 
 #: modules/nexus/pages/network/SavedNetworksPage.qml services/Nmcli.qml

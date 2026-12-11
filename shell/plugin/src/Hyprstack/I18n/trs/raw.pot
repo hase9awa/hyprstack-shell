@@ -42,6 +42,13 @@ msgctxt "keyboard layout language and code"
 msgid "%1 (%2)"
 msgstr ""
 
+#. TRANSLATORS: %1 = signal percentage, %2 = signal level; dBm is a unit, leave it untranslated
+
+#: modules/nexus/pages/network/NetworkDetailPage.qml
+#, qt-format
+msgid "%1 (%2 dBm)"
+msgstr ""
+
 #. TRANSLATORS: %1 = layout code, %2 = layout name
 
 #: modules/bar/popouts/kblayout/KbLayoutModel.qml
