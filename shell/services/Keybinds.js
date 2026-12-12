@@ -33,20 +33,32 @@ function fromHyprland(values) {
         var category = split >= 0 ? raw.slice(0, split) : "Custom";
         var action = split >= 0 ? raw.slice(split + 2) : raw;
         var keys = [];
-        for (var pair of [[64,"Super"],[4,"Ctrl"],[8,"Alt"],[1,"Shift"],[2,"Caps Lock"],[16,"Mod2"],[32,"Mod3"],[128,"Mod5"]])
-            if (bind.modmask & pair[0]) keys.push(pair[1]);
-        var key = keyName(bind.key || "code:" + bind.keycode);
+        // The display spelling is what the page shows; the raw one is the
+        // spelling Hyprland accepts, kept for edits that write a live bind
+        // back into shell.json.
+        var rawKeys = [];
+        for (var pair of [[64,"Super","SUPER"],[4,"Ctrl","CTRL"],[8,"Alt","ALT"],[1,"Shift","SHIFT"],
+            [2,"Caps Lock","Caps_Lock"],[16,"Mod2","Mod2"],[32,"Mod3","Mod3"],[128,"Mod5","Mod5"]])
+            if (bind.modmask & pair[0]) {
+                keys.push(pair[1]);
+                rawKeys.push(pair[2]);
+            }
+        var rawKey = bind.key || "code:" + bind.keycode;
+        var key = keyName(rawKey);
         if (!keys.includes(key)) keys.push(key);
+        if (!rawKeys.includes(rawKey)) rawKeys.push(rawKey);
         var shortcut = keys.join(" + ");
+        var rawShortcut = rawKeys.join(" + ");
         // A mouse button bind carries the mouse flag while the wheel binds of
         // the same action do not, so the flag cannot split one action into
         // several rows: the row shows every combination the action has.
         var identity = category + "\n" + action + "\n" + (bind.submap || "");
         if (!groups.has(identity)) groups.set(identity, {category:category, action:action,
-            shortcuts:[], submap:bind.submap || "", mouse:!!bind.mouse});
+            shortcuts:[], rawShortcuts:[], submap:bind.submap || "", mouse:!!bind.mouse});
         var entry = groups.get(identity);
         entry.mouse = entry.mouse || !!bind.mouse;
         if (!entry.shortcuts.includes(shortcut)) entry.shortcuts.push(shortcut);
+        if (!entry.rawShortcuts.includes(rawShortcut)) entry.rawShortcuts.push(rawShortcut);
     }
     var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Session","Custom"];
     return Array.from(groups.values()).sort((a,b) => {
@@ -91,6 +103,21 @@ function canonical(value) {
     }
     modifiers = Array.from(new Set(modifiers)).sort((a, b) => modifierOrder.indexOf(a) - modifierOrder.indexOf(b));
     return modifiers.concat(keys).join(" + ");
+}
+
+// The editable lists keep the spelling the user recorded, but compare by the
+// canonical one so the same shortcut is never added or kept twice.
+function appendCombo(values, combo) {
+    var out = Array.from(values || []);
+    var name = canonical(combo);
+    if (!out.some(value => canonical(value) === name))
+        out.push(combo);
+    return out;
+}
+
+function withoutCombo(values, combo) {
+    var name = canonical(combo);
+    return Array.from(values || []).filter(value => canonical(value) !== name);
 }
 
 // The modifier of a "mod + key" combination, for the binds that take the

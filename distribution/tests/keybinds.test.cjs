@@ -14,6 +14,7 @@ test('one action keeps its mouse, wheel and keyboard combinations in one group',
     const groups = K.fromHyprland([bind('Z', true), bind('mouse:272', true), bind('mouse_down', false)]);
     assert.equal(groups.length, 1);
     assert.deepEqual(plain(groups[0].shortcuts), ['Super + Z', 'Super + Left mouse button', 'Super + Wheel down']);
+    assert.deepEqual(plain(groups[0].rawShortcuts), ['SUPER + Z', 'SUPER + mouse:272', 'SUPER + mouse_down']);
 });
 
 test('the canonical spelling folds modifier order and mouse key names', () => {
@@ -22,4 +23,12 @@ test('the canonical spelling folds modifier order and mouse key names', () => {
     assert.equal(K.canonical('SUPER + mouse:272'), 'Super + Left mouse button');
     assert.equal(K.canonical('Super + Left mouse button'), 'Super + Left mouse button');
     assert.equal(K.canonical('SUPER + SUPER_L'), 'Super');
+});
+
+test('an edited list keeps one spelling of each combination', () => {
+    const keys = K.appendCombo(['SUPER + Q'], 'Super + Q');
+    assert.deepEqual(plain(keys), ['SUPER + Q']);
+    const added = K.appendCombo(keys, 'CTRL + SUPER + mouse_up');
+    assert.deepEqual(plain(added), ['SUPER + Q', 'CTRL + SUPER + mouse_up']);
+    assert.deepEqual(plain(K.withoutCombo(added, 'Super + Ctrl + Wheel up')), ['SUPER + Q']);
 });

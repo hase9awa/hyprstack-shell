@@ -266,7 +266,7 @@ PageBase {
     function liveCombos(row: var): var {
         const out = [];
         for (const group of row.matches ?? []) {
-            for (const value of group.shortcuts) {
+            for (const value of group.rawShortcuts ?? group.shortcuts) {
                 if (!out.includes(value))
                     out.push(value);
             }
@@ -276,7 +276,7 @@ PageBase {
 
     function concreteCombos(row: var): var {
         if (row.kind === "live")
-            return row.shortcuts;
+            return row.group?.rawShortcuts ?? row.shortcuts;
         const override = root.overrideKeys(row.id);
         if (override !== null)
             return row.modifier ? root.expandModifierCombos(override, row) : override;
@@ -394,6 +394,8 @@ PageBase {
     // Recording a combination
     // ------------------------------------------------------------------
     property string recordingId: ""
+    // Add records into the existing list, the plain record button replaces it.
+    property bool recordingAppend: false
     // A recorded combination that another row already uses waits here for
     // Use anyway instead of replacing the binding silently.
     property string pendingCombo: ""
@@ -405,16 +407,18 @@ PageBase {
     readonly property int recordingIndex: recordingCustom ? Number(recordingId.slice(7)) : -1
     readonly property var recordingEntry: recordingCustom ? null : Catalog.entries.find(e => e.id === recordingId) ?? null
 
-    function startRecording(id: string): void {
+    function startRecording(id: string, append: var): void {
         if (root.recording)
             return;
         root.recordingId = id;
+        root.recordingAppend = append === true;
         root.forceActiveFocus();
         Keyboard.startCapture();
     }
 
     function stopRecording(): void {
         root.recordingId = "";
+        root.recordingAppend = false;
         root.pendingCombo = "";
         Keyboard.endCapture();
     }
@@ -429,14 +433,32 @@ PageBase {
 
     function applyRecording(combo: string): void {
         const id = root.recordingId;
+        const append = root.recordingAppend;
         root.stopRecording();
         if (id.startsWith("custom:")) {
             const entry = root.cfg.shortcuts.at(Number(id.slice(7)));
             if (entry)
-                entry.keys = [combo];
+                entry.keys = append ? Bindings.appendCombo(entry.keys, combo) : [combo];
+        } else if (append) {
+            const row = root.rows.find(r => r.kind === "edit" && r.id === id);
+            if (row)
+                root.setOverride(id, Bindings.appendCombo(root.concreteCombos(row), combo));
         } else {
             root.setOverride(id, [combo]);
         }
+        Keyboard.requestReload();
+    }
+
+    function removeRowCombo(row: var, combo: string): void {
+        root.setOverride(row.id, Bindings.withoutCombo(root.concreteCombos(row), combo));
+        Keyboard.requestReload();
+    }
+
+    function removeCustomCombo(index: int, combo: string): void {
+        const entry = root.cfg.shortcuts.at(index);
+        if (!entry)
+            return;
+        entry.keys = Bindings.withoutCombo(entry.keys, combo);
         Keyboard.requestReload();
     }
 
@@ -493,6 +515,31 @@ PageBase {
     Component.onDestruction: {
         if (root.recording)
             Keyboard.endCapture();
+    }
+
+    component ComboChip: RowLayout {
+        id: chip
+
+        required property string modelData
+
+        signal removed
+
+        spacing: Tokens.spacing.extraSmall / 2
+
+        StyledText {
+            Layout.alignment: Qt.AlignVCenter
+            text: Bindings.translateShortcut(Bindings.formatCombo(chip.modelData), t => Tr.tr(t))
+            color: Colours.palette.m3primary
+            font: Tokens.font.body.small
+        }
+
+        IconButton {
+            Layout.alignment: Qt.AlignVCenter
+            icon: "close"
+            type: IconButton.Text
+            onClicked: chip.removed()
+            Accessible.name: Tr.tr("Remove shortcut")
+        }
     }
 
     ColumnLayout {
@@ -802,12 +849,28 @@ PageBase {
                             StyledText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                visible: root.showCombos(entry.row) !== ""
+                                visible: (entry.row.kind === "live" || entry.row.modifier) && root.showCombos(entry.row) !== ""
                                 text: root.showCombos(entry.row)
                                 textFormat: Text.PlainText
                                 color: Colours.palette.m3primary
                                 font: Tokens.font.body.small
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                spacing: Tokens.spacing.small
+                                visible: entry.edit && !entry.row.modifier
+
+                                Repeater {
+                                    model: entry.edit && !entry.row.modifier ? root.concreteCombos(entry.row) : []
+
+                                    delegate: ComboChip {
+                                        id: combo
+
+                                        onRemoved: root.removeRowCombo(entry.row, combo.modelData)
+                                    }
+                                }
                             }
                             StyledText {
                                 Layout.fillWidth: true
@@ -843,6 +906,14 @@ PageBase {
                             type: IconButton.Tonal
                             onClicked: root.startRecording(entry.row.id)
                             Accessible.name: Tr.tr("Change shortcut")
+                        }
+
+                        IconButton {
+                            visible: entry.edit && !entry.row.modifier
+                            icon: "add"
+                            type: IconButton.Tonal
+                            onClicked: root.startRecording(entry.row.id, true)
+                            Accessible.name: Tr.tr("Add shortcut")
                         }
 
                         IconButton {
@@ -915,16 +986,20 @@ PageBase {
                                 font: Tokens.font.body.small
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
-                            StyledText {
+                            Flow {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                visible: shortcut.comboKeys.length > 0
-                                text: shortcut.comboKeys
-                                    .map(v => Bindings.translateShortcut(Bindings.formatCombo(v), t => Tr.tr(t))).join("   /   ")
-                                textFormat: Text.PlainText
-                                color: Colours.palette.m3primary
-                                font: Tokens.font.body.small
-                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                                spacing: Tokens.spacing.small
+
+                                Repeater {
+                                    model: shortcut.comboKeys
+
+                                    delegate: ComboChip {
+                                        id: customCombo
+
+                                        onRemoved: root.removeCustomCombo(shortcut.index, customCombo.modelData)
+                                    }
+                                }
                             }
                             StyledText {
                                 Layout.fillWidth: true
@@ -950,6 +1025,13 @@ PageBase {
                             type: IconButton.Tonal
                             onClicked: root.startRecording("custom:" + shortcut.index)
                             Accessible.name: Tr.tr("Change shortcut")
+                        }
+
+                        IconButton {
+                            icon: "add"
+                            type: IconButton.Tonal
+                            onClicked: root.startRecording("custom:" + shortcut.index, true)
+                            Accessible.name: Tr.tr("Add shortcut")
                         }
 
                         IconButton {
