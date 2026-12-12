@@ -396,6 +396,10 @@ PageBase {
     property string recordingId: ""
     // Add records into the existing list, the plain record button replaces it.
     property bool recordingAppend: false
+    // The modifiers held so far while recording a modifier-only row; they
+    // commit when the last one is released, so Super + Shift can be entered.
+    property string modifierChord: ""
+    property var heldModifierKeys: ({})
     // A recorded combination that another row already uses waits here for
     // Use anyway instead of replacing the binding silently.
     property string pendingCombo: ""
@@ -412,6 +416,8 @@ PageBase {
             return;
         root.recordingId = id;
         root.recordingAppend = append === true;
+        root.modifierChord = "";
+        root.heldModifierKeys = ({});
         root.forceActiveFocus();
         Keyboard.startCapture();
     }
@@ -419,6 +425,8 @@ PageBase {
     function stopRecording(): void {
         root.recordingId = "";
         root.recordingAppend = false;
+        root.modifierChord = "";
+        root.heldModifierKeys = ({});
         root.pendingCombo = "";
         Keyboard.endCapture();
     }
@@ -473,10 +481,17 @@ PageBase {
         root.pendingCombo = "";
         const entry = root.recordingEntry;
         if (entry?.modifier) {
-            const mods = KeyCapture.modifierCombo(event);
-            if (mods === null)
+            if (KeyCapture.isModifier(event.key)) {
+                root.heldModifierKeys[event.key] = true;
+                const mods = KeyCapture.modifierCombo(event);
+                if (mods !== null)
+                    root.modifierChord = mods;
                 return;
-            root.finishRecording(mods + (entry.suffixKey ? " + " + entry.suffixKey : ""));
+            }
+            // A non-modifier key commits what is held; the digit itself is
+            // added by the row.
+            if (root.modifierChord !== "")
+                root.finishRecording(root.modifierChord + (entry.suffixKey ? " + " + entry.suffixKey : ""));
             return;
         }
         const combo = KeyCapture.combo(event);
@@ -508,8 +523,22 @@ PageBase {
             root.finishRecording(KeyCapture.pointerCombo(event.modifiers, key));
     }
 
+    // A modifier row commits when the last modifier is released, so the
+    // whole chord can be built up first.
+    function releaseKey(event: var): void {
+        if (!root.recording || !root.recordingEntry?.modifier || root.modifierChord === "")
+            return;
+        event.accepted = true;
+        delete root.heldModifierKeys[event.key];
+        if (Object.keys(root.heldModifierKeys).length > 0 && event.modifiers !== Qt.NoModifier)
+            return;
+        const entry = root.recordingEntry;
+        root.finishRecording(root.modifierChord + (entry.suffixKey ? " + " + entry.suffixKey : ""));
+    }
+
     focus: root.recording
     Keys.onPressed: event => root.recordKey(event)
+    Keys.onReleased: event => root.releaseKey(event)
 
     Component.onCompleted: Keybinds.reload()
     Component.onDestruction: {
@@ -790,7 +819,9 @@ PageBase {
                             Layout.minimumWidth: 0
                             text: root.pendingCombo !== ""
                                 ? Tr.tr("Already used by: %1. Press another combination or Esc.").arg(root.pendingConflicts.join(", "))
-                                : entry.row.modifier ? Tr.tr("Press the modifiers. Esc cancels.")
+                                : entry.row.modifier ? (root.modifierChord !== ""
+                                    ? Tr.tr("Held: %1. Release to apply. Esc cancels.").arg(Bindings.formatCombo(root.modifierChord))
+                                    : Tr.tr("Press the modifiers. Esc cancels."))
                                 : Tr.tr("Press a key or mouse combination. Esc cancels.")
                             color: root.pendingCombo !== "" ? Colours.palette.m3error : Colours.palette.m3primary
                             font: Tokens.font.body.small

@@ -51,6 +51,10 @@ const keyNames = {
 const modifierKeys = [Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_AltGr,
     Qt.Key_Super_L, Qt.Key_Super_R];
 
+function isModifier(key) {
+    return modifierKeys.includes(key);
+}
+
 // Hyprland names mouse keys after the evdev codes: 272 is the left button,
 // 273 the right and 274 the middle.
 const mouseButtons = {

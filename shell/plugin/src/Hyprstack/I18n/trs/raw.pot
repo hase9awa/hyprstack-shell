@@ -61,6 +61,10 @@ msgid "Defined in your Hyprland configuration; change it there"
 msgstr ""
 
 #: modules/nexus/pages/KeybindsPage.qml
+msgid "Held: %1. Release to apply. Esc cancels."
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
 msgid "Keep the Hyprland default"
 msgstr ""
 
