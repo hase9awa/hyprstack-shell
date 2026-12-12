@@ -108,6 +108,19 @@ ShellRoot {
                 item.clicked(null);
         }
 
+        // A suffix row (the launcher) must take a full combination, not just
+        // the modifier that was pressed first.
+        function recordLauncher(): void {
+            const page = findItem(nexus, "keyboardShortcutsPage");
+            if (!page)
+                return;
+            page.startRecording("kbLauncher");
+            page.recordKey({ key: Qt.Key_Super_L, modifiers: Qt.MetaModifier, accepted: false });
+            page.recordKey({ key: Qt.Key_F7, modifiers: Qt.MetaModifier, accepted: false });
+            if (page.pendingCombo !== "")
+                page.applyRecording(page.pendingCombo);
+        }
+
         function status(): string {
             const layouts = findItem(nexus, "keyboardLayouts");
             const menu = findItem(nexus, "keyboardAddLayoutMenu");

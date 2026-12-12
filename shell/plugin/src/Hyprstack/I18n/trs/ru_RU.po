@@ -1707,6 +1707,10 @@ msgid "Shortcuts"
 msgstr "Сочетания"
 
 #: modules/nexus/pages/KeybindsPage.qml
+msgid "Press the modifiers or a key combination. Esc cancels."
+msgstr "Нажмите модификаторы или сочетание клавиш. Esc отменяет."
+
+#: modules/nexus/pages/KeybindsPage.qml
 msgid "Press the modifiers. Esc cancels."
 msgstr "Нажмите модификаторы. Esc отменяет."
 

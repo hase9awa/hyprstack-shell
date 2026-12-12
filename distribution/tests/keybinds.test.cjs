@@ -25,6 +25,13 @@ test('the canonical spelling folds modifier order and mouse key names', () => {
     assert.equal(K.canonical('SUPER + SUPER_L'), 'Super');
 });
 
+test('a modifier-only value is told apart from a full combination', () => {
+    assert.equal(K.isModifierOnly('SUPER + SUPER_L'), true);
+    assert.equal(K.isModifierOnly('CTRL + Super'), true);
+    assert.equal(K.isModifierOnly('SUPER + M'), false);
+    assert.equal(K.isModifierOnly('mouse_up'), false);
+});
+
 test('an edited list keeps one spelling of each combination', () => {
     const keys = K.appendCombo(['SUPER + Q'], 'Super + Q');
     assert.deepEqual(plain(keys), ['SUPER + Q']);

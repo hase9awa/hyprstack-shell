@@ -105,6 +105,12 @@ function canonical(value) {
     return modifiers.concat(keys).join(" + ");
 }
 
+function isModifierOnly(value) {
+    var tokens = value.split(" + ").filter(token => token.trim() !== "");
+    return tokens.length > 0
+        && tokens.every(token => modifierOrder.includes(formatCombo(token.trim())));
+}
+
 // The editable lists keep the spelling the user recorded, but compare by the
 // canonical one so the same shortcut is never added or kept twice.
 function appendCombo(values, combo) {

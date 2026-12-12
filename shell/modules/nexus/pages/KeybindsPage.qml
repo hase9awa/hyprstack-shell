@@ -202,6 +202,17 @@ PageBase {
         return rows;
     }
 
+    // A suffix row stores the whole "mods + SUPER_L" bind, so the fixed
+    // suffix is dropped again for what the row shows.
+    function stripSuffix(row: var, value: string): string {
+        return row?.suffixKey && value.endsWith(" + " + row.suffixKey)
+            ? value.slice(0, -(row.suffixKey.length + 3)) : value;
+    }
+
+    function comboLabel(row: var, value: string): string {
+        return Bindings.translateShortcut(Bindings.formatCombo(root.stripSuffix(row, value)), t => Tr.tr(t));
+    }
+
     // What the row shows: the stored override, else what the compositor
     // reports, else the variables.lua default.
     function combos(row: var): var {
@@ -209,15 +220,9 @@ PageBase {
             return row.shortcuts;
         const override = root.overrideKeys(row.id);
         if (override !== null) {
-            if (row.modifier) {
-                // A suffix row stores the whole "mods + SUPER_L" bind while
-                // only the modifiers were recorded, so the fixed suffix is
-                // dropped again for what the row shows.
-                const strip = v => row.suffixKey && v.endsWith(" + " + row.suffixKey)
-                    ? v.slice(0, -(row.suffixKey.length + 3)) : v;
-                return override.length === 1 ? [Bindings.formatCombo(strip(override[0])) + row.tail]
-                    : override.map(v => Bindings.formatCombo(strip(v)));
-            }
+            if (row.modifier)
+                return override.length === 1 ? [Bindings.formatCombo(root.stripSuffix(row, override[0])) + row.tail]
+                    : override.map(v => Bindings.formatCombo(root.stripSuffix(row, v)));
             return override.map(v => Bindings.formatCombo(v));
         }
         const live = row.group ? row.group.shortcuts : [];
@@ -226,8 +231,10 @@ PageBase {
             // mouse key cannot take the number's place.
             const keyboard = live.filter(v => !Bindings.isMouse(v));
             if (keyboard.length > 0)
-                return [Bindings.formatCombo(row.suffixKey ? keyboard[0] : Bindings.modifierOf(keyboard[0])) + row.tail];
-            return row.defaults.filter(v => !Bindings.isMouse(v)).map(v => Bindings.formatCombo(v) + row.tail);
+                return [Bindings.formatCombo(root.stripSuffix(row,
+                    row.suffixKey ? keyboard[0] : Bindings.modifierOf(keyboard[0]))) + row.tail];
+            return row.defaults.filter(v => !Bindings.isMouse(v))
+                .map(v => Bindings.formatCombo(root.stripSuffix(row, v)) + row.tail);
         }
         if (live.length > 0)
             return live;
@@ -254,7 +261,10 @@ PageBase {
         const out = [];
         for (const value of values) {
             if (row.suffixKey) {
-                out.push(value.endsWith(" + " + row.suffixKey) ? value : value + " + " + row.suffixKey);
+                // A suffix row normally stores modifiers only, but a recorded
+                // key combination already carries its own key.
+                out.push(value.endsWith(" + " + row.suffixKey) || !Bindings.isModifierOnly(value)
+                    ? value : value + " + " + row.suffixKey);
                 continue;
             }
             for (let digit = 0; digit <= 9; ++digit)
@@ -488,10 +498,14 @@ PageBase {
                     root.modifierChord = mods;
                 return;
             }
-            // A non-modifier key commits what is held; the digit itself is
-            // added by the row.
-            if (root.modifierChord !== "")
-                root.finishRecording(root.modifierChord + (entry.suffixKey ? " + " + entry.suffixKey : ""));
+            // A suffix row is a full bind (launcher, dashboard), so a key
+            // replaces the fixed suffix. The workspace rows keep taking
+            // modifiers only: their digit is added by the row.
+            if (!entry.suffixKey)
+                return;
+            const full = KeyCapture.combo(event);
+            if (full !== null)
+                root.finishRecording(full);
             return;
         }
         const combo = KeyCapture.combo(event);
@@ -550,6 +564,7 @@ PageBase {
         id: chip
 
         required property string modelData
+        property string label: Bindings.translateShortcut(Bindings.formatCombo(modelData), t => Tr.tr(t))
 
         signal removed
 
@@ -557,7 +572,7 @@ PageBase {
 
         StyledText {
             Layout.alignment: Qt.AlignVCenter
-            text: Bindings.translateShortcut(Bindings.formatCombo(chip.modelData), t => Tr.tr(t))
+            text: chip.label
             color: Colours.palette.m3primary
             font: Tokens.font.body.small
         }
@@ -821,6 +836,7 @@ PageBase {
                                 ? Tr.tr("Already used by: %1. Press another combination or Esc.").arg(root.pendingConflicts.join(", "))
                                 : entry.row.modifier ? (root.modifierChord !== ""
                                     ? Tr.tr("Held: %1. Release to apply. Esc cancels.").arg(Bindings.formatCombo(root.modifierChord))
+                                    : entry.row.suffixKey ? Tr.tr("Press the modifiers or a key combination. Esc cancels.")
                                     : Tr.tr("Press the modifiers. Esc cancels."))
                                 : Tr.tr("Press a key or mouse combination. Esc cancels.")
                             color: root.pendingCombo !== "" ? Colours.palette.m3error : Colours.palette.m3primary
@@ -880,7 +896,8 @@ PageBase {
                             StyledText {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                visible: (entry.row.kind === "live" || entry.row.modifier) && root.showCombos(entry.row) !== ""
+                                visible: (entry.row.kind === "live" || (entry.row.modifier && !entry.row.suffixKey))
+                                    && root.showCombos(entry.row) !== ""
                                 text: root.showCombos(entry.row)
                                 textFormat: Text.PlainText
                                 color: Colours.palette.m3primary
@@ -891,14 +908,16 @@ PageBase {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 spacing: Tokens.spacing.small
-                                visible: entry.edit && !entry.row.modifier
+                                visible: entry.edit && (!entry.row.modifier || entry.row.suffixKey)
 
                                 Repeater {
-                                    model: entry.edit && !entry.row.modifier ? root.concreteCombos(entry.row) : []
+                                    model: entry.edit && (!entry.row.modifier || entry.row.suffixKey)
+                                        ? root.concreteCombos(entry.row) : []
 
                                     delegate: ComboChip {
                                         id: combo
 
+                                        label: root.comboLabel(entry.row, combo.modelData)
                                         onRemoved: root.removeRowCombo(entry.row, combo.modelData)
                                     }
                                 }
@@ -940,7 +959,7 @@ PageBase {
                         }
 
                         IconButton {
-                            visible: entry.edit && !entry.row.modifier
+                            visible: entry.edit && (!entry.row.modifier || entry.row.suffixKey)
                             icon: "add"
                             type: IconButton.Tonal
                             onClicked: root.startRecording(entry.row.id, true)

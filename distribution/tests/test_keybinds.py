@@ -160,6 +160,20 @@ def main():
             assert row and any(word in text for word in ("mouse", "wheel", "мыш", "колес")), row
         print("PASS: mouse buttons and the wheel show on their rows", flush=True)
 
+        # The launcher is a modifier row with a fixed suffix: pressing Super
+        # first must not end the recording before the real key arrives.
+        ipc("recordLauncher")
+
+        def launcher_override():
+            for item in stored().get("keyboard", {}).get("binds", []) or []:
+                if item.get("id") == "kbLauncher":
+                    return item
+            return None
+
+        override = wait(launcher_override, "the launcher override is stored")
+        assert override.get("keys") == ["SUPER + F7"], override
+        print("PASS: a suffix row records a full key combination", flush=True)
+
         # The layout menu and its ~100 items are built on the first press,
         # not while the page opens.
         assert not state["menuBuilt"], state
