@@ -1,0 +1,25 @@
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const assert = require('node:assert/strict'), { test } = require('node:test');
+
+const root = path.resolve(__dirname, '../..'), context = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(root, 'shell/services/Keybinds.js'), 'utf8')
+    .replace(/^\.pragma library\s*/, ''), context);
+const K = context, plain = value => JSON.parse(JSON.stringify(value));
+
+test('one action keeps its mouse, wheel and keyboard combinations in one group', () => {
+    const bind = (key, mouse) => ({
+        key, mouse, modmask: 64, submap: '', dispatcher: 'global', arg: '',
+        description: 'Windows: Drag window'
+    });
+    const groups = K.fromHyprland([bind('Z', true), bind('mouse:272', true), bind('mouse_down', false)]);
+    assert.equal(groups.length, 1);
+    assert.deepEqual(plain(groups[0].shortcuts), ['Super + Z', 'Super + Left mouse button', 'Super + Wheel down']);
+});
+
+test('the canonical spelling folds modifier order and mouse key names', () => {
+    assert.equal(K.canonical('CTRL + SUPER + mouse_up'), 'Ctrl + Super + Wheel up');
+    assert.equal(K.canonical('Super + Ctrl + Wheel up'), 'Ctrl + Super + Wheel up');
+    assert.equal(K.canonical('SUPER + mouse:272'), 'Super + Left mouse button');
+    assert.equal(K.canonical('Super + Left mouse button'), 'Super + Left mouse button');
+    assert.equal(K.canonical('SUPER + SUPER_L'), 'Super');
+});

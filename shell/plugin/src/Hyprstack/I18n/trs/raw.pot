@@ -20,6 +20,134 @@ msgstr ""
 
 #. TRANSLATORS: %1 = name of the selected file
 
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Add layout"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Add shortcut"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Already used by: %1. Press another combination or Esc."
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Also used by: %1"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Alt + Shift"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Change shortcut"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Ctrl + Shift"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Custom shortcut"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Custom shortcuts"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Defined in your Hyprland configuration; change it there"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Keep the Hyprland default"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Keystrokes per second while a key is held"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Layouts"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Milliseconds before a held key starts repeating"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Name"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "None"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Not bound"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Num Lock on startup"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Press a key or mouse combination. Esc cancels."
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Press the modifiers. Esc cancels."
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove layout"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove shortcut"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Repeat delay"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Repeat rate"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Restore default"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Run when the combination is pressed"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Shortcuts"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Super + Space"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Switch layout"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "The combination that switches between keyboard layouts"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Turn Num Lock on when the session starts"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Typing"
+msgstr ""
+
 #: components/filedialog/CurrentItem.qml
 #, qt-format
 msgctxt "selected file"
@@ -1390,13 +1518,11 @@ msgid "Critical battery level"
 msgstr ""
 
 #: modules/nexus/pages/KeybindsPage.qml
-msgid ""
-"Current Hyprland shortcuts, including your custom bindings. Super is the "
-"Windows/Meta key."
+msgid "Current Hyprland shortcuts. Super is the Windows/Meta key."
 msgstr ""
 
 #: modules/nexus/PageRegistry.qml
-msgid "Current key bindings and mouse gestures"
+msgid "Layouts, typing and keyboard shortcuts"
 msgstr ""
 
 #: modules/nexus/pages/NetworkPage.qml
@@ -2479,8 +2605,8 @@ msgstr ""
 msgid "Keyboard layouts"
 msgstr ""
 
-#: modules/nexus/PageRegistry.qml modules/nexus/pages/KeybindsPage.qml
-msgid "Keyboard shortcuts"
+#: modules/nexus/PageRegistry.qml
+msgid "Keyboard"
 msgstr ""
 
 #: modules/windowinfo/Buttons.qml
@@ -4828,6 +4954,10 @@ msgctxt "resource usage"
 msgid "Usage"
 msgstr ""
 
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Use anyway"
+msgstr ""
+
 #: modules/nexus/pages/wallandstyle/ApplicationColours.qml
 msgid ""
 "Use the GTK look and feel. Requires GTK colour synchronization and an "
@@ -5105,10 +5235,6 @@ msgstr ""
 msgid "Window shadows"
 msgstr ""
 
-#: modules/nexus/pages/KeybindsPage.qml
-msgid "Window switcher"
-msgstr ""
-
 #: modules/sharepicker/SharePickerDialog.qml
 msgctxt "share source"
 msgid "Windows"
@@ -5247,6 +5373,14 @@ msgid "e.g. MyHiddenNetwork"
 msgstr ""
 
 #. TRANSLATORS: %1 = a message from Qalculate, we don't translate it
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "e.g. Open terminal"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "e.g. kitty"
+msgstr ""
 
 #: plugin/src/Hyprstack/qalculator.cpp
 #, qt-format

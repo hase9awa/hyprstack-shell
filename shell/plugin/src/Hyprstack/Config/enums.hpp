@@ -30,6 +30,9 @@ ENUM(OsdSide, Left, Right)
 // Pointer settings the shell has not been told to manage keep whatever the
 // compositor already uses, so hypr-vars.lua stays in charge until then.
 ENUM(PointerTriState, Inherit, On, Off)
+// Keyboard settings the shell has not been told to manage keep whatever the
+// compositor already uses, so hypr-vars.lua stays in charge until then.
+ENUM(KeyTriState, Inherit, On, Off)
 
 #undef ENUM
 

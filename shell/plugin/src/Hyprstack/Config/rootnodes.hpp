@@ -18,6 +18,7 @@
 #include "nexusconfig.hpp"
 #include "notifsconfig.hpp"
 #include "osdconfig.hpp"
+#include "keyboardconfig.hpp"
 #include "pointerconfig.hpp"
 #include "serviceconfig.hpp"
 #include "sessionconfig.hpp"
@@ -41,6 +42,7 @@ class ConfigRoot : public settings::RootNode {
     CONFIG_SUBOBJECT(BorderConfig, border)
     CONFIG_SUBOBJECT(DashboardConfig, dashboard)
     CONFIG_SUBOBJECT(DisplayConfig, display)
+    CONFIG_SUBOBJECT(KeyboardConfig, keyboard)
     CONFIG_SUBOBJECT(LauncherConfig, launcher)
     CONFIG_SUBOBJECT(LockConfig, lock)
     CONFIG_SUBOBJECT(NexusConfig, nexus)

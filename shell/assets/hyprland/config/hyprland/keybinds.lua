@@ -29,6 +29,14 @@ local descriptions = {
     kbWindowIncreaseWidth = "Windows: Increase window width",
     kbWindowDecreaseHeight = "Windows: Decrease window height",
     kbWindowIncreaseHeight = "Windows: Increase window height",
+    kbFocusLeft = "Windows: Focus left",
+    kbFocusRight = "Windows: Focus right",
+    kbFocusUp = "Windows: Focus up",
+    kbFocusDown = "Windows: Focus down",
+    kbMoveWinLeft = "Windows: Move window left",
+    kbMoveWinRight = "Windows: Move window right",
+    kbMoveWinUp = "Windows: Move window up",
+    kbMoveWinDown = "Windows: Move window down",
     kbMoveWindow = "Windows: Drag window",
     kbResizeWindow = "Windows: Resize window",
     kbCenterWindow = "Windows: Centre window",
@@ -55,11 +63,22 @@ local descriptions = {
     kbRecordSound = "Capture: Record with audio",
     kbRecordRegion = "Capture: Record region",
     kbColorPicker = "Capture: Pick colour",
+    kbShellStop = "Session: Stop shell",
+    kbShellRestart = "Session: Restart shell",
     kbSleep = "Session: Suspend",
     kbClipboard = "Clipboard: Open clipboard history",
-    kbClipboardDel = "Clipboard: Delete clipboard entry",
     kbClipboardPasteLatest = "Clipboard: Paste latest entry",
     kbEmoji = "Clipboard: Open emoji picker",
+    kbMediaToggle = "Media: Play or pause media",
+    kbMediaNext = "Media: Next media track",
+    kbMediaPrev = "Media: Previous media track",
+    kbMediaStop = "Media: Stop media",
+    kbVolumeMute = "Media: Mute audio",
+    kbVolumeUp = "Media: Increase volume",
+    kbVolumeDown = "Media: Decrease volume",
+    kbMicMute = "Media: Mute microphone",
+    kbBrightnessUp = "Media: Increase brightness",
+    kbBrightnessDown = "Media: Decrease brightness",
 }
 
 -- Flags
@@ -112,9 +131,25 @@ local function bind_variable(name, action, flags)
     create_bind(vars[name], action, flags, descriptions[name])
 end
 
+-- The settings app stores a combination as a list, so a modifier-only
+-- variable can arrive as a string or as a list of them; every entry grows
+-- the workspace digit.
 local function extend_keybind(base, suffix)
-    return valid_keybind(base) and base .. " + " .. suffix or nil
+    local keys = {}
+    for _, key in ipairs(flatten_keybinds(base)) do
+        keys[#keys + 1] = key .. " + " .. suffix
+    end
+    return keys
 end
+
+-- The settings app records a combination with the compositor in a capture
+-- submap, so no configured bind fires on the pressed keys. A Lua config only
+-- switches to submaps that hold at least one bind, and that bind has to let
+-- the pressed key through so the page still sees it.
+hl.define_submap("hyprstack-keyrec", function()
+    hl.bind("F13", hl.dsp.no_op(), { non_consuming = true,
+        description = "Shell: Shortcut recording" })
+end)
 
 -- Launcher
 local launcher_default = normalise_keybind("SUPER + SUPER_L")
@@ -139,12 +174,8 @@ bind_variable("kbRestoreLock", function()
 end)
 
 -- Kill/restart
-create_bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd("hyprstack-session stop"), release, "Session: Stop shell")
-create_bind(
-    "CTRL + SUPER + ALT + R",
-    hl.dsp.exec_cmd("hyprstack-session restart"),
-    release, "Session: Restart shell"
-)
+bind_variable("kbShellStop", hl.dsp.exec_cmd("hyprstack-session stop"), release)
+bind_variable("kbShellRestart", hl.dsp.exec_cmd("hyprstack-session restart"), release)
 
 for i = 1, 10 do
     local key = i % 10 -- 10 maps to key 0
@@ -180,9 +211,9 @@ bind_variable("kbUngroup", hl.dsp.window.move({ out_of_group = true }))
 bind_variable("kbGroupLockActive", hl.dsp.group.lock())
 
 -- Window actions
-for _, dir in ipairs({ "left", "right", "up", "down" }) do
-    create_bind("SUPER + " .. dir, hl.dsp.focus({ direction = dir }), nil, "Windows: Focus " .. dir)
-    create_bind("SUPER + SHIFT + " .. dir, hl.dsp.window.move({ direction = dir }), nil, "Windows: Move window " .. dir)
+for _, dir in ipairs({ { "left", "Left" }, { "right", "Right" }, { "up", "Up" }, { "down", "Down" } }) do
+    bind_variable("kbFocus" .. dir[2], hl.dsp.focus({ direction = dir[1] }))
+    bind_variable("kbMoveWin" .. dir[2], hl.dsp.window.move({ direction = dir[1] }))
 end
 
 bind_variable("kbWindowDecreaseWidth", fn.resize_active_window(-10, 0), repeating)
@@ -275,32 +306,30 @@ bind_variable("kbRecordRegion", hl.dsp.exec_cmd("hyprstack record -r"))
 bind_variable("kbColorPicker", hl.dsp.exec_cmd("hyprpicker -a"))
 
 -- Brightness
-create_bind("XF86MonBrightnessUp", hl.dsp.global("hyprstack:brightnessUp"), locked, "Media: Increase brightness")
-create_bind("XF86MonBrightnessDown", hl.dsp.global("hyprstack:brightnessDown"), locked, "Media: Decrease brightness")
+bind_variable("kbBrightnessUp", hl.dsp.global("hyprstack:brightnessUp"), locked)
+bind_variable("kbBrightnessDown", hl.dsp.global("hyprstack:brightnessDown"), locked)
 
 -- Media
-create_bind({ vars.kbMediaToggle, "XF86AudioPlay", "XF86AudioPause" }, hl.dsp.global("hyprstack:mediaToggle"), locked, "Media: Play or pause media")
-create_bind({ vars.kbMediaNext, "XF86AudioNext" }, hl.dsp.global("hyprstack:mediaNext"), locked, "Media: Next media track")
-create_bind({ vars.kbMediaPrev, "XF86AudioPrev" }, hl.dsp.global("hyprstack:mediaPrev"), locked, "Media: Previous media track")
-create_bind({ vars.kbMediaStop, "XF86AudioStop" }, hl.dsp.global("hyprstack:mediaStop"), locked, "Media: Stop media")
+bind_variable("kbMediaToggle", hl.dsp.global("hyprstack:mediaToggle"), locked)
+bind_variable("kbMediaNext", hl.dsp.global("hyprstack:mediaNext"), locked)
+bind_variable("kbMediaPrev", hl.dsp.global("hyprstack:mediaPrev"), locked)
+bind_variable("kbMediaStop", hl.dsp.global("hyprstack:mediaStop"), locked)
 
 -- Volume
-create_bind({ vars.kbVolumeMute, "XF86AudioMute" }, hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked, "Media: Mute audio")
-create_bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), locked, "Media: Mute microphone")
-create_bind(
-    "XF86AudioRaiseVolume",
+bind_variable("kbVolumeMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked)
+bind_variable("kbMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), locked)
+bind_variable("kbVolumeUp",
     hl.dsp.exec_cmd(
         "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l " ..
         (vars.volumeMax / 100) .. " @DEFAULT_AUDIO_SINK@ " .. vars.volumeStep .. "%+"
     ),
-    locked_repeating, "Media: Increase volume"
+    locked_repeating
 )
-create_bind(
-    "XF86AudioLowerVolume",
+bind_variable("kbVolumeDown",
     hl.dsp.exec_cmd(
         "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ " .. vars.volumeStep .. "%-"
     ),
-    locked_repeating, "Media: Decrease volume"
+    locked_repeating
 )
 
 -- Sleep
@@ -313,3 +342,16 @@ bind_variable("kbClipboardPasteLatest",
     hl.dsp.exec_cmd('sleep 0.5s && ydotool type -d 1 "$(cliphist list | head -1 | cliphist decode)"'),
     locked
 )
+
+-- Shortcuts the user added in the settings app. An entry with no command
+-- is still being edited and binds nothing.
+for _, shortcut in ipairs(type(vars.kbCustom) == "table" and vars.kbCustom or {}) do
+    if type(shortcut) == "table" then
+        local command = type(shortcut.command) == "string" and shortcut.command or ""
+        if command:match("%S") then
+            local description = type(shortcut.description) == "string" and shortcut.description:match("%S")
+                and shortcut.description or "Custom: " .. command
+            create_bind(shortcut.keys, hl.dsp.exec_cmd(command), nil, description)
+        end
+    end
+end

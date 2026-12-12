@@ -38,6 +38,7 @@
 !/distribution/dbus/
 !/distribution/tests/
 /distribution/tests/*
+!/distribution/tests/keybinds.test.cjs
 !/distribution/tests/test_upgrade.py
 !/distribution/tests/test_updates.py
 !/distribution/tests/test_network_service.py
@@ -63,6 +64,8 @@
 !/distribution/tests/workspace_panel_shell.qml
 !/distribution/tests/test_displays.py
 !/distribution/tests/displays_test_shell.qml
+!/distribution/tests/test_keybinds.py
+!/distribution/tests/keybinds_shell.qml
 !/distribution/tests/test_media_viewer.py
 !/distribution/tests/test_animation_presets.py
 !/distribution/tests/MotionTestDialogs.qml

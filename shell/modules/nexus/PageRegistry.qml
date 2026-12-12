@@ -69,9 +69,9 @@ QtObject {
         },
 
         {
-            label: Tr.tr("Keyboard shortcuts"),
+            label: Tr.tr("Keyboard"),
             icon: "keyboard",
-            description: Tr.tr("Current key bindings and mouse gestures"),
+            description: Tr.tr("Layouts, typing and keyboard shortcuts"),
             category: "shell"
         },
         {

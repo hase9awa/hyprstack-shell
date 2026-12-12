@@ -30,7 +30,10 @@ Singleton {
 
     Timer {
         id: refreshTimer
-        interval: 200
+
+        // The binds are read back once Hyprland has settled after the
+        // reload, without adding a delay the user can feel.
+        interval: 50
         onTriggered: root.reload()
     }
 
