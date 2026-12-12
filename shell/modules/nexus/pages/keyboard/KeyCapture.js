@@ -51,6 +51,27 @@ const keyNames = {
 const modifierKeys = [Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_AltGr,
     Qt.Key_Super_L, Qt.Key_Super_R];
 
+// Hyprland names mouse keys after the evdev codes: 272 is the left button,
+// 273 the right and 274 the middle.
+const mouseButtons = {
+    [Qt.LeftButton]: "mouse:272",
+    [Qt.RightButton]: "mouse:273",
+    [Qt.MiddleButton]: "mouse:274",
+};
+
+function mouseButton(button) {
+    return mouseButtons[button] ?? null;
+}
+
+// Hyprland binds the vertical wheel as the mouse_up/mouse_down keys.
+function wheelKey(delta) {
+    if (delta.y > 0)
+        return "mouse_up";
+    if (delta.y < 0)
+        return "mouse_down";
+    return null;
+}
+
 // The modifier order matches how the variables.lua defaults are written.
 function modifiers(mask) {
     const out = [];
@@ -88,6 +109,12 @@ function combo(event) {
     if (key === null)
         return null;
     return modifiers(event.modifiers).concat([key]).join(" + ");
+}
+
+// A mouse button or wheel tick in Hyprland's spelling, with the modifiers
+// held at the time.
+function pointerCombo(mask, key) {
+    return modifiers(mask).concat([key]).join(" + ");
 }
 
 // The held modifiers on their own, for the binds that are a modifier plus

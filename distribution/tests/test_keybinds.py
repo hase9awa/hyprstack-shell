@@ -150,6 +150,16 @@ def main():
         assert 0 < state["layoutsHeight"] < 150, state["layoutsHeight"]
         print("PASS: keyboard page opens with a compact layouts box", flush=True)
 
+        # The default binds mix keyboard, mouse button and wheel
+        # combinations of one action; all of them belong on its row.
+        rows = {row["name"]: row for row in state["rows"]}
+        for name in ("keyboardShortcut_kbPrevWs", "keyboardShortcut_kbNextWs",
+                     "keyboardShortcut_kbMoveWindow"):
+            row = rows.get(name)
+            text = " ".join(row["texts"]).lower() if row else ""
+            assert row and any(word in text for word in ("mouse", "wheel", "мыш", "колес")), row
+        print("PASS: mouse buttons and the wheel show on their rows", flush=True)
+
         # The layout menu and its ~100 items are built on the first press,
         # not while the page opens.
         assert not state["menuBuilt"], state

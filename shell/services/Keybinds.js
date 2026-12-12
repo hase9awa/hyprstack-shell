@@ -37,10 +37,14 @@ function fromHyprland(values) {
         var key = keyName(bind.key || "code:" + bind.keycode);
         if (!keys.includes(key)) keys.push(key);
         var shortcut = keys.join(" + ");
-        var identity = category + "\n" + action + "\n" + (bind.submap || "") + "\n" + !!bind.mouse;
+        // A mouse button bind carries the mouse flag while the wheel binds of
+        // the same action do not, so the flag cannot split one action into
+        // several rows: the row shows every combination the action has.
+        var identity = category + "\n" + action + "\n" + (bind.submap || "");
         if (!groups.has(identity)) groups.set(identity, {category:category, action:action,
             shortcuts:[], submap:bind.submap || "", mouse:!!bind.mouse});
         var entry = groups.get(identity);
+        entry.mouse = entry.mouse || !!bind.mouse;
         if (!entry.shortcuts.includes(shortcut)) entry.shortcuts.push(shortcut);
     }
     var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Session","Custom"];
@@ -51,8 +55,9 @@ function fromHyprland(values) {
     });
 }
 
-// Mouse combos never come from the keyboard recorder, so the editable rows
-// leave them out of what they show.
+// A combination that ends on a mouse button or the wheel. Modifier-only
+// rows keep them out: their key is the workspace number, which a mouse
+// cannot stand in for.
 function isMouse(value) {
     return value.includes("mouse") || value.includes("Wheel") || value.includes("wheel");
 }

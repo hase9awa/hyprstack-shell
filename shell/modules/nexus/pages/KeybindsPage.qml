@@ -218,17 +218,20 @@ PageBase {
                 return override.length === 1 ? [Bindings.formatCombo(strip(override[0])) + row.tail]
                     : override.map(v => Bindings.formatCombo(strip(v)));
             }
-            return override.filter(v => !Bindings.isMouse(v)).map(v => Bindings.formatCombo(v));
+            return override.map(v => Bindings.formatCombo(v));
         }
-        const live = row.group ? row.group.shortcuts.filter(v => !Bindings.isMouse(v)) : [];
+        const live = row.group ? row.group.shortcuts : [];
         if (row.modifier) {
-            if (live.length > 0)
-                return [Bindings.formatCombo(row.suffixKey ? live[0] : Bindings.modifierOf(live[0])) + row.tail];
-            return row.defaults.map(v => Bindings.formatCombo(v) + row.tail);
+            // The row stands for a modifier plus a workspace number, so a
+            // mouse key cannot take the number's place.
+            const keyboard = live.filter(v => !Bindings.isMouse(v));
+            if (keyboard.length > 0)
+                return [Bindings.formatCombo(row.suffixKey ? keyboard[0] : Bindings.modifierOf(keyboard[0])) + row.tail];
+            return row.defaults.filter(v => !Bindings.isMouse(v)).map(v => Bindings.formatCombo(v) + row.tail);
         }
         if (live.length > 0)
             return live;
-        return row.defaults.filter(v => !Bindings.isMouse(v)).map(v => Bindings.formatCombo(v));
+        return row.defaults.map(v => Bindings.formatCombo(v));
     }
 
     function rowMatches(row: var, query: string, translate): bool {
@@ -314,6 +317,27 @@ PageBase {
         if (combo === null)
             return;
         root.finishRecording(combo);
+    }
+
+    // Mouse buttons and the wheel are part of the default binds, so the
+    // recorder takes them too. The capture submap is already active, so
+    // holding Super and clicking does not drag a window instead.
+    function recordMouse(event: var): void {
+        if (!root.recording || root.recordingEntry?.modifier)
+            return;
+        event.accepted = true;
+        const key = KeyCapture.mouseButton(event.button);
+        if (key !== null)
+            root.finishRecording(KeyCapture.pointerCombo(event.modifiers, key));
+    }
+
+    function recordWheel(event: var): void {
+        if (!root.recording || root.recordingEntry?.modifier)
+            return;
+        event.accepted = true;
+        const key = KeyCapture.wheelKey(event.angleDelta);
+        if (key !== null)
+            root.finishRecording(KeyCapture.pointerCombo(event.modifiers, key));
     }
 
     focus: root.recording
@@ -545,6 +569,17 @@ PageBase {
                     last: entry.index === root.filtered.length - 1 || root.filtered[entry.index + 1].category !== entry.row.category
                     implicitHeight: (entry.recordingThis ? recordingRow : normalRow).implicitHeight + Tokens.padding.medium * 2
 
+                    // Behind the row: the text does not take mouse events,
+                    // while Clear and Cancel stay clickable above it.
+                    MouseArea {
+                        anchors.fill: parent
+                        visible: entry.recordingThis && !entry.row.modifier
+                        enabled: visible
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                        onPressed: event => root.recordMouse(event)
+                        onWheel: event => root.recordWheel(event)
+                    }
+
                     RowLayout {
                         id: recordingRow
 
@@ -559,7 +594,7 @@ PageBase {
                         StyledText {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            text: entry.row.modifier ? Tr.tr("Press the modifiers. Esc cancels.") : Tr.tr("Press a key combination. Esc cancels.")
+                            text: entry.row.modifier ? Tr.tr("Press the modifiers. Esc cancels.") : Tr.tr("Press a key or mouse combination. Esc cancels.")
                             color: Colours.palette.m3primary
                             font: Tokens.font.body.small
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -716,7 +751,7 @@ PageBase {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 visible: shortcut.comboKeys.length > 0
-                                text: shortcut.comboKeys.filter(v => !Bindings.isMouse(v))
+                                text: shortcut.comboKeys
                                     .map(v => Bindings.translateShortcut(Bindings.formatCombo(v), t => Tr.tr(t))).join("   /   ")
                                 textFormat: Text.PlainText
                                 color: Colours.palette.m3primary
