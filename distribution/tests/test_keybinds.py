@@ -47,7 +47,7 @@ def main():
         'dofile(' + json.dumps(str(user_config)) + ')\n')
     # The custom shortcut the page has to present as its own, editable row.
     (prefs / "shell.json").write_text(json.dumps({"keyboard": {"shortcuts": [
-        {"command": "kitty", "description": "Test bind", "keys": ["SUPER + F6"]}]}}))
+        {"command": "kitty", "description": "Test bind", "keys": ["SUPER + F6", "SUPER + Q"]}]}}))
     shell = base / "shell"
     shell.mkdir()
     for name in ["services", "components", "modules", "assets", "utils"]:
@@ -184,6 +184,12 @@ def main():
         assert "Test bind" in custom[0]["texts"], custom[0]["texts"]
         assert any("F6" in text for text in custom[0]["texts"]), custom[0]["texts"]
         print("PASS: the stored shortcut shows in its own section", flush=True)
+
+        # SUPER + Q is also Close window: both rows have to say so.
+        assert custom[0]["conflicts"], custom[0]
+        close = next((r for r in state["rows"] if r["name"] == "keyboardShortcut_kbCloseWindow"), None)
+        assert close and close["conflicts"], close
+        print("PASS: a shared combination is marked on both rows", flush=True)
 
         # The two fields are what they say they are.
         assert state["command"] == "kitty", state["command"]

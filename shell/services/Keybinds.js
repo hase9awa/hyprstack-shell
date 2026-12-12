@@ -5,7 +5,8 @@ function keyName(value) {
         Space: "Space", space: "Space", Period: ".", Comma: ",", Minus: "−", Equal: "=",
         Backslash: "\\", Page_Up: "Page Up", Page_Down: "Page Down", mouse_down: "Wheel down",
         mouse_up: "Wheel up", "mouse:272": "Left mouse button", "mouse:273": "Right mouse button",
-        "mouse:274": "Middle mouse button", XF86MonBrightnessUp: "Brightness up",
+        "mouse:274": "Middle mouse button", "mouse:275": "Back mouse button",
+        "mouse:276": "Forward mouse button", XF86MonBrightnessUp: "Brightness up",
         XF86MonBrightnessDown: "Brightness down", XF86AudioRaiseVolume: "Volume up",
         XF86AudioLowerVolume: "Volume down", XF86AudioMute: "Mute audio", XF86AudioMicMute: "Mute microphone",
         XF86AudioPlay: "Play", XF86AudioPause: "Pause", XF86AudioNext: "Next track",
@@ -68,6 +69,28 @@ function formatCombo(value) {
     var mods = {SUPER: "Super", SUPER_L: "Super", SUPER_R: "Super", CTRL: "Ctrl", ALT: "Alt", SHIFT: "Shift",
         Control_L: "Ctrl", Control_R: "Ctrl", Alt_L: "Alt", Alt_R: "Alt", Shift_L: "Shift", Shift_R: "Shift"};
     return value.split(" + ").map(token => mods[token] || keyName(token)).join(" + ");
+}
+
+var modifierOrder = ["Ctrl", "Super", "Alt", "Shift"];
+
+// A comparable spelling of a combination. The config and hyprctl write the
+// modifiers in different orders, and a mouse key has a raw and a friendly
+// name, so "CTRL + SUPER + mouse_up" and "Super + Ctrl + Wheel up" both
+// become "Ctrl + Super + Wheel up".
+function canonical(value) {
+    var modifiers = [];
+    var keys = [];
+    for (var token of value.split(" + ")) {
+        var name = formatCombo(token.trim());
+        if (name === "")
+            continue;
+        if (modifierOrder.includes(name))
+            modifiers.push(name);
+        else
+            keys.push(name);
+    }
+    modifiers = Array.from(new Set(modifiers)).sort((a, b) => modifierOrder.indexOf(a) - modifierOrder.indexOf(b));
+    return modifiers.concat(keys).join(" + ");
 }
 
 // The modifier of a "mod + key" combination, for the binds that take the

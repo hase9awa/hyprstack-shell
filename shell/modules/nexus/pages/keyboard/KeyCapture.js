@@ -57,6 +57,8 @@ const mouseButtons = {
     [Qt.LeftButton]: "mouse:272",
     [Qt.RightButton]: "mouse:273",
     [Qt.MiddleButton]: "mouse:274",
+    [Qt.BackButton]: "mouse:275",
+    [Qt.ForwardButton]: "mouse:276",
 };
 
 function mouseButton(button) {

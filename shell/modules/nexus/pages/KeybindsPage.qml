@@ -234,6 +234,135 @@ PageBase {
         return row.defaults.map(v => Bindings.formatCombo(v));
     }
 
+    // ------------------------------------------------------------------
+    // Conflicting combinations
+    // ------------------------------------------------------------------
+    // A row can carry several combinations and a modifier row stands for a
+    // whole family ("Super + 0–9"), so conflicts are compared on the concrete
+    // combinations behind each row rather than on the text the row shows.
+    readonly property var conflictMap: root.buildConflictMap()
+
+    function rowKey(row: var): string {
+        if (row.kind === "edit")
+            return "row:" + row.id;
+        const group = row.group;
+        return group ? "live:" + group.category + "\n" + group.action + "\n" + group.submap
+            : "live:" + row.action;
+    }
+
+    function expandModifierCombos(values: var, row: var): var {
+        const out = [];
+        for (const value of values) {
+            if (row.suffixKey) {
+                out.push(value.endsWith(" + " + row.suffixKey) ? value : value + " + " + row.suffixKey);
+                continue;
+            }
+            for (let digit = 0; digit <= 9; ++digit)
+                out.push(value + " + " + digit);
+        }
+        return out;
+    }
+
+    function liveCombos(row: var): var {
+        const out = [];
+        for (const group of row.matches ?? []) {
+            for (const value of group.shortcuts) {
+                if (!out.includes(value))
+                    out.push(value);
+            }
+        }
+        return out;
+    }
+
+    function concreteCombos(row: var): var {
+        if (row.kind === "live")
+            return row.shortcuts;
+        const override = root.overrideKeys(row.id);
+        if (override !== null)
+            return row.modifier ? root.expandModifierCombos(override, row) : override;
+        const live = root.liveCombos(row);
+        if (row.modifier)
+            return live.length > 0 ? live : root.expandModifierCombos(row.defaults, row);
+        return live.length > 0 ? live : row.defaults;
+    }
+
+    function buildConflictMap(): var {
+        const map = new Map();
+        const add = (owner, values) => {
+            const seen = new Set();
+            for (const value of values) {
+                const combo = Bindings.canonical(value);
+                if (combo === "" || seen.has(combo))
+                    continue;
+                seen.add(combo);
+                if (!map.has(combo))
+                    map.set(combo, []);
+                map.get(combo).push(owner);
+            }
+        };
+        for (const row of root.rows)
+            add({ key: root.rowKey(row), row: row }, root.concreteCombos(row));
+        for (let i = 0; i < root.cfg.shortcuts.count; ++i) {
+            const shortcut = root.cfg.shortcuts.at(i);
+            add({ key: "custom:" + i, customIndex: i, customLabel:
+                (shortcut.description ?? "").trim() || (shortcut.command ?? "").trim() }, shortcut.keys ?? []);
+        }
+        return map;
+    }
+
+    function ownerLabel(owner: var): string {
+        return owner.row ? root.translated(owner.row.action)
+            : owner.customLabel || Tr.tr("Custom shortcut");
+    }
+
+    function otherLabels(selfKey: string, owners: var): var {
+        const labels = [];
+        for (const owner of owners ?? []) {
+            if (owner.key === selfKey)
+                continue;
+            const label = root.ownerLabel(owner);
+            if (!labels.includes(label))
+                labels.push(label);
+        }
+        return labels;
+    }
+
+    function rowConflicts(row: var): var {
+        const self = root.rowKey(row);
+        const labels = [];
+        for (const owners of Array.from(root.conflictMap.values())) {
+            if (!owners.some(owner => owner.key === self))
+                continue;
+            for (const label of root.otherLabels(self, owners)) {
+                if (!labels.includes(label))
+                    labels.push(label);
+            }
+        }
+        return labels;
+    }
+
+    function customConflicts(index: int): var {
+        const self = "custom:" + index;
+        const labels = [];
+        for (const owners of Array.from(root.conflictMap.values())) {
+            if (!owners.some(owner => owner.key === self))
+                continue;
+            for (const label of root.otherLabels(self, owners)) {
+                if (!labels.includes(label))
+                    labels.push(label);
+            }
+        }
+        return labels;
+    }
+
+    function recordingOwnerKey(): string {
+        return root.recordingCustom ? "custom:" + root.recordingIndex : "row:" + root.recordingId;
+    }
+
+    function comboConflicts(combo: string): var {
+        return root.otherLabels(root.recordingOwnerKey(), root.conflictMap.get(Bindings.canonical(combo)) ?? []);
+    }
+
     function rowMatches(row: var, query: string, translate): bool {
         if (query.trim() === "")
             return true;
@@ -265,6 +394,11 @@ PageBase {
     // Recording a combination
     // ------------------------------------------------------------------
     property string recordingId: ""
+    // A recorded combination that another row already uses waits here for
+    // Use anyway instead of replacing the binding silently.
+    property string pendingCombo: ""
+    readonly property var pendingConflicts: root.pendingCombo === "" ? []
+        : root.comboConflicts(root.pendingCombo)
     property bool addMenuBuilt: false
     readonly property bool recording: recordingId !== ""
     readonly property bool recordingCustom: recordingId.startsWith("custom:")
@@ -281,10 +415,19 @@ PageBase {
 
     function stopRecording(): void {
         root.recordingId = "";
+        root.pendingCombo = "";
         Keyboard.endCapture();
     }
 
     function finishRecording(combo: string): void {
+        if (root.comboConflicts(combo).length > 0) {
+            root.pendingCombo = combo;
+            return;
+        }
+        root.applyRecording(combo);
+    }
+
+    function applyRecording(combo: string): void {
         const id = root.recordingId;
         root.stopRecording();
         if (id.startsWith("custom:")) {
@@ -305,6 +448,7 @@ PageBase {
             root.stopRecording();
             return;
         }
+        root.pendingCombo = "";
         const entry = root.recordingEntry;
         if (entry?.modifier) {
             const mods = KeyCapture.modifierCombo(event);
@@ -326,6 +470,7 @@ PageBase {
         if (!root.recording || root.recordingEntry?.modifier)
             return;
         event.accepted = true;
+        root.pendingCombo = "";
         const key = KeyCapture.mouseButton(event.button);
         if (key !== null)
             root.finishRecording(KeyCapture.pointerCombo(event.modifiers, key));
@@ -335,6 +480,7 @@ PageBase {
         if (!root.recording || root.recordingEntry?.modifier)
             return;
         event.accepted = true;
+        root.pendingCombo = "";
         const key = KeyCapture.wheelKey(event.angleDelta);
         if (key !== null)
             root.finishRecording(KeyCapture.pointerCombo(event.modifiers, key));
@@ -552,6 +698,7 @@ PageBase {
                 readonly property bool edit: entry.row.kind === "edit"
                 readonly property bool overridden: entry.edit && root.overrideKeys(entry.row.id) !== null
                 readonly property bool recordingThis: entry.edit && root.recordingId === entry.row.id
+                readonly property var conflicts: root.rowConflicts(entry.row)
 
                 Layout.fillWidth: true
                 spacing: 0
@@ -575,7 +722,7 @@ PageBase {
                         anchors.fill: parent
                         visible: entry.recordingThis && !entry.row.modifier
                         enabled: visible
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                        acceptedButtons: Qt.AllButtons
                         onPressed: event => root.recordMouse(event)
                         onWheel: event => root.recordWheel(event)
                     }
@@ -594,13 +741,24 @@ PageBase {
                         StyledText {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
-                            text: entry.row.modifier ? Tr.tr("Press the modifiers. Esc cancels.") : Tr.tr("Press a key or mouse combination. Esc cancels.")
-                            color: Colours.palette.m3primary
+                            text: root.pendingCombo !== ""
+                                ? Tr.tr("Already used by: %1. Press another combination or Esc.").arg(root.pendingConflicts.join(", "))
+                                : entry.row.modifier ? Tr.tr("Press the modifiers. Esc cancels.")
+                                : Tr.tr("Press a key or mouse combination. Esc cancels.")
+                            color: root.pendingCombo !== "" ? Colours.palette.m3error : Colours.palette.m3primary
                             font: Tokens.font.body.small
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
 
                         IconTextButton {
+                            visible: root.pendingCombo !== ""
+                            text: Tr.tr("Use anyway")
+                            type: IconTextButton.Text
+                            onClicked: root.applyRecording(root.pendingCombo)
+                        }
+
+                        IconTextButton {
+                            visible: root.pendingCombo === ""
                             text: Tr.tr("Clear")
                             type: IconTextButton.Text
                             onClicked: {
@@ -649,6 +807,15 @@ PageBase {
                                 textFormat: Text.PlainText
                                 color: Colours.palette.m3primary
                                 font: Tokens.font.body.small
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                visible: entry.conflicts.length > 0
+                                text: Tr.tr("Also used by: %1").arg(entry.conflicts.join(", "))
+                                color: Colours.palette.m3error
+                                font: Tokens.font.label.small
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                             StyledText {
@@ -714,6 +881,7 @@ PageBase {
                 required property var modelData
                 required property int index
                 readonly property var comboKeys: shortcut.modelData.keys ?? []
+                readonly property var conflicts: root.customConflicts(shortcut.index)
 
                 Layout.fillWidth: true
                 spacing: 0
@@ -756,6 +924,15 @@ PageBase {
                                 textFormat: Text.PlainText
                                 color: Colours.palette.m3primary
                                 font: Tokens.font.body.small
+                                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                visible: shortcut.conflicts.length > 0
+                                text: Tr.tr("Also used by: %1").arg(shortcut.conflicts.join(", "))
+                                color: Colours.palette.m3error
+                                font: Tokens.font.label.small
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                             StyledText {

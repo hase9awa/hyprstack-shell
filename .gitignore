@@ -38,6 +38,7 @@
 !/distribution/dbus/
 !/distribution/tests/
 /distribution/tests/*
+!/distribution/tests/keybinds.test.cjs
 !/distribution/tests/test_upgrade.py
 !/distribution/tests/test_updates.py
 !/distribution/tests/test_network_service.py

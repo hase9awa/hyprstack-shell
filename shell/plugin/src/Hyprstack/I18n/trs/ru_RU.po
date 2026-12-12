@@ -1715,6 +1715,14 @@ msgid "Press a key or mouse combination. Esc cancels."
 msgstr "Нажмите сочетание клавиш или мыши. Esc отменяет."
 
 #: modules/nexus/pages/KeybindsPage.qml
+msgid "Already used by: %1. Press another combination or Esc."
+msgstr "Уже используется: %1. Нажмите другое сочетание или Esc."
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Also used by: %1"
+msgstr "Также используется: %1"
+
+#: modules/nexus/pages/KeybindsPage.qml
 msgid "Not bound"
 msgstr "Не назначено"
 
@@ -5100,6 +5108,14 @@ msgstr "Лавандовый"
 msgid "Leaf"
 msgstr "Лиственный"
 
+#: services/Keybinds.js
+msgid "Back mouse button"
+msgstr "Кнопка мыши «назад»"
+
+#: services/Keybinds.js
+msgid "Forward mouse button"
+msgstr "Кнопка мыши «вперёд»"
+
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Left mouse button"
 msgstr "Левая кнопка мыши"
@@ -5594,6 +5610,10 @@ msgstr "Переключить группу окон"
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Unable to read keyboard shortcuts"
 msgstr "Не удалось прочитать сочетания клавиш"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Use anyway"
+msgstr "Всё равно использовать"
 
 #: shell/assets/schemes/presets.json shell/assets/hyprland/layouts.lua shell/assets/hyprland/config/hyprland/keybinds.lua
 msgid "Use #RRGGBB"

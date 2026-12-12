@@ -77,7 +77,10 @@ ShellRoot {
             const walk = node => {
                 const name = typeof node.objectName === "string" ? node.objectName : "";
                 if (name.startsWith(prefix)) {
-                    found.push({ name: name, texts: texts(node) });
+                    // The row itself is the delegate's rect; the conflict
+                    // labels live on the delegate around it.
+                    const conflicts = node.parent && node.parent.conflicts ? node.parent.conflicts : [];
+                    found.push({ name: name, texts: texts(node), conflicts: conflicts });
                     return;
                 }
                 for (const child of node.children ?? [])
