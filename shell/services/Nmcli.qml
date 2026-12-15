@@ -31,8 +31,6 @@ Singleton {
     property var savedRefreshCallbacks: []
     property var pendingConnection: null
     property var wirelessDeviceDetails: null
-    // Live signal level of the connected Wi-Fi interface in dBm, 0 when unknown.
-    property int activeSignalDbm: 0
     property var ethernetDeviceDetails: null
     property string ethernetDataUsage: ""
     // Link speed of the active ethernet interface (from sysfs), e.g. "1 Gbps".
@@ -1025,21 +1023,8 @@ Singleton {
         const line = output.split("\n").find(l => l.trim().startsWith(prefix));
         if (!line)
             return 0;
-        const level = parseFloat(line.trim().split(/\s+/)[3]);
-        return isFinite(level) && level < 0 ? Math.round(level) : 0;
-    }
-
-    function refreshSignalDbm(): void {
-        const iface = root.wirelessInterfaces.find(i => isConnectedState(i.state));
-        if (!iface || !iface.device) {
-            root.activeSignalDbm = 0;
-            return;
-        }
-        if (signalProc.running)
-            return;
-        signalProc.interfaceName = iface.device;
-        signalProc.command = ["cat", "/proc/net/wireless"];
-        signalProc.running = true;
+        const level = Number(line.trim().split(/\s+/)[3]);
+        return level >= -127 && level < 0 ? Math.round(level) : 0;
     }
 
     function getWirelessDeviceDetails(interfaceName: string, callback: var): void {
@@ -1303,7 +1288,6 @@ Singleton {
                 getWirelessDeviceDetails(wireless.device);
             else
                 root.wirelessDeviceDetails = null;
-            root.refreshSignalDbm();
             if (root.activeEthernet)
                 getEthernetDeviceDetails(root.activeEthernet.iface);
             else
@@ -1386,27 +1370,6 @@ Singleton {
                 }
             }
         }
-    }
-
-    Process {
-        id: signalProc
-
-        property string interfaceName
-
-        stdout: StdioCollector {
-            onStreamFinished: root.activeSignalDbm = root.parseWirelessSignalDbm(text, signalProc.interfaceName)
-        }
-    }
-
-    // /proc/net/wireless is a live snapshot, so re-read it while a Wi-Fi
-    // interface stays connected.
-    Timer {
-        id: signalTimer
-
-        interval: 5000
-        repeat: true
-        running: root.wirelessInterfaces.some(i => root.isConnectedState(i.state))
-        onTriggered: root.refreshSignalDbm()
     }
 
     Process {

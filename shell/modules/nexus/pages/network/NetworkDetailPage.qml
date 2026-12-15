@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import Hyprstack.Components
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -20,6 +21,10 @@ PageBase {
     readonly property var ap: Nmcli.findNetwork(root.ssid)
     readonly property var details: Nmcli.wirelessDeviceDetails
     readonly property bool isActive: !!Nmcli.active && Nmcli.active.ssid === root.ssid
+
+    readonly property string signalDevice: visible && Window.window?.visible && isActive
+        ? Nmcli.wirelessInterfaces.find(i => Nmcli.isConnectedState(i.state))?.device ?? "" : ""
+    readonly property int signalDbm: Nmcli.parseWirelessSignalDbm(wirelessStats.snapshot, signalDevice)
 
     // Locally-edited IPv4 form state.
     property string ipMethod: "auto" // "auto" | "auto-dns" | "manual"
@@ -102,6 +107,24 @@ PageBase {
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
+
+        // Read the kernel snapshot only while these details are on screen.
+        FileView {
+            id: wirelessStats
+
+            property string snapshot: ""
+            path: root.signalDevice ? "/proc/net/wireless" : ""
+            printErrors: false
+            onLoaded: snapshot = text()
+            onLoadFailed: snapshot = ""
+        }
+
+        Timer {
+            interval: 5000
+            repeat: true
+            running: root.signalDevice !== ""
+            onTriggered: wirelessStats.reload()
+        }
 
         // ---- Action buttons --------------------------------------------------
         ButtonRow {
@@ -200,7 +223,7 @@ PageBase {
             icon: "signal_wifi_4_bar"
             label: Tr.tr("Signal")
             // TRANSLATORS: %1 = signal percentage, %2 = signal level; dBm is a unit, leave it untranslated
-            value: root.ap ? (Nmcli.activeSignalDbm < 0 ? Tr.tr("%1 (%2 dBm)").arg(Strings.percent(root.ap.strength)).arg(Nmcli.activeSignalDbm) : Strings.percent(root.ap.strength)) : "—"
+            value: root.ap ? (root.signalDbm < 0 ? Tr.tr("%1 (%2 dBm)").arg(Strings.percent(root.ap.strength)).arg(root.signalDbm) : Strings.percent(root.ap.strength)) : "—"
             visible: root.isActive
         }
 

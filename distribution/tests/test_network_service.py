@@ -125,6 +125,8 @@ ShellRoot {
                 + " wlan0: 0000   47.  -63.  -256        0      0      0      0    613        0\\n";
             console.log("NETWORK_RESULT", JSON.stringify({
                 dbm: Nmcli.parseWirelessSignalDbm(proc, "wlan0"),
+                unknown: Nmcli.parseWirelessSignalDbm(proc.replace("-63.", "-256"), "wlan0"),
+                malformed: Nmcli.parseWirelessSignalDbm(proc.replace("-63.", "-63foo"), "wlan0"),
                 otherInterface: Nmcli.parseWirelessSignalDbm(proc, "wlan1"),
                 nonDbm: Nmcli.parseWirelessSignalDbm(" wlan0: 0000 47. 63. -256\\n", "wlan0"),
                 empty: Nmcli.parseWirelessSignalDbm("", "wlan0"),
@@ -134,7 +136,7 @@ ShellRoot {
         }
     }
 }''')
-        self.assertEqual(state, {"dbm": -63, "otherInterface": 0, "nonDbm": 0, "empty": 0, "noInterface": 0})
+        self.assertEqual(state, {"dbm": -63, "unknown": 0, "malformed": 0, "otherInterface": 0, "nonDbm": 0, "empty": 0, "noInterface": 0})
 
     def test_activation_results_belong_to_the_request(self):
         state, calls = self.run_service('''import QtQuick
