@@ -206,6 +206,7 @@ ColumnLayout {
                 IconButton {
                     type: IconButton.Tonal
                     isToggle: true
+                    optimisticToggle: false
                     isRound: true
                     checked: ethRow.isConnected
                     icon: ethRow.isConnected ? "link_off" : "link"
@@ -303,6 +304,7 @@ ColumnLayout {
                 IconButton {
                     type: IconButton.Tonal
                     isToggle: true
+                    optimisticToggle: false
                     isRound: true
                     checked: pppoeRow.isConnected
                     icon: pppoeRow.isConnected ? "link_off" : "link"
