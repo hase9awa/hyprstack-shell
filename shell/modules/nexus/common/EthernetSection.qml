@@ -183,11 +183,6 @@ ColumnLayout {
                         }
 
                         EthDetail {
-                            label: Tr.tr("MTU")
-                            value: ethRow.details?.mtu ?? ""
-                        }
-
-                        EthDetail {
                             label: Tr.tr("Primary DNS")
                             value: ethRow.details?.dns[0] ?? ""
                         }
