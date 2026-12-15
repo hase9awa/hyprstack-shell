@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import M3Shapes
+import Hyprstack.Config
 import qs.components
 import qs.services
 
@@ -19,6 +20,17 @@ MaterialShape {
     property bool containsIcon
 
     property bool animated: true
+    readonly property bool motionSuppressed: Tokens.anim.durations.suppressed
+    readonly property bool animateShape: animated && !motionSuppressed
+
+    onMotionSuppressedChanged: {
+        if (motionSuppressed) {
+            springSettled = true;
+            morphProgress = 1;
+            scale = 1;
+        }
+    }
+
     property int morphAnimRotation: 60
     property real morphScale: 0.14
     property alias rotateAnimDuration: rotateAnim.duration
@@ -62,7 +74,7 @@ MaterialShape {
     }
 
     FrameAnimation {
-        running: root.visible && root.animated && !root.springSettled
+        running: root.visible && root.animateShape && !root.springSettled
         onTriggered: {
             const t = timer.elapsed();
 
@@ -81,7 +93,7 @@ MaterialShape {
         interval: 650
         repeat: true
         triggeredOnStart: true
-        running: root.visible && root.animated
+        running: root.visible && root.animateShape
         onTriggered: {
             root.beginBatchUpdate();
             root.fromShape = root.toShape;
@@ -103,7 +115,7 @@ MaterialShape {
     RotationAnimation on cRotation {
         id: rotateAnim
 
-        running: root.visible && root.animated
+        running: root.visible && root.animateShape
         from: 0
         to: 360
         easing.type: Easing.Linear

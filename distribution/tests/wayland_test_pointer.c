@@ -4,6 +4,7 @@
 #include <wayland-client.h>
 #include <linux/input-event-codes.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "virtual-pointer.h"
@@ -18,7 +19,8 @@ static void removed(void *data, struct wl_registry *registry, uint32_t name) {}
 static const struct wl_registry_listener listener = {global, removed};
 
 int main(int argc, char **argv) {
-    if (argc != 5 && argc != 6) return 2;
+    const int keep_pointer = argc == 2 && !strcmp(argv[1], "--keep-pointer");
+    if (!keep_pointer && argc != 5 && argc != 6) return 2;
     const int wheel = argc == 6;
     if (wheel && strcmp(argv[5], "up") && strcmp(argv[5], "down")) return 2;
     struct wl_display *display = wl_display_connect(NULL);
@@ -28,6 +30,14 @@ int main(int argc, char **argv) {
     wl_display_roundtrip(display);
     if (!manager) return 4;
     struct zwlr_virtual_pointer_v1 *pointer = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(manager, NULL);
+    if (keep_pointer) {
+        // Keep pointer capability on a headless seat between synthetic clicks.
+        if (wl_display_roundtrip(display) < 0) return 5;
+        puts("ready");
+        fflush(stdout);
+        while (wl_display_dispatch(display) >= 0) {}
+        return 0;
+    }
     zwlr_virtual_pointer_v1_motion_absolute(pointer, 1, atoi(argv[1]), atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
     zwlr_virtual_pointer_v1_frame(pointer);
     wl_display_roundtrip(display);

@@ -57,9 +57,13 @@ Item {
                 fill: 1
 
                 SequentialAnimation on opacity {
-                    running: device.modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
-                    alwaysRunToEnd: true
+                    running: !device.Tokens.anim.durations.suppressed && device.modelData?.state !== BluetoothDeviceState.Connected // qmllint disable unresolved-type
+                    alwaysRunToEnd: !device.Tokens.anim.durations.suppressed
                     loops: Animation.Infinite
+                    onRunningChanged: {
+                        if (!running && device.Tokens.anim.durations.suppressed)
+                            device.opacity = 1;
+                    }
 
                     Anim {
                         from: 1

@@ -84,7 +84,7 @@ Item {
     }
 
     Behavior on flowingCenter {
-        enabled: content.flowClipped && root.offsetScale===0 && !content.isDetached
+        enabled: content.geometryDuration > 0 && content.flowClipped && root.offsetScale === 0 && !content.isDetached
         SmoothedAnimation { velocity: -1; duration: content.geometryDuration; maximumEasingTime: content.geometryDuration/3 }
     }
 

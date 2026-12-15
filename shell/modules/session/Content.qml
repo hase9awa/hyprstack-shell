@@ -54,7 +54,7 @@ Column {
         height: Tokens.sizes.session.button
         sourceSize.width: width * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1)
 
-        playing: visible
+        playing: visible && !Tokens.anim.durations.suppressed
         asynchronous: true
         speed: Config.general.sessionGifSpeed
         source: Paths.absolutePath(Config.paths.sessionGif)

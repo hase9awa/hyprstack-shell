@@ -333,7 +333,8 @@ StyledClippingRect {
 
                     function launch(): void {
                         root.closePopup();
-                        entry?.execute();
+                        if (entry)
+                            ThemeSync.launchEntry(entry);
                     }
 
                     IconImage {

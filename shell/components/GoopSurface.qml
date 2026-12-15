@@ -27,6 +27,7 @@ Item {
     property GoopFrameMask frameMask: null
     property bool keepFrameJoin: true
     property bool stableField: false
+    property Item travelArea: null
     property bool floating: false
     property var geometryRevision: 0
     property bool nativeContentWhenSettled: false
@@ -46,11 +47,13 @@ Item {
     readonly property Component contentEffect: contentReveal
     readonly property Item overlay: escapeParent ?? (QsWindow.window as QsWindow)?.contentItem ?? root
     readonly property bool goopy: GlobalConfig.appearance.anim.shellPreset === "goop"
-        && GlobalConfig.appearance.anim.durations.scale>0 && !GameMode.animationsSuppressed
+        && Tokens.anim.durations.effectiveScale > 0
     // ShaderEffectSource retains a window reference even when invisible.
     // Release those references before Quickshell deletes a dialog's backer.
     readonly property bool shaderLive: goopy && !tearingDown && (!floating || panelOpen)
-    readonly property bool maskingContent: shaderLive && (!nativeContentWhenSettled || running
+    readonly property bool maskingContent: shaderLive
+        && (!controlsContentMotion || (contentTarget?.visible && !!contentMaskSurface?.maskTexture))
+        && (!nativeContentWhenSettled || running
         || reshaping || morphing || progress < 0.999 || pendingOpening)
     property real externalProgress: -1
     property string contentKey
@@ -328,6 +331,16 @@ Item {
             left=Math.min(left,c.x-c.r*c.sx);right=Math.max(right,c.x+c.r*c.sx);
             top=Math.min(top,c.y-c.r*c.sy);bottom=Math.max(bottom,c.y+c.r*c.sy);
         }
+        if(travelArea) {
+            // Cover the rotated workspace list and its spray. Reversals can
+            // fling drops over 300 px vertically. The actual bounds above
+            // still cover any outlier without clipping it.
+            const area=travelArea.mapToItem(overlay,0,0,travelArea.width,travelArea.height);
+            left=Math.min(left,area.x-128);
+            right=Math.max(right,area.x+area.width+128);
+            top=Math.min(top,area.y-384);
+            bottom=Math.max(bottom,area.y+area.height+384);
+        }
         const pad=Math.ceil(Upstream.GoopCore.qtFilterParams.blur*3)+4;
         left=Math.max(0,Math.floor((left-pad)/64)*64);
         top=Math.max(0,Math.floor((top-pad)/64)*64);
@@ -335,10 +348,10 @@ Item {
         bottom=Math.min(overlay.height,Math.ceil((bottom+pad)/64)*64);
         // Grow the texture in blocks; retain its allocation through the
         // transition instead of reallocating an FBO for every moving drop.
-        const valid=allocation.width>0 && allocation.height>0;
+        const valid=allocation.width>0 && allocation.height>0 && (!travelArea || active);
         const x=valid?Math.min(left,allocation.x):left,y=valid?Math.min(top,allocation.y):top;
-        const r=valid?Math.max(right,allocation.x+allocation.width):right;
-        const d=valid?Math.max(bottom,allocation.y+allocation.height):bottom;
+        const r=valid?Math.min(overlay.width,Math.max(right,allocation.x+allocation.width)):right;
+        const d=valid?Math.min(overlay.height,Math.max(bottom,allocation.y+allocation.height)):bottom;
         allocation=Qt.rect(x,y,Math.max(1,r-x),Math.max(1,d-y));
     }
 
@@ -352,7 +365,9 @@ Item {
 
     Loader {
         id: renderer
-        active: root.shaderLive
+        // Qt retains the last render targets of an invisible ShaderEffectSource.
+        // Keep them until the wrapper has finished sliding out.
+        active: root.shaderLive && (!root.controlsContentMotion || root.visible || !!root.contentTarget?.visible)
         sourceComponent: GoopLayer {
             objectName: "upstreamGoopLayer"
             live: root.shaderLive

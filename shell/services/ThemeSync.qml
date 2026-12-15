@@ -16,7 +16,9 @@ Singleton {
     property bool pending
     property var errors: []
     property var skipped: []
-    property var launchEnvironment: ({})
+    // Keep the shell's allocator defaults out of applications we launch.
+    property var launchEnvironment: Quickshell.env("HYPRSTACK_DEFAULT_MALLOC_CONF") === "1"
+        ? { MALLOC_CONF: null, HYPRSTACK_DEFAULT_MALLOC_CONF: null } : ({})
     readonly property var options: {
         const config = GlobalConfig.appearance.themeSync;
         return {enabled: config.enabled, gtk: config.gtk, qt: config.qt, java: config.java,

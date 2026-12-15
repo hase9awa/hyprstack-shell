@@ -11,6 +11,7 @@ Singleton {
 
     property bool desktopFrame: true
     property bool gaps: true
+    readonly property bool effectiveGaps: gaps && !GameMode.tilingOverrides.gaps
     property int gapsIn: 5
     property int gapsOut: 10
     property int focusBorderWidth: 1

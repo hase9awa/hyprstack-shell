@@ -93,13 +93,23 @@ Item {
             visible: !!root.bodyShape && width>0 && height>0
         }
 
+        // Grow only as far as the busiest frame. Appending preserves live
+        // delegates, including detached drops during a workspace reversal.
+        ListModel {
+            id: pool
+            readonly property int needed: Math.min(root.circleCapacity, root.circles.length)
+            onNeededChanged: {
+                while (count < needed)
+                    append({slot: count});
+            }
+        }
+
         Repeater {
-            // Stable pool: changing circle data never recreates a delegate.
-            model: root.circleCapacity
+            model: pool
             Rectangle {
                 id: circle
-                required property int index
-                readonly property var blob: root.circles[index]
+                required property int slot
+                readonly property var blob: root.circles[slot]
                 width: 20
                 height: 20
                 radius: 10

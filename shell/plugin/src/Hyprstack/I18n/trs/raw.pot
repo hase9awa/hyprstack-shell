@@ -6229,7 +6229,7 @@ msgid "Effects"
 msgstr ""
 
 #: modules/nexus/pages/GameModePage.qml
-msgid "Turn off window animations and Goop effects"
+msgid "Turn off window and shell animations"
 msgstr ""
 
 #: modules/nexus/pages/GameModePage.qml
@@ -6253,7 +6253,7 @@ msgid "Rounded corners"
 msgstr ""
 
 #: modules/nexus/pages/GameModePage.qml
-msgid "Square off window corners"
+msgid "Square off window and desktop frame corners"
 msgstr ""
 
 #: modules/nexus/pages/GameModePage.qml

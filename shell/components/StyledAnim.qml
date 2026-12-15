@@ -14,7 +14,7 @@ Anim {
         .includes(GlobalConfig.appearance.anim.shellPreset)
     readonly property NumberAnimation original: NumberAnimation { easing.type: root.defaultEasing }
 
-    duration: useDefault ? defaultDuration : presetDuration
+    duration: Tokens.anim.durations.suppressed ? 0 : (useDefault ? defaultDuration : presetDuration)
     easing: bounded && GlobalConfig.appearance.anim.shellPreset === "goop"
         ? Tokens.anim.expressiveDefaultEffects : useDefault ? original.easing : presetEasing
 }

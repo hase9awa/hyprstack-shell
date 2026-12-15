@@ -7381,8 +7381,8 @@ msgid "Effects"
 msgstr "Эффекты"
 
 #: modules/nexus/pages/GameModePage.qml
-msgid "Turn off window animations and Goop effects"
-msgstr "Отключить анимации окон и эффекты Goop"
+msgid "Turn off window and shell animations"
+msgstr "Отключить анимации окон и оболочки"
 
 #: modules/nexus/pages/GameModePage.qml
 msgid "Disable background blur"
@@ -7405,8 +7405,8 @@ msgid "Rounded corners"
 msgstr "Скруглённые углы"
 
 #: modules/nexus/pages/GameModePage.qml
-msgid "Square off window corners"
-msgstr "Убрать скругление углов окон"
+msgid "Square off window and desktop frame corners"
+msgstr "Убрать скругление углов окон и рамки рабочего стола"
 
 #: modules/nexus/pages/GameModePage.qml
 msgid "Wobble"

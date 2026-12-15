@@ -42,8 +42,12 @@ class VpnStartupTests(unittest.TestCase):
             state = vpn.dispatch('connection-status', {})
             self.assertTrue(state['connected'] and state['coreRunning'])
             self.assertEqual((state['server'], state['socksPort']), ('Local fixture', 42080))
+            check = [sys.executable, '-S', str(Path(vpn.__file__).with_name('vpn_status.py'))]
+            env = dict(os.environ, HYPRSTACK_VPN_STATE=str(self.root))
+            self.assertEqual(json.loads(subprocess.check_output(check, env=env)), state)
             vpn.atomic_json(self.root / 'process.json', dict(session, start='stale'))
             self.assertFalse(vpn.dispatch('connection-status', {})['connected'])
+            self.assertFalse(json.loads(subprocess.check_output(check, env=env))['coreRunning'])
 
     def test_country_cache_uses_each_profile_without_changing_connection_or_installing(self):
         before = json.loads(json.dumps(self.model))

@@ -151,7 +151,7 @@ StyledRect {
                     ParallelAnimation {
                         SequentialAnimation {
                             PauseAnimation {
-                                duration: 100
+                                duration: Tokens.anim.durations.suppressed ? 0 : 100
                             }
                             PropertyAction {
                                 target: locHeightAnim
@@ -198,6 +198,8 @@ StyledRect {
             spacing: Tokens.spacing.medium
 
             StyledRect {
+                id: statusBadge
+
                 radius: Tokens.rounding.full
                 color: Recorder.paused ? Colours.palette.m3tertiary : Colours.palette.m3error
 
@@ -219,9 +221,13 @@ StyledRect {
                 }
 
                 SequentialAnimation on opacity {
-                    running: Recorder.running && !Recorder.paused
-                    alwaysRunToEnd: true
+                    running: !Tokens.anim.durations.suppressed && Recorder.running && !Recorder.paused
+                    alwaysRunToEnd: !Tokens.anim.durations.suppressed
                     loops: Animation.Infinite
+                    onRunningChanged: {
+                        if (!running && statusBadge.Tokens.anim.durations.suppressed)
+                            statusBadge.opacity = 1;
+                    }
 
                     Anim {
                         from: 1

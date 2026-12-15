@@ -247,6 +247,8 @@ class AnimDurations : public settings::ObjectNode {
 
     CONFIG_GLOBAL_PROPERTY(qreal, scale, 1)
 
+    Q_PROPERTY(bool suppressed READ suppressed NOTIFY valuesChanged)
+    Q_PROPERTY(qreal effectiveScale READ effectiveScale NOTIFY valuesChanged)
     Q_PROPERTY(int small READ small NOTIFY valuesChanged)
     Q_PROPERTY(int normal READ normal NOTIFY valuesChanged)
     Q_PROPERTY(int large READ large NOTIFY valuesChanged)
@@ -261,7 +263,10 @@ class AnimDurations : public settings::ObjectNode {
 public:
     void bindTokens(AnimDurationTokens* tokens);
     void setPreset(const QString& preset);
+    Q_INVOKABLE void setSuppressed(bool suppressed);
 
+    [[nodiscard]] bool suppressed() const { return m_suppressed; }
+    [[nodiscard]] qreal effectiveScale() const;
     [[nodiscard]] int small() const;
     [[nodiscard]] int normal() const;
     [[nodiscard]] int large() const;
@@ -280,6 +285,7 @@ private:
     [[nodiscard]] int duration(int token, int role) const;
     AnimDurationTokens* m_tokens = nullptr;
     int m_preset = 0;
+    bool m_suppressed = false;
 };
 
 class AppearanceAnim : public settings::ObjectNode {

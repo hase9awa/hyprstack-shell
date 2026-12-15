@@ -118,7 +118,7 @@ ListView {
                 }
             }
             PauseAnimation {
-                duration: 180 * Tokens.anim.durations.scale
+                duration: 180 * Tokens.anim.durations.effectiveScale
             }
             PropertyAction {
                 target: charShape

@@ -100,6 +100,10 @@ class VpnInterfaceTests(unittest.TestCase):
             copy("utils/scripts/vpn-location.js", ROOT / "shell/utils/scripts/vpn-location.js")
             for name in ("RowButton", "ConnectedRect", "ToggleRow", "TextFieldRow", "InfoRow", "SectionHeader", "AnimatedLogo"):
                 copy("modules/nexus/common/" + name + ".qml", ROOT / "shell/modules/nexus/common" / (name + ".qml"))
+            write("modules/drawers/ContentWindow.qml", '''import QtQuick
+import Quickshell
+FloatingWindow { property Item interactionWrapper }
+''')
             write("modules/nexus/common/PageBase.qml", '''import QtQuick
 Item { property string title; property var nState; readonly property int cappedWidth: width; default property alias contents: container.data; Item { id:container; anchors.fill:parent } }
 ''')

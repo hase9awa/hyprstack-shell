@@ -128,7 +128,7 @@ Slider {
 
                 Anim on waveProgress {
                     running: true
-                    paused: !root.visible || !root.animateWave
+                    paused: root.Tokens.anim.durations.suppressed || !root.visible || !root.animateWave
                     from: 0
                     to: 1
                     duration: root.waveDuration

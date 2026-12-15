@@ -38,7 +38,6 @@ Item {
         && (Math.abs(height - nonAnimHeight) > 0.5 || Math.abs(width - nonAnimWidth) > 0.5)
     readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled
     property bool contentPrepared: false
-    property bool retainContent: false
     property bool preparingGraphics: false
     property double lastClosedAt: Date.now()
     readonly property real contentHeight: content.implicitHeight
@@ -88,35 +87,24 @@ Item {
     y: atBottom ? (parent?.height ?? 0) - height + (implicitHeight + 5) * visualOffsetScale
         : (-implicitHeight - 5) * visualOffsetScale
     implicitHeight: contentHeight
-    implicitWidth: content.implicitWidth || 854 // Hard coded fallback for first open
+    implicitWidth: content.lastWidth || 854 // Hit area before the first open
     opacity: flowClipped ? 1 : (1 - offsetScale) * flowOpacity
 
     Behavior on offsetScale {
         Anim { bounded: true }
     }
 
-    Timer {
-        interval: 500
-        running: root.Config.dashboard.enabled && !root.retainContent
-        onTriggered: root.retainContent = true
-    }
-
-    Loader {
+    PanelLoader {
         id: content
 
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         height: root.height
 
-        asynchronous: true
-        active: Config.dashboard.enabled && (root.shouldBeActive || root.visible || root.retainContent)
+        available: Config.dashboard.enabled
+        requested: root.shouldBeActive || root.visible
         onActiveChanged: if (!active) root.contentPrepared = false
-        onLoaded: Qt.callLater(() => {
-            if (content.status === Loader.Ready) {
-                root.retainContent = true;
-                root.prepareContent();
-            }
-        })
+        onLoaded: Qt.callLater(root.prepareContent)
 
         sourceComponent: Content {
             screenState: root.screenState

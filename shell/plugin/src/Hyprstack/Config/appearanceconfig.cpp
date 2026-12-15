@@ -155,11 +155,23 @@ void AnimDurations::setPreset(const QString& preset) {
     emit valuesChanged();
 }
 
+void AnimDurations::setSuppressed(bool suppressed) {
+    if (m_suppressed == suppressed)
+        return;
+    m_suppressed = suppressed;
+    emit valuesChanged();
+}
+
+qreal AnimDurations::effectiveScale() const {
+    if (m_suppressed)
+        return 0.0;
+    return std::isfinite(m_scale) ? std::clamp(m_scale, 0.0, 10.0) : 1.0;
+}
+
 int AnimDurations::duration(int token, int role) const {
     const auto value = m_preset == 0 ? token
         : motion::durations.at(static_cast<std::size_t>(m_preset - 1)).at(static_cast<std::size_t>(role));
-    const auto factor = std::isfinite(m_scale) ? std::clamp(m_scale, 0.0, 10.0) : 1.0;
-    return static_cast<int>(value * factor);
+    return static_cast<int>(value * effectiveScale());
 }
 
 void AnimDurations::bindTokens(AnimDurationTokens* tokens) {

@@ -92,7 +92,7 @@ StyledRect {
         preserveHost: true
         trackPulseMotion: true
         // A falling drop or a moving capsule must not resize its render target.
-        stableField: true
+        travelArea: root.mask
         // The workspace list is rotated -90 degrees in the horizontal bar.
         anchorEdge: "right"
         hoverTarget: root

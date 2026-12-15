@@ -21,12 +21,19 @@ StyledRect {
     })
     readonly property var windowDurations: ({default: 400, spring: 480, glide: 380, snappy: 200, cinematic: 600, reduced: 0})
 
+    readonly property bool motionSuppressed: Tokens.anim.durations.suppressed
+
     function replay(): void {
         sequence.stop();
         shellProgress = windowProgress = 1;
-        sequence.start();
+        if (!motionSuppressed)
+            sequence.start();
     }
 
+    onMotionSuppressedChanged: {
+        if (motionSuppressed)
+            replay();
+    }
     onPresetChanged: Qt.callLater(replay)
     Component.onCompleted: Qt.callLater(replay)
 

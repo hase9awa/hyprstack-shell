@@ -8,4 +8,10 @@ export HYPRSTACK_LIB_DIR="$data_dir/lib"
 export PATH="$PATH:$HOME/.local/bin"
 export PYTHONDONTWRITEBYTECODE=1
 "$data_dir/shell/assets/settings_store.py" || true
+# Quickshell builds linked to jemalloc otherwise keep many mostly empty
+# arenas and huge pages for the render threads of small layer surfaces.
+if [[ ! -v MALLOC_CONF ]]; then
+    export MALLOC_CONF=narenas:2,thp:never,background_thread:true,dirty_decay_ms:1000
+    export HYPRSTACK_DEFAULT_MALLOC_CONF=1
+fi
 exec qs --path "$HYPRSTACK_SHELL_DIR" --no-duplicate "$@"

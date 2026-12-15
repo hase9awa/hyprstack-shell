@@ -70,7 +70,7 @@ ProgressBar {
         gap: root.Tokens.spacing.extraSmall
 
         Anim on progress {
-            running: root.indeterminateAnimState !== StyledProgressBar.Stopped
+            running: !root.Tokens.anim.durations.suppressed && root.indeterminateAnimState !== StyledProgressBar.Stopped
             paused: running && !root.visible
             from: 0
             to: 1
@@ -82,7 +82,7 @@ ProgressBar {
         Anim on completeEndProgress {
             running: root.indeterminateAnimState === StyledProgressBar.Completing
             to: 1
-            duration: manager.completeEndDuration
+            duration: root.Tokens.anim.durations.suppressed ? 0 : manager.completeEndDuration
             onFinished: {
                 if (root.indeterminateAnimState === StyledProgressBar.Completing)
                     root.indeterminateAnimState = StyledProgressBar.Stopped;
@@ -226,7 +226,7 @@ ProgressBar {
 
         Anim on waveProgress {
             running: true
-            paused: !root.visible || wave.amplitudeMultiplier === 0 || root.wavePaused
+            paused: root.Tokens.anim.durations.suppressed || !root.visible || wave.amplitudeMultiplier === 0 || root.wavePaused
             from: 0
             to: 1
             duration: root.waveDuration

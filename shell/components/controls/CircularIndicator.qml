@@ -29,6 +29,7 @@ BusyIndicator {
 
     property real internalStrokeWidth: strokeWidth
     property int animState
+    readonly property bool motionEnabled: Tokens.anim.durations.effectiveScale > 0
 
     padding: 0
     implicitWidth: implicitSize
@@ -65,7 +66,7 @@ BusyIndicator {
         Anim {
             type: Anim.DefaultEffects
             properties: "opacity,internalStrokeWidth"
-            duration: manager.completeEndDuration * Tokens.anim.durations.scale
+            duration: manager.completeEndDuration * Tokens.anim.durations.effectiveScale
         }
     }
 
@@ -75,9 +76,9 @@ BusyIndicator {
         fgColour: root.fgColour
         bgColour: root.bgColour
         padding: root.padding
-        rotation: manager.rotation
-        startAngle: manager.startFraction * 360
-        value: manager.endFraction - manager.startFraction
+        rotation: root.motionEnabled ? manager.rotation : 0
+        startAngle: root.motionEnabled ? manager.startFraction * 360 : -90
+        value: root.motionEnabled ? manager.endFraction - manager.startFraction : 0.25
         hasEndIndicator: false
     }
 
@@ -86,7 +87,7 @@ BusyIndicator {
     }
 
     NumberAnimation {
-        running: root.animState !== CircularIndicator.Stopped
+        running: root.motionEnabled && root.animState !== CircularIndicator.Stopped
         paused: running && !root.visible
         loops: Animation.Infinite
         target: manager
@@ -102,7 +103,7 @@ BusyIndicator {
         property: "completeEndProgress"
         from: 0
         to: 1
-        duration: manager.completeEndDuration * Tokens.anim.durations.scale
+        duration: manager.completeEndDuration * Tokens.anim.durations.effectiveScale
         onFinished: {
             if (root.animState === CircularIndicator.Completing)
                 root.animState = CircularIndicator.Stopped;

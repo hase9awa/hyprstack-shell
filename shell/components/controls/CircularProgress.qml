@@ -86,7 +86,7 @@ Item {
             id: waveProgAnim
 
             running: true
-            paused: !root.visible || root.wavePaused || wave.amplitudeMultiplier === 0
+            paused: root.Tokens.anim.durations.suppressed || !root.visible || root.wavePaused || wave.amplitudeMultiplier === 0
             from: 0
             to: 1
             duration: 2000

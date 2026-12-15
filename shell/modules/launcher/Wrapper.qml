@@ -18,7 +18,6 @@ Item {
 
     readonly property bool shouldBeActive: screenState.launcher && Config.launcher.enabled
     property bool contentPrepared: false
-    property bool retainContent: false
     property bool preparingGraphics: false
     property double lastClosedAt: Date.now()
 
@@ -60,7 +59,7 @@ Item {
     visible: offsetScale < 1
     anchors.bottomMargin: (-implicitHeight - 5) * visualOffsetScale
     implicitHeight: content.implicitHeight
-    implicitWidth: content.implicitWidth || 630 // Hard coded fallback for first open
+    implicitWidth: content.lastWidth || 630 // Hit area before the first open
     opacity: flowClipped ? 1 : (1 - offsetScale) * flowOpacity
 
     Component.onCompleted: Qt.callLater(() => Apps) // Load apps on init
@@ -70,21 +69,16 @@ Item {
         Anim { bounded: true }
     }
 
-    Loader {
+    PanelLoader {
         id: content
 
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
 
-        asynchronous: true
-        active: Config.launcher.enabled && (root.shouldBeActive || root.visible || root.retainContent)
+        available: Config.launcher.enabled
+        requested: root.shouldBeActive || root.visible
         onActiveChanged: if (!active) root.contentPrepared = false
-        onLoaded: Qt.callLater(() => {
-            if (content.status === Loader.Ready) {
-                root.retainContent = true;
-                root.prepareContent();
-            }
-        })
+        onLoaded: Qt.callLater(root.prepareContent)
 
         sourceComponent: Content {
             screenState: root.screenState

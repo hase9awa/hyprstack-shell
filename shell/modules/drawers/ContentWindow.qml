@@ -42,11 +42,13 @@ StyledWindow {
     property real fsTransitionProg: hasFullscreen ? 1 : 0
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
     readonly property real borderThickness: (Tiling.desktopFrame ? (contentItem.Config.border.thickness * contentItem.Tokens.scale) : 0) * (1 - fsTransitionProg) * (1 - Hypr.stackingProgress)
-    readonly property real borderRounding: (Tiling.desktopFrame ? (contentItem.Config.border.rounding * contentItem.Tokens.scale) : 0) * (1 - fsTransitionProg) * (1 - Hypr.stackingProgress)
+    readonly property real frameCornerRadius: Tiling.desktopFrame && !GameMode.tilingOverrides.rounding
+        ? contentItem.Config.border.rounding * contentItem.Tokens.scale : 0
+    readonly property real borderRounding: frameCornerRadius * (1 - fsTransitionProg) * (1 - Hypr.stackingProgress)
     readonly property real shadowOpacity: Effects.shadowOpacity * (1 - fsTransitionProg)
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : borderThickness
-    readonly property real tileFrameRadius: !Hypr.stacking && !Tiling.gaps && Tiling.desktopFrame && !hasFullscreen
-        ? (contentItem.Config.border.rounding * contentItem.Tokens.scale) : 0
+    readonly property real tileFrameRadius: !Hypr.stacking && !Tiling.effectiveGaps && !hasFullscreen
+        ? frameCornerRadius : 0
 
     function syncTileFrame(): void {
         if (Hypr.usingLua && screen)
@@ -212,16 +214,24 @@ StyledWindow {
             DesktopFrame { group: densityGroup }
         }
 
-        GoopFrameMask {
+        Loader {
             id: liquidFrame
             anchors.fill: parent
-            frameItem: frameDensity
+            // One shared mask while any drawer is on screen. Destroy its
+            // full-size render targets once the last exit animation ends.
             active: GlobalConfig.appearance.anim.shellPreset === "goop"
-                && GlobalConfig.appearance.anim.durations.scale>0 && !GameMode.animationsSuppressed
-            innerRect: Qt.rect(root.borderThickness-root.sdfBorderOffset,
-                bar.topInset-root.sdfBorderOffset,
-                root.width-2*(root.borderThickness-root.sdfBorderOffset),
-                root.height-bar.topInset-bar.bottomInset+2*root.sdfBorderOffset)
+                && root.contentItem.Tokens.anim.durations.effectiveScale > 0
+                && (dashBg.visible || launcherBg.visible || sessionBg.visible || sidebarBg.visible
+                    || osdBg.visible || notifsBg.visible || utilsBg.visible || popoutBg.visible)
+
+            sourceComponent: GoopFrameMask {
+                frameItem: frameDensity
+                active: true
+                innerRect: Qt.rect(root.borderThickness-root.sdfBorderOffset,
+                    bar.topInset-root.sdfBorderOffset,
+                    root.width-2*(root.borderThickness-root.sdfBorderOffset),
+                    root.height-bar.topInset-bar.bottomInset+2*root.sdfBorderOffset)
+            }
         }
 
         PanelBg {
@@ -418,7 +428,7 @@ StyledWindow {
             hoverTarget: backgroundShape.motionPanel
             controlsContentMotion: true
             escapeParent: backgroundLayer
-            frameMask: liquidFrame
+            frameMask: liquidFrame.item as GoopFrameMask
             keepFrameJoin: backgroundShape.keepFrameJoin
             stableField: backgroundShape.stableField
             splashOnContentChange: backgroundShape.splashOnContentChange

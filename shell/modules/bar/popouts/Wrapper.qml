@@ -80,11 +80,11 @@ Item {
     implicitHeight: flowClipped ? flowingHeight : nonAnimHeight
 
     Behavior on flowingWidth {
-        enabled: root.flowClipped && root.offsetScale<1 && !root.workspaceInteraction
+        enabled: root.geometryDuration > 0 && root.flowClipped && root.offsetScale < 1 && !root.workspaceInteraction
         SmoothedAnimation { velocity: -1; duration: root.geometryDuration; maximumEasingTime: root.geometryDuration/3 }
     }
     Behavior on flowingHeight {
-        enabled: root.flowClipped && root.offsetScale<1 && !root.workspaceInteraction
+        enabled: root.geometryDuration > 0 && root.flowClipped && root.offsetScale < 1 && !root.workspaceInteraction
         SmoothedAnimation { velocity: -1; duration: root.geometryDuration; maximumEasingTime: root.geometryDuration/3 }
     }
 

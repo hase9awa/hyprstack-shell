@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Hyprstack.Config
+import Hyprstack.Components
 import qs.components.containers
 import qs.modules.bar as Bar
 import qs.services
@@ -36,6 +37,12 @@ Scope {
         screen: root.screen
         name: "border-exclusion"
         exclusiveZone: root.frameThickness
+        readonly property EdgeReservation reservation: EdgeReservation {}
+        readonly property int edge: anchors.top ? Qt.TopEdge : anchors.bottom ? Qt.BottomEdge
+            : anchors.left ? Qt.LeftEdge : Qt.RightEdge
+        readonly property bool reserved: reservation.reserve(root.screen?.name ?? "", edge,
+            root.screen ? exclusiveZone : 0)
+        visible: !!root.screen && !reserved && exclusiveZone > 0
         mask: Region {}
         implicitWidth: 1
         implicitHeight: 1

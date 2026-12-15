@@ -27,6 +27,7 @@ import Hyprstack
 import Hyprstack.Config
 import Hyprstack.Blobs
 import qs.components
+import qs.components.controls
 import qs.modules.nexus
 import qs.modules.nexus.pages
 import qs.modules.drawers as DrawerModules
@@ -36,6 +37,8 @@ ShellRoot {
     settings.watchFiles: false
     property real spatial: 0
     property real effect: 0
+    property real styledProgress: 0
+    property bool testLoadingIndicator: false
     property var samples: []
     property var effects: []
     property bool liquidTest: false
@@ -229,6 +232,11 @@ ShellRoot {
             id: captureRoot
             anchors.fill: parent
             AnimationSettings { id: page; visible: !root.liquidTest; anchors.fill: parent; anchors.margins: 24; nState: state }
+            Loader {
+                id: loadingIndicator
+                active: root.testLoadingIndicator
+                sourceComponent: LoadingIndicator {}
+            }
             Rectangle {
                 anchors.fill: parent
                 visible: root.liquidTest
@@ -317,6 +325,7 @@ ShellRoot {
     }
     Anim { id: spatialAnim; target: root; property: "spatial"; from: 0; to: 1; type: Anim.FastSpatial }
     Anim { id: effectAnim; target: root; property: "effect"; from: 0; to: 1; type: Anim.FastEffects }
+    StyledAnim { id: styledAnim; target: root; property: "styledProgress"; from: 0; to: 1; defaultDuration: 300 }
     TestCase { id: input; when: false
         function clickItem(item) { mouseClick(item, item.width/2, item.height/2); }
     }
@@ -397,6 +406,12 @@ ShellRoot {
                     settings.rules.insert({pattern: value});
                 else
                     settings.rules.at(0).pattern = value;
+            } else if (action === "motionFixtures") {
+                root.panelTest = true;
+                root.testLoadingIndicator = true;
+            } else if (action === "sampleStyled") {
+                root.styledProgress = 0;
+                styledAnim.restart();
             } else if (action === "window") {
                 inputUnderlay.visible = true;
             } else if (action === "page") {
@@ -414,8 +429,15 @@ ShellRoot {
                 const page = root.findWhere(root.powerWindow?.settingsView, i => i.returnActionItems);
                 return JSON.stringify(page?.returnActionItems.map(item=>item.value) ?? []);
             }
+            const window = ShellState.componentsFor(Screens.screens[0])?.rootWindow;
+            const durations = root.Tokens.anim.durations;
             return JSON.stringify({enabled:GameMode.enabled, rule:GameMode.ruleMatches,
-                effectsReady:Effects.loaded && Tiling.loaded, reloads:root.compositorReloads});
+                effectsReady:Effects.loaded && Tiling.loaded, reloads:root.compositorReloads,
+                frame:window ? {radius:window.borderRounding, tileRadius:window.tileFrameRadius,
+                    monitor:window.screen.name} : null,
+                loadingRotation:loadingIndicator.item?.cRotation ?? null,
+                styledDuration:styledAnim.duration, styledProgress:root.styledProgress,
+                scale:durations.scale, effectiveScale:durations.effectiveScale});
         }
         function language(value: string): void { GlobalConfig.general.language=value; }
         function click(name: string): void {
@@ -705,6 +727,7 @@ ShellRoot {
                     serial+=item.serial; if(item.running)active++;
                     if(item.running)emitters.push({parent:item.parent.objectName,width:item.width,height:item.height,age:item.age,serial:item.serial,open:item.panelOpen});
                     if(item.automaticOpening && item.contentTarget)masks.push({goopy:item.goopy,
+                        visible:item.contentTarget.visible,renderer:!!item.liquid,
                         clipped:item.contentTarget.flowClipped??false,layer:item.contentTarget.layer.enabled});
                 }
                 for(const child of item.children??[])count(child);
@@ -713,6 +736,9 @@ ShellRoot {
             const bg=root.find("popoutBackground",parts.rootWindow.contentItem);
             const flow=bg?root.findWhere(bg,item=>item.startOpening!==undefined):null;
             return JSON.stringify({flowing:flow?.reshaping??false,bgLive:flow?.paintVisible??false,bodyWidth:flow?.renderFrame.body.w??0,ready:true,active:active,serial:serial,emitters:emitters,masks:masks,dashboard:parts.panels.dashboard.visible,
+                dashboardReady:parts.panels.dashboard.contentPrepared,launcherReady:parts.panels.launcher.contentPrepared,
+                dashboardWidth:parts.panels.dashboard.width,tab:ShellState.forScreen(screen).dashboardTab,
+                barZone:parts.bar.exclusiveZone,barBottom:parts.bar.atBottom,
                 launcher:parts.panels.launcher.visible,sidebar:parts.panels.sidebar.visible,
                 session:parts.panels.session.visible,utilities:parts.panels.utilities.visible,
                 osd:parts.panels.osd.visible,popout:parts.panels.popoutsWrapper.visible,
@@ -958,6 +984,11 @@ def main(args):
             if monitor["name"] != "MOTION-TEST":
                 evaluate('hl.monitor({output='+json.dumps(monitor["name"])+',disabled=true})')
         wait(lambda: [m["name"] for m in json.loads(run(["hyprctl", "-j", "monitors"]))] == ["MOTION-TEST"], "isolated headless output")
+        if args.ui_probe:
+            # Qt must have a pointer before the first short-lived click helper
+            # exits, even when the parent compositor has no physical mouse.
+            spawn("seat", [str(pointer), "--keep-pointer"])
+            wait(lambda: (base / "seat.log").read_text().strip() == "ready", "virtual pointer seat")
         process = spawn("shell", ["qs", "-p", str(shell), "--no-color"])
         wait(status, "settings page")
         errors = run(["hyprctl", "configerrors"])
@@ -976,6 +1007,12 @@ def main(args):
             wait(lambda: game()["effectsReady"], "loaded effect and tiling preferences")
             wait(lambda: option("decoration:wobble:enabled") and option("decoration:motion_blur:enabled"),
                  "configured effects")
+            game("motionFixtures")
+            original_frame = wait(lambda: game()["frame"], "desktop frame")
+            assert original_frame["radius"] > 0 and original_frame["tileRadius"] == 0
+            initial_motion = game()
+            assert initial_motion["styledDuration"] == 300 and initial_motion["effectiveScale"] == 1
+            wait(lambda: game()["loadingRotation"], "animated loading indicator")
             reloads = game()["reloads"]
             game("settings", json.dumps({"animations": False, "blur": False, "wobble": False,
                 "motionBlur": False, "shadows": False, "rounding": False, "tearing": False}))
@@ -983,6 +1020,17 @@ def main(args):
             wait(lambda: option("general:border_size", "int") == 1, "game borders")
             assert option("decoration:rounding", "int") == 14
             assert option("general:gaps_in", "css") == "0 0 0 0"
+            frame = wait(lambda: game()["frame"] if game()["frame"]["tileRadius"] > 0 else None,
+                         "rounded tile frame with effective gaps off")
+            assert frame["tileRadius"] == frame["radius"] == original_frame["radius"]
+            assert evaluate('assert(require("utils.json").decode(hl.plugin.hyprbars.tile_frame("status"))['
+                            + json.dumps(frame["monitor"]) + '] == ' + str(frame["tileRadius"]) + ')') == "ok"
+            assert game()["styledDuration"] == initial_motion["styledDuration"]
+            game("settings", '{"rounding":true}')
+            wait(lambda: game()["frame"]["radius"] == 0 and game()["frame"]["tileRadius"] == 0,
+                 "square desktop frame and square tiles in game mode")
+            game("settings", '{"rounding":false}')
+            wait(lambda: game()["frame"]["tileRadius"] == original_frame["radius"], "restored rounded tile frame")
             for effect in ("animations:enabled", "decoration:blur:enabled", "decoration:shadow:enabled",
                            "decoration:wobble:enabled", "decoration:motion_blur:enabled"):
                 assert option(effect), effect
@@ -994,7 +1042,28 @@ def main(args):
                  and not option("decoration:motion_blur:enabled") and option("general:allow_tearing")
                  and option("decoration:rounding", "int") == 0 and option("general:border_size", "int") == 3,
                  "live game mode preferences")
+            wait(lambda: game()["effectiveScale"] == 0, "suspended shell motion")
+            assert game()["scale"] == initial_motion["scale"] and status()["durations"] == [0] * 10
+            wait(lambda: json.loads((prefs / "shell.json").read_text()).get("utilities", {})
+                 .get("gameMode", {}).get("tearing"), "saved game mode preferences")
+            saved = json.loads((prefs / "shell.json").read_text())
+            durations = saved.get("appearance", {}).get("anim", {}).get("durations", {})
+            assert not {"suppressed", "effectiveScale"} & durations.keys(), durations
+            assert game()["styledDuration"] == 0 and game()["frame"]["radius"] == 0
+            game("sampleStyled")
+            ipc("sample")
+            wait(lambda: game()["styledProgress"] == 1 and status()["spatial"] == 1 and status()["effect"] == 1,
+                 "instant shell transitions")
+            assert not status()["spatialRunning"] and not status()["effectRunning"]
+            spin = game()["loadingRotation"]
+            time.sleep(.22)
+            assert game()["loadingRotation"] == spin, "loading indicator advanced during game mode"
             ipc("game", "false")
+            wait(lambda: game()["loadingRotation"] != spin, "resumed loading indicator")
+            assert game()["styledDuration"] == initial_motion["styledDuration"]
+            assert game()["effectiveScale"] == initial_motion["effectiveScale"]
+            wait(lambda: game()["frame"] == original_frame, "restored desktop frame")
+            print("PASS GameMode frame geometry, instant transitions and resumed motion", flush=True)
             wait(lambda: option("animations:enabled") and option("decoration:blur:enabled")
                  and option("decoration:shadow:enabled") and option("decoration:wobble:enabled")
                  and option("decoration:motion_blur:enabled") and not option("general:allow_tearing")
@@ -1041,7 +1110,8 @@ def main(args):
                     assert game("idleChoices") == ["dpms on", ""]
             shell_log = (base / "shell.log").read_text()
             assert not any(word in shell_log for word in ("TypeError:", "ReferenceError:", "Binding loop",
-                "Failed to load configuration", "Cannot assign")), shell_log[-12000:]
+                "Failed to load configuration", "Cannot assign",
+                "Type mismatch for appearance.anim.durations")), shell_log[-12000:]
             print("PASS power, sleep, lock, battery and game mode pages with safe return choices", flush=True)
             return
         if args.quick_actions_probe:
@@ -1072,6 +1142,11 @@ def main(args):
             assert all(len(f["circles"])<=256 for f in frames),"Particle pool overflow"
             assert frames[-1]["morph"]>=12 and all(f["serial"]==0 for f in frames),"Workspace splash restarted the shared clock"
             assert all(f["allocation"]==frames[2]["allocation"] for f in frames[3:]),"Moving drops reallocated their render target"
+            band = frames[2]["allocation"]
+            assert 0 < band["w"] < 1280 and 0 < band["h"] < 1050, ("Workspace effect allocated the whole output", band)
+            assert all(c["x"] + c["r"] * c["sx"] <= band["x"] + band["w"]
+                       and c["y"] + c["r"] * c["sy"] <= band["y"] + band["h"]
+                       for f in frames[3:] for c in f["circles"]), "Workspace drops escaped the render target"
             for previous,current in zip(frames,frames[1:]):
                 bursts={b["seed"]:b for b in current["bursts"]}
                 for burst in previous["bursts"]:
@@ -1553,10 +1628,29 @@ def main(args):
             ipc("select","shell",preset)
             wait(lambda:all(not m['clipped'] and not m['layer'] for m in json.loads(ipc("panels","status"))["masks"]),preset+" content rendering")
         ipc("select","shell","goop")
-        wait(lambda:all(m['clipped'] and m['layer'] for m in json.loads(ipc("panels","status"))["masks"]),"fluid content mask restored")
+        def idle_masks():
+            masks = json.loads(ipc("panels","status"))["masks"]
+            return len(masks) >= 7 and all(m["clipped"] and not m["layer"] and not m["renderer"] for m in masks)
+        wait(idle_masks, "fluid motion restored without hidden render targets")
         print("PASS content layers restore in default, reduced and game mode",flush=True)
+        def drawers_unloaded():
+            state = json.loads(ipc("panels","status"))
+            return not state["dashboardReady"] and not state["launcherReady"]
+
+        def bar_reserved(bottom):
+            state = json.loads(ipc("panels","status"))
+            reserved = json.loads(run(["hyprctl","-j","monitors"]))[0]["reserved"]
+            return state["barBottom"] == bottom and reserved[3 if bottom else 1] == state["barZone"]
+
+        assert drawers_unloaded(), "Dashboard or launcher preloaded while hidden"
         for mode in ("scrolling","stacking"):
-            if mode=="stacking":evaluate('hyprstack_layouts.toggle()');time.sleep(.6)
+            if mode=="stacking":
+                wait(drawers_unloaded, "inactive dashboard and launcher released")
+                state = json.loads(ipc("panels","status"))
+                assert state["dashboardWidth"] == closed_width and state["tab"] == 1, state
+                evaluate('hyprstack_layouts.toggle()')
+                time.sleep(.6)
+            wait(lambda: bar_reserved(mode == "stacking"), mode + " bar exclusion")
             for panel in ("dashboard","launcher","sidebar","session","utilities","osd","popout"):
                 ipc("trace",panel)
                 ipc("panels",panel)
@@ -1567,12 +1661,17 @@ def main(args):
                         time.sleep(delay)
                         run(["grim","-o","MOTION-TEST",str(base / ("dashboard-"+label+".png"))])
                 wait(lambda:json.loads(ipc("panels","status"))["active"]==0,"opening settles")
+                masks = json.loads(ipc("panels","status"))["masks"]
+                assert any(m["visible"] for m in masks), (mode, panel, masks)
+                assert all(m["clipped"] and m["layer"] for m in masks if m["visible"]), (mode, panel, masks)
                 opening=json.loads(ipc("trace","read"))
                 assert opening and all(-.000001<=f["offset"]<=1.000001 for f in opening), (mode,panel,"unbounded travel",opening)
                 assert all(opening[i+1]["offset"]<=opening[i]["offset"]+.000001 for i in range(len(opening)-1)), (mode,panel,"opening reversed")
                 assert all(abs(f["opacity"]-f["expectedOpacity"])<.000001 for f in opening), (mode,panel,"opacity overridden")
                 assert opening[-1]["visible"] and opening[-1]["offset"]==0, (mode,panel,"panel disappeared")
                 if panel == "dashboard":
+                    if mode == "stacking":
+                        assert json.loads(ipc("panels","status"))["tab"] == 1, "Lost tab on reload"
                     before_serial=json.loads(ipc("panels","status"))["serial"]
                     for action in ("tab","hover"):
                         ipc("panels",action)
@@ -1584,6 +1683,11 @@ def main(args):
                 time.sleep(.15)
                 assert json.loads(ipc("panels","status"))["serial"]==closing_serial, "Closing emitted new liquid"
                 wait(lambda:not json.loads(ipc("panels","status"))[panel],"drawer close")
+                wait(idle_masks, mode+" "+panel+" released render targets")
+                if mode == "scrolling" and panel == "dashboard":
+                    state = json.loads(ipc("panels","status"))
+                    assert state["dashboardReady"] and state["tab"] == 1, state
+                    closed_width = state["dashboardWidth"]
                 time.sleep(1.35)
                 assert json.loads(ipc("panels","status"))["active"]==0,"Liquid kept animating while idle"
                 closing=json.loads(ipc("trace","read"))

@@ -247,9 +247,8 @@ FloatingWindow {
                                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             }
                         }
-                        BusyIndicator {
-                            implicitHeight: 28
-                            implicitWidth: 28
+                        CircularIndicator {
+                            implicitSize: 28
                             running: visible
                             visible: root.working
                         }

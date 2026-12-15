@@ -603,7 +603,7 @@ Singleton {
         iface: "hyprstack-vpn"
         connectCmd: ["python3", `${Quickshell.shellDir}/assets/vpn.py`, "connect"]
         disconnectCmd: ["python3", `${Quickshell.shellDir}/assets/vpn.py`, "disconnect"]
-        statusCmd: ["python3", `${Quickshell.shellDir}/assets/vpn.py`, "connection-status"]
+        statusCmd: ["python3", "-S", `${Quickshell.shellDir}/assets/vpn_status.py`]
         parse: out => {
             try {
                 return JSON.parse(out);

@@ -83,7 +83,7 @@ StyledRect {
                     from: 0
                     to: 1
                     easing.type: Easing.Linear
-                    duration: GlobalConfig.dashboard.resourceUpdateInterval
+                    duration: Tokens.anim.durations.suppressed ? 0 : GlobalConfig.dashboard.resourceUpdateInterval
                 }
 
                 Behavior on smoothMax {

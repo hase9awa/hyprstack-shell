@@ -28,7 +28,7 @@ PageBase {
         ToggleRow {
             first: true
             text: Tr.tr("Animations")
-            subtext: Tr.tr("Turn off window animations and Goop effects")
+            subtext: Tr.tr("Turn off window and shell animations")
             checked: root.gameConf.animations
             onToggled: root.gameConf.animations = checked
         }
@@ -56,7 +56,7 @@ PageBase {
 
         ToggleRow {
             text: Tr.tr("Rounded corners")
-            subtext: Tr.tr("Square off window corners")
+            subtext: Tr.tr("Square off window and desktop frame corners")
             checked: root.gameConf.rounding
             onToggled: root.gameConf.rounding = checked
         }

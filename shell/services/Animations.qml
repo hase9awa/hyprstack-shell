@@ -19,9 +19,14 @@ Singleton {
             Hypr.extras.message(`eval require("hyprland.animations").apply(${JSON.stringify(windowPreset)}, ${JSON.stringify(shellPreset)}, ${GameMode.animationsSuppressed})`);
     }
 
+    function syncSuppression(): void {
+        GlobalConfig.appearance.anim.durations.setSuppressed(GameMode.animationsSuppressed);
+        applyTimer.restart();
+    }
+
     onShellPresetChanged: applyTimer.restart()
     onWindowPresetChanged: applyTimer.restart()
-    Component.onCompleted: applyTimer.restart()
+    Component.onCompleted: syncSuppression()
 
     Timer {
         id: applyTimer
@@ -37,6 +42,6 @@ Singleton {
 
     Connections {
         target: GameMode
-        function onAnimationsSuppressedChanged(): void { applyTimer.restart(); }
+        function onAnimationsSuppressedChanged(): void { root.syncSuppression(); }
     }
 }
