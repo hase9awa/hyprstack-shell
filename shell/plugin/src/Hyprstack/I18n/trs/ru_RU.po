@@ -7855,3 +7855,75 @@ msgstr "Альбомная (180°)"
 msgctxt "display orientation"
 msgid "Portrait (270°)"
 msgstr "Портретная (270°)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "PPPoE connection"
+msgstr "Подключение PPPoE"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "DNS"
+msgstr "DNS"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile"
+msgstr "Профиль"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile name"
+msgstr "Имя профиля"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "A name for this connection, e.g. Home PPPoE"
+msgstr "Название подключения, например «Домашний PPPoE»"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile name is required"
+msgstr "Укажите имя профиля"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Parent interface"
+msgstr "Родительский интерфейс"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Wired interface connected to the modem"
+msgstr "Проводной интерфейс, подключённый к модему"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Select an interface"
+msgstr "Выберите интерфейс"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Username"
+msgstr "Имя пользователя"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Provided by your ISP"
+msgstr "Выдаёт провайдер"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Username is required"
+msgstr "Укажите имя пользователя"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Leave empty to keep the saved password"
+msgstr "Оставьте пустым, чтобы сохранить текущий пароль"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Service name (optional)"
+msgstr "Имя сервиса (необязательно)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Usually left empty"
+msgstr "Обычно оставляют пустым"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Dial whenever the wired interface is available"
+msgstr "Устанавливать соединение при появлении проводного интерфейса"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Could not save the PPPoE connection"
+msgstr "Не удалось сохранить подключение PPPoE"
+
+#: modules/nexus/common/EthernetSection.qml
+msgid "Add PPPoE connection"
+msgstr "Добавить подключение PPPoE"

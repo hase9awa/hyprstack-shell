@@ -6707,3 +6707,75 @@ msgstr ""
 msgctxt "display orientation"
 msgid "Portrait (270°)"
 msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "PPPoE connection"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "DNS"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile name"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "A name for this connection, e.g. Home PPPoE"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile name is required"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Parent interface"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Wired interface connected to the modem"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Select an interface"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Username"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Provided by your ISP"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Username is required"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Leave empty to keep the saved password"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Service name (optional)"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Usually left empty"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Dial whenever the wired interface is available"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Could not save the PPPoE connection"
+msgstr ""
+
+#: modules/nexus/common/EthernetSection.qml
+msgid "Add PPPoE connection"
+msgstr ""

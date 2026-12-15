@@ -253,6 +253,7 @@ PageBase {
         SelectRow {
             id: parentSelect
 
+            objectName: "pppoeParentInterface"
             Layout.fillWidth: true
             first: true
             last: true
@@ -262,8 +263,8 @@ PageBase {
             fallbackIcon: "settings_ethernet"
             updateActiveOnSelection: false
             menuItems: [...parentVariants.instances]
-            active: [...parentVariants.instances].find(item => item.modelData === root.parentInterface) ?? null
-            onSelected: item => root.parentInterface = item.modelData
+            active: [...parentVariants.instances].find(item => item.value === root.parentInterface) ?? null
+            onSelected: item => root.parentInterface = item.value
 
             Variants {
                 id: parentVariants
@@ -275,6 +276,7 @@ PageBase {
 
                     icon: "settings_ethernet"
                     text: modelData.iface
+                    value: modelData.iface
                 }
             }
         }
