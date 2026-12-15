@@ -32,6 +32,8 @@ ColumnLayout {
                 Nmcli.getEthernetDataUsage(Nmcli.activeEthernet.iface, () => {});
                 Nmcli.getEthernetSpeed(Nmcli.activeEthernet.iface);
             }
+            if (Nmcli.activePppoe)
+                Nmcli.getPppoeDeviceDetails(Nmcli.activePppoe.device, () => {});
         }
     }
 
@@ -163,19 +165,6 @@ ColumnLayout {
                     implicitWidth: ethRow.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowEthDetailWidth ? ethDetailRow.implicitWidth : 0
                     implicitHeight: ethDetailRow.implicitHeight
 
-                    onVisibleChanged: {
-                        if (visible) {
-                            ethIpAddr.value = ethRow.details?.ipAddress ?? "";
-                            ethDns.value = ethRow.details?.dns[0] ?? "";
-                        }
-                    }
-                    Component.onCompleted: {
-                        if (visible) {
-                            ethIpAddr.value = ethRow.details?.ipAddress ?? "";
-                            ethDns.value = ethRow.details?.dns[0] ?? "";
-                        }
-                    }
-
                     Behavior on opacity {
                         Anim {
                             type: Anim.DefaultEffects
@@ -189,15 +178,18 @@ ColumnLayout {
                         spacing: Tokens.spacing.large
 
                         EthDetail {
-                            id: ethIpAddr
-
                             label: Tr.tr("Local IP Address")
+                            value: ethRow.details?.ipAddress ?? ""
                         }
 
                         EthDetail {
-                            id: ethDns
+                            label: Tr.tr("MTU")
+                            value: ethRow.details?.mtu ?? ""
+                        }
 
+                        EthDetail {
                             label: Tr.tr("Primary DNS")
+                            value: ethRow.details?.dns[0] ?? ""
                         }
                     }
                 }
@@ -298,6 +290,34 @@ ColumnLayout {
                         font: Tokens.font.label.small
                         elide: Text.ElideRight
                         animate: true
+                    }
+                }
+
+                Item {
+                    Layout.rightMargin: Tokens.spacing.small
+                    readonly property bool showDetails: pppoeRow.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowEthDetailWidth
+                    opacity: showDetails ? 1 : 0
+                    visible: opacity > 0
+
+                    implicitWidth: showDetails ? pppoeDetailRow.implicitWidth : 0
+                    implicitHeight: pppoeDetailRow.implicitHeight
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    RowLayout {
+                        id: pppoeDetailRow
+
+                        anchors.right: parent.right
+                        spacing: Tokens.spacing.large
+
+                        EthDetail {
+                            label: Tr.tr("MTU")
+                            value: Nmcli.pppoeDeviceDetails?.mtu ?? ""
+                        }
                     }
                 }
 

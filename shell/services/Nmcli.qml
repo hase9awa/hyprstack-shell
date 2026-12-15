@@ -1603,7 +1603,8 @@ Singleton {
             dns: [],
             subnet: "",
             macAddress: "",
-            speed: ""
+            speed: "",
+            mtu: ""
         };
 
         if (!output || output.length === 0) {
@@ -1637,6 +1638,8 @@ Singleton {
                     }
                 } else if (key === "GENERAL.HWADDR") {
                     details.macAddress = value;
+                } else if (key === "GENERAL.MTU") {
+                    details.mtu = value;
                 }
             }
         }

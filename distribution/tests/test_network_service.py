@@ -157,6 +157,24 @@ ShellRoot {
 }''')
         self.assertEqual(state, {"dbm": -63, "unknown": 0, "malformed": 0, "otherInterface": 0, "nonDbm": 0, "empty": 0, "noInterface": 0})
 
+    def test_device_details_parsing(self):
+        state, _ = self.run_service('''import QtQuick
+import Quickshell
+import qs.services
+ShellRoot {
+    Timer {
+        running: true
+        interval: 100
+        onTriggered: {
+            const details = Nmcli.parseDeviceDetails("GENERAL.MTU:1492\\nIP4.ADDRESS[1]: 192.0.2.5/24\\nIP4.GATEWAY: 192.0.2.1\\nIP4.DNS[1]: 192.0.2.53\\nGENERAL.HWADDR: 00:11:22:33:44:55\\n", true);
+            console.log("NETWORK_RESULT", JSON.stringify(details));
+            Qt.quit();
+        }
+    }
+}''')
+        self.assertEqual(state, {"ipAddress": "192.0.2.5", "gateway": "192.0.2.1", "dns": ["192.0.2.53"],
+                                  "subnet": "255.255.255.0", "macAddress": "00:11:22:33:44:55", "speed": "", "mtu": "1492"})
+
     def test_activation_results_belong_to_the_request(self):
         state, calls = self.run_service('''import QtQuick
 import Quickshell

@@ -6832,3 +6832,7 @@ msgstr ""
 #: modules/nexus/pages/network/PppoeDetailPage.qml
 msgid "Enter a value between 128 and 1500"
 msgstr ""
+
+#: modules/nexus/common/EthernetSection.qml
+msgid "MTU"
+msgstr ""
