@@ -599,7 +599,7 @@ Singleton {
             else if (key === "pppoe.parent" && hasParent)
                 cfg.parent = value;
             else if (key === "ppp.mtu")
-                cfg.mtu = value === "0" ? "" : value;
+                cfg.mtu = value === "0" || value === "auto" ? "" : value;
             else if (key === "connection.autoconnect")
                 cfg.autoconnect = value !== "no";
             else if (key === "connection.interface-name")

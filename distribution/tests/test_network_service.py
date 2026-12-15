@@ -34,7 +34,7 @@ case "$*" in
     '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,ppp.mtu,connection.autoconnect,connection.interface-name connection show Old PPPoE')
         echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
     '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,ppp.mtu,connection.autoconnect,connection.interface-name connection show Old PPPoE')
-        printf '%s\n' 'pppoe.username:olduser' 'pppoe.password:oldsecret' 'pppoe.service:' 'ppp.mtu:0' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
+        printf '%s\n' 'pppoe.username:olduser' 'pppoe.password:oldsecret' 'pppoe.service:' 'ppp.mtu:auto' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
     'connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect yes')
         echo "Connection 'New PPPoE' added." ;;
     *'con-name Old PPPoE'*'pppoe.parent'*)
