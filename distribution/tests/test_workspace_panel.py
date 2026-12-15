@@ -96,6 +96,9 @@ def main():
         sock = wait(lambda: next((runtime / "hypr").glob("*/.socket.sock"), None), "compositor")
         env["HYPRLAND_INSTANCE_SIGNATURE"] = sock.parent.name
         env["WAYLAND_DISPLAY"] = str(wait(lambda: next((p for p in runtime.glob("wayland-*") if p.is_socket()), None), "display"))
+        # Keep Qt's pointer seat across separate synthetic clicks on headless displays.
+        launch([pointer, "--keep-pointer"], "seat")
+        wait(lambda: (base / "seat.log").read_text().strip() == "ready", "virtual pointer seat")
         subprocess.run(["dbus-update-activation-environment", *[k for k in env
             if k.startswith("XDG_") or k in ["HOME", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SYSTEM_BUS_ADDRESS"]]], env=env, check=True)
         launch([qs, "--path", str(shell), "--no-duplicate", "--no-color"], "shell")

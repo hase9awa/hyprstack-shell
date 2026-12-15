@@ -1,0 +1,46 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "../../shell/services/Keybinds.js"), "utf8");
+const bindings = vm.createContext({});
+vm.runInContext(source.replace(/^\.pragma library/, ""), bindings);
+
+const launcher = {description: "Shell: Open launcher", default: "SUPER + D", key: "SUPER + D", arg: "own"};
+const action = {description: launcher.description, key: "D", modmask: 64, arg: launcher.arg};
+const custom = {description: "Custom: Existing action", key: "Y", modmask: 68, arg: "custom"};
+
+test("the live catalogue keeps disabled actions editable and personal binds read-only", () => {
+    const groups = bindings.fromHyprland([custom], [{...launcher, key: "", arg: ""}]);
+    const shell = groups.find(g => g.category === "Shell");
+    assert.equal(shell.shortcuts.length, 0);
+    assert.equal(shell.editable[0].default, launcher.default);
+    const personal = groups.find(g => g.category === "Custom");
+    assert.equal(personal.editable.length, 0);
+    assert.equal(personal.shortcuts[0], "Super + Ctrl + Y");
+});
+
+test("capture distinguishes sided modifiers and preserves non-Latin physical keys", () => {
+    const Qt = bindings.Qt = { Key_Meta: 1000, MetaModifier: 64, Key_Alt: 1001, AltModifier: 8,
+        Key_A: 65, Key_Z: 90, Key_0: 48, Key_9: 57, Key_F1: 2000, Key_F35: 2034 };
+    assert.equal(bindings.sidedModifier({key: Qt.Key_Meta, nativeScanCode: 134}).chord, "Super_R");
+    assert.equal(bindings.sidedModifier({key: Qt.Key_Alt, nativeScanCode: 64}).chord, "Alt_L");
+    assert.equal(bindings.capture({key: Qt.Key_Meta}), "");
+    assert.equal(bindings.capture({key: 0x0414, nativeScanCode: 46, modifiers: 64}), "SUPER + code:46");
+    assert.equal(bindings.capture({key: 68, modifiers: 64, isAutoRepeat: true}), "");
+});
+
+test("conflicts respect owned handles, scan codes and active submaps", () => {
+    assert.equal(bindings.conflict(launcher.key, 0, launcher, [action]), undefined);
+    assert.equal(bindings.conflict("CTRL + SUPER + Y", 0, launcher, [custom]), custom);
+    const physical = {...custom, key: "", keycode: 29};
+    assert.equal(bindings.conflict("SUPER + CTRL + Y", 29, launcher, [physical]), physical);
+    const privateMap = {...custom, submap: "resize"};
+    assert.equal(bindings.conflict("SUPER + CTRL + Y", 29, launcher, [privateMap]), undefined);
+    const shared = {...privateMap, submap_universal: true};
+    assert.equal(bindings.conflict("SUPER + CTRL + Y", 29, launcher, [shared]), shared);
+    const switcher = {...custom, submap: "hyprstack-switcher", key: "Escape"};
+    assert.equal(bindings.conflict("Escape", 0, {description: "Windows: Next window"}, [switcher]), switcher);
+});

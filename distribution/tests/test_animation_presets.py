@@ -417,11 +417,12 @@ ShellRoot {
             } else if (action === "page") {
                 if (!root.powerWindow)
                     root.powerWindow = powerWindowComponent.createObject(root);
-                const [pageIndex, subPage] = value.split(",").map(Number);
+                const [icon, subPage] = value.split(",");
+                const pageIndex = PageRegistry.pages.findIndex(page => page.icon === icon);
                 const state = root.powerWindow.settingsView.nState;
                 state.currentPageIdx = pageIndex;
-                if (subPage)
-                    state.openSubPage(subPage);
+                if (Number(subPage))
+                    state.openSubPage(Number(subPage));
             } else if (action === "pageReady") {
                 const page = root.findWhere(root.powerWindow?.settingsView, i => i.visible && i.title === value);
                 return JSON.stringify(!!page);
@@ -1101,9 +1102,9 @@ def main(args):
             wait(lambda: not game()["enabled"], "left fullscreen")
             print("PASS class and fullscreen rules, manual override and temporary automatic state", flush=True)
 
-            for route, title in (("9,0","Power & security"), ("9,1","Sleep timeouts"),
-                                 ("9,2","Lock screen"), ("9,3","Battery warnings"), ("10,0","Game mode")):
-                game("page", "0,0")
+            for route, title in (("power,0","Power & security"), ("power,1","Sleep timeouts"),
+                                 ("power,2","Lock screen"), ("power,3","Battery warnings"), ("gamepad,0","Game mode")):
+                game("page", "palette,0")
                 game("page", route)
                 wait(lambda: game("pageReady", title), title)
                 if title == "Sleep timeouts":
