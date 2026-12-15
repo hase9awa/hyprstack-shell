@@ -38,6 +38,7 @@ PageBase {
                 return;
             root.config = cfg;
             usernameField.text = cfg.username;
+            passwordField.text = cfg.password;
             serviceField.text = cfg.service;
             if (cfg.parent.length > 0)
                 root.parentInterface = cfg.parent;
@@ -295,9 +296,10 @@ PageBase {
         StyledTextField {
             id: passwordField
 
+            objectName: "pppoePassword"
             Layout.fillWidth: true
             placeholderText: Tr.tr("Password")
-            supportingText: root.editing ? Tr.tr("Leave empty to keep the saved password") : ""
+            supportingText: root.editing && (root.config?.password ?? "").length === 0 ? Tr.tr("Leave empty to keep the saved password") : ""
             leadingIcon: "key"
             echoMode: TextInput.Password
             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText

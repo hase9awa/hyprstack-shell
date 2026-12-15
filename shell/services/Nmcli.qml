@@ -511,18 +511,18 @@ Singleton {
         });
     }
 
-    // Reads the editable settings of a PPPoE profile. The password is a secret
-    // and is intentionally not read back.
+    // Reads the editable settings of a PPPoE profile, including the stored
+    // password so the editor can show it (masked) when reopened.
     function getPppoeConfig(connectionName: string, callback: var): void {
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback(null);
             return;
         }
-        executeCommand(["-t", "-f", "pppoe.username,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name",
+        executeCommand(["--show-secrets", "-t", "-f", "pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name",
                         root.nmcliCommandConnection, "show", connectionName], result => {
             if (!result.success && root.isUnsupportedPppoeParent(result.error)) {
-                executeCommand(["-t", "-f", "pppoe.username,pppoe.service,connection.autoconnect,connection.interface-name",
+                executeCommand(["--show-secrets", "-t", "-f", "pppoe.username,pppoe.password,pppoe.service,connection.autoconnect,connection.interface-name",
                                 root.nmcliCommandConnection, "show", connectionName], retry => {
                     if (callback)
                         callback(retry.success ? root.parsePppoeConfig(retry.output, false) : null);
@@ -537,6 +537,7 @@ Singleton {
     function parsePppoeConfig(output: string, hasParent: bool): var {
         const cfg = {
             username: "",
+            password: "",
             service: "",
             parent: "",
             autoconnect: true,
@@ -550,6 +551,8 @@ Singleton {
             const value = fields[1];
             if (key === "pppoe.username")
                 cfg.username = value;
+            else if (key === "pppoe.password")
+                cfg.password = value;
             else if (key === "pppoe.service")
                 cfg.service = value;
             else if (key === "pppoe.parent" && hasParent)

@@ -29,12 +29,12 @@ case "$*" in
     'device show wlan0') echo 'IP4.ADDRESS[1]: 192.0.2.1/24' ;;
     *'NAME,TYPE connection show') printf '%s\n' 'Profile\:1:802-11-wireless' 'Ethernet:802-3-ethernet' 'PPPoE Profile:pppoe' ;;
     *'connection show Profile:1') printf '%s\n' '802-11-wireless.ssid:Lab\:A\\B' '802-11-wireless-security.key-mgmt:sae' ;;
-    '-t -f pppoe.username,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
-        printf '%s\n' 'pppoe.username:ispuser' 'pppoe.service:' 'pppoe.parent:eth0' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
-    '-t -f pppoe.username,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show Old PPPoE')
+    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
+        printf '%s\n' 'pppoe.username:ispuser' 'pppoe.password:secret' 'pppoe.service:' 'pppoe.parent:eth0' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
+    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show Old PPPoE')
         echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
-    '-t -f pppoe.username,pppoe.service,connection.autoconnect,connection.interface-name connection show Old PPPoE')
-        printf '%s\n' 'pppoe.username:olduser' 'pppoe.service:' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
+    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,connection.autoconnect,connection.interface-name connection show Old PPPoE')
+        printf '%s\n' 'pppoe.username:olduser' 'pppoe.password:oldsecret' 'pppoe.service:' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
     'connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc connection.autoconnect yes')
         echo "Connection 'New PPPoE' added." ;;
     *'con-name Old PPPoE'*'pppoe.parent'*)
@@ -267,9 +267,9 @@ ShellRoot {
                          [["add", True], ["add-old", True], ["modify", True], ["connect", True], ["disconnect", True], ["broken", False]])
         self.assertEqual(state["profiles"], ["PPPoE Profile"])
         self.assertEqual((state["active"], state["device"]), ("PPPoE Profile", "ppp0"))
-        self.assertEqual(state["config"], {"username": "ispuser", "service": "", "parent": "eth0", "autoconnect": True, "ifname": "ppp0"})
+        self.assertEqual(state["config"], {"username": "ispuser", "password": "secret", "service": "", "parent": "eth0", "autoconnect": True, "ifname": "ppp0"})
         # Old NetworkManager has no pppoe.parent: the retry drops it.
-        self.assertEqual(state["oldConfig"], {"username": "olduser", "service": "", "parent": "", "autoconnect": False, "ifname": "ppp0"})
+        self.assertEqual(state["oldConfig"], {"username": "olduser", "password": "oldsecret", "service": "", "parent": "", "autoconnect": False, "ifname": "ppp0"})
         self.assertIn("connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc connection.autoconnect yes", calls)
         self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 connection.autoconnect yes", calls)
         self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes", calls)
