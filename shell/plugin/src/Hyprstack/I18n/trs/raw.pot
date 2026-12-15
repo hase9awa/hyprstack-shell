@@ -6779,3 +6779,44 @@ msgstr ""
 #: modules/nexus/common/EthernetSection.qml
 msgid "Add PPPoE connection"
 msgstr ""
+
+#: services/Nmcli.qml
+msgid "Connecting"
+msgstr ""
+
+#: services/Nmcli.qml
+msgid "Connected"
+msgstr ""
+
+#: services/Nmcli.qml
+msgid "Connection failed"
+msgstr ""
+
+#: services/Nmcli.qml
+msgid "Disconnecting"
+msgstr ""
+
+#: services/Nmcli.qml
+msgid "Disconnection failed"
+msgstr ""
+
+#: services/Nmcli.qml
+msgid "Connection lost"
+msgstr ""
+
+#: services/Nmcli.qml
+msgid "Error code: %1"
+msgstr ""
+
+#: services/Nmcli.qml
+msgctxt "network error code and message"
+msgid "Error %1: %2"
+msgstr ""
+
+#: modules/nexus/pages/services/NotificationsPage.qml
+msgid "Wired connection progress"
+msgstr ""
+
+#: modules/nexus/pages/services/NotificationsPage.qml
+msgid "Wired connection changes"
+msgstr ""

@@ -45,6 +45,7 @@ case "$*" in
         echo "Connection 'PPPoE Profile' modified." ;;
     'connection up PPPoE Profile') echo 'Connection successfully activated' ;;
     'connection down PPPoE Profile') echo "Connection 'PPPoE Profile' successfully deactivated" ;;
+    'connection up Broken') echo 'Error: Connection activation failed: (4) No carrier.' >&2; exit 4 ;;
 esac
 '''
 QML = '''import QtQuick
@@ -210,6 +211,7 @@ ShellRoot {
     def test_pppoe_profiles(self):
         state, calls = self.run_service('''import QtQuick
 import Quickshell
+import Hyprstack
 import qs.services
 ShellRoot {
     id: root
@@ -248,16 +250,21 @@ ShellRoot {
                 root.step++;
                 Nmcli.disconnectPppoe("PPPoE Profile", r => root.record("disconnect", r));
             } else if (root.step === 5 && root.replies.some(r => r[0] === "disconnect")) {
+                root.step++;
+                Nmcli.connectPppoe("Broken", r => root.record("broken", r));
+            } else if (root.step === 6 && root.replies.some(r => r[0] === "broken")) {
                 console.log("NETWORK_RESULT", JSON.stringify({replies: root.replies,
                     profiles: Nmcli.pppoeConnections, active: Nmcli.activePppoe?.connection,
-                    device: Nmcli.activePppoe?.device, config: root.config, oldConfig: root.oldConfig}));
+                    device: Nmcli.activePppoe?.device, config: root.config, oldConfig: root.oldConfig,
+                    toasts: Toaster.toasts.map(t => [t.title, t.message,
+                        t.type === Toast.Error ? "error" : t.type === Toast.Success ? "success" : "info"])}));
                 Qt.quit();
             }
         }
     }
 }''')
         self.assertEqual([reply[:2] for reply in state["replies"]],
-                         [["add", True], ["add-old", True], ["modify", True], ["connect", True], ["disconnect", True]])
+                         [["add", True], ["add-old", True], ["modify", True], ["connect", True], ["disconnect", True], ["broken", False]])
         self.assertEqual(state["profiles"], ["PPPoE Profile"])
         self.assertEqual((state["active"], state["device"]), ("PPPoE Profile", "ppp0"))
         self.assertEqual(state["config"], {"username": "ispuser", "service": "", "parent": "eth0", "autoconnect": True, "ifname": "ppp0"})
@@ -269,6 +276,11 @@ ShellRoot {
         self.assertIn("connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no", calls)
         self.assertIn("connection up PPPoE Profile", calls)
         self.assertIn("connection down PPPoE Profile", calls)
+        # Progress and result toasts, plus an error toast carrying the nmcli
+        # exit code for a failed activation.
+        self.assertTrue(any(toast[2] == "success" and toast[1] == "PPPoE Profile" for toast in state["toasts"]))
+        self.assertTrue(any(toast[2] == "info" and toast[1] == "PPPoE Profile" for toast in state["toasts"]))
+        self.assertTrue(any(toast[2] == "error" and "4" in toast[1] for toast in state["toasts"]))
 
 
 if __name__ == "__main__":

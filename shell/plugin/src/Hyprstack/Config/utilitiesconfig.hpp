@@ -25,6 +25,8 @@ class UtilitiesToasts : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, kbLayoutChanged, true)
     CONFIG_PROPERTY(bool, kbLimit, true)
     CONFIG_PROPERTY(bool, vpnChanged, true)
+    CONFIG_PROPERTY(bool, networkChanged, true)
+    CONFIG_PROPERTY(bool, networkProgress, true)
     CONFIG_PROPERTY(bool, nowPlaying, false)
 };
 

@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Hyprstack
+import Hyprstack.Config
 import Hyprstack.I18n
 
 Singleton {
@@ -40,6 +41,13 @@ Singleton {
     property var pppoeDeviceDetails: null
     property list<string> pppoeConnections: []
     readonly property var activePppoe: pppDevices.find(d => d.connected) ?? null
+    // Wired operation in flight (profile or interface name), plus the last
+    // active connections, used to report unexpected link loss.
+    property string wiredBusy: ""
+    property string lastActiveEthernetConnection: ""
+    property string lastActivePppoeConnection: ""
+    property string expectedEthernetDisconnect: ""
+    property string expectedPppoeDisconnect: ""
     readonly property list<EthernetDevice> ethernetDevices: []
     readonly property EthernetDevice activeEthernet: ethernetDevices.find(d => d.connected) ?? null
     // True when at least one wired device has a carrier (cable plugged in).
@@ -252,10 +260,61 @@ Singleton {
         })));
         // PPP interfaces have no sysfs device link, so they skip the physical
         // filter above, but they do belong to the wired view.
-        root.pppDevices = parseDeviceStatusOutput(output, root.deviceTypePpp).map(d => ({
-            device: d.device, type: d.type, state: d.state, connection: d.connection,
-            connected: isConnectedState(d.state)
-        }));
+        if (output && output.length > 0) {
+            root.pppDevices = parseDeviceStatusOutput(output, root.deviceTypePpp).map(d => ({
+                device: d.device, type: d.type, state: d.state, connection: d.connection,
+                connected: isConnectedState(d.state)
+            }));
+            trackWiredConnections();
+        }
+    }
+
+    // ---- Wired connection notifications ----------------------------------
+    // The toast options live in the native config; an older plugin without
+    // them falls back to enabled.
+    function showConnectionProgress(action: string, target: string): void {
+        if (GlobalConfig.utilities.toasts.networkProgress ?? true)
+            Toaster.toast(action, target, "sync");
+    }
+
+    function showConnectionResult(title: string, message: string, icon: string, type: int): void {
+        if (GlobalConfig.utilities.toasts.networkChanged ?? true)
+            Toaster.toast(title, message, icon, type);
+    }
+
+    function connectionErrorText(result: var): string {
+        const code = result && result.exitCode !== undefined ? result.exitCode : -1;
+        const error = ((result && result.error) || "").trim();
+        if (error.length > 0)
+            return Tr.trCtx("Error %1: %2", "network error code and message").arg(code).arg(error);
+        return Tr.tr("Error code: %1").arg(code);
+    }
+
+    // Reports a wired connection that disappeared without an explicit
+    // disconnect request, e.g. a dropped DSL session.
+    function trackWiredConnections(): void {
+        const eth = ethernetDevices.find(d => d.connected && d.connection.length > 0) ?? null;
+        trackWiredLoss("ethernet", root.lastActiveEthernetConnection, eth ? eth.connection : "");
+        root.lastActiveEthernetConnection = eth ? eth.connection : "";
+
+        const ppp = root.pppDevices.find(d => d.connected) ?? null;
+        trackWiredLoss("pppoe", root.lastActivePppoeConnection, ppp ? ppp.connection : "");
+        root.lastActivePppoeConnection = ppp ? ppp.connection : "";
+    }
+
+    function trackWiredLoss(kind: string, previous: string, current: string): void {
+        if (!previous || previous === current || root.wiredBusy.length > 0)
+            return;
+        const expected = kind === "ethernet" ? root.expectedEthernetDisconnect : root.expectedPppoeDisconnect;
+        if (expected === previous) {
+            if (kind === "ethernet")
+                root.expectedEthernetDisconnect = "";
+            else
+                root.expectedPppoeDisconnect = "";
+            return;
+        }
+        if (current.length === 0)
+            showConnectionResult(Tr.tr("Connection lost"), previous, "link_off", Toast.Error);
     }
 
     // Sync a list of ethernet devices to the existing device list. Same logic as getNetworks
@@ -290,8 +349,12 @@ Singleton {
 
     function connectEthernet(connectionName: string, interfaceName: string, callback: var): void {
         if (connectionName && connectionName.length > 0) {
+            root.wiredBusy = connectionName;
+            showConnectionProgress(Tr.tr("Connecting"), connectionName);
             executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
+                root.wiredBusy = "";
                 if (result.success) {
+                    showConnectionResult(Tr.tr("Connected"), connectionName, "link", Toast.Success);
                     Qt.callLater(() => {
                         getEthernetInterfaces(() => {});
                         if (interfaceName && interfaceName.length > 0) {
@@ -300,19 +363,27 @@ Singleton {
                             }, 1000);
                         }
                     }, 500);
+                } else {
+                    showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
                 }
                 if (callback)
                     callback(result);
             });
         } else if (interfaceName && interfaceName.length > 0) {
+            root.wiredBusy = interfaceName;
+            showConnectionProgress(Tr.tr("Connecting"), interfaceName);
             executeCommand([root.nmcliCommandDevice, "connect", interfaceName], result => {
+                root.wiredBusy = "";
                 if (result.success) {
+                    showConnectionResult(Tr.tr("Connected"), interfaceName, "link", Toast.Success);
                     Qt.callLater(() => {
                         getEthernetInterfaces(() => {});
                         Qt.callLater(() => {
                             getEthernetDeviceDetails(interfaceName, () => {});
                         }, 1000);
                     }, 500);
+                } else {
+                    showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
                 }
                 if (callback)
                     callback(result);
@@ -340,12 +411,23 @@ Singleton {
             return;
         }
 
+        root.wiredBusy = connectionName;
+        root.expectedEthernetDisconnect = connectionName;
+        showConnectionProgress(Tr.tr("Disconnecting"), connectionName);
         executeCommand([root.nmcliCommandConnection, "down", connectionName], result => {
+            root.wiredBusy = "";
             if (result.success) {
+                showConnectionResult(Tr.tr("Disconnected"), connectionName, "link_off", Toast.Info);
                 root.ethernetDeviceDetails = null;
+                // The session is gone on purpose: don't report it as lost.
+                root.expectedEthernetDisconnect = "";
+                root.lastActiveEthernetConnection = "";
                 Qt.callLater(() => {
                     getEthernetInterfaces(() => {});
                 }, 500);
+            } else {
+                root.expectedEthernetDisconnect = "";
+                showConnectionResult(Tr.tr("Disconnection failed"), connectionErrorText(result), "error", Toast.Error);
             }
             if (callback)
                 callback(result);
@@ -500,9 +582,16 @@ Singleton {
                 callback({success: false, output: "", error: "No connection specified", exitCode: -1});
             return;
         }
+        root.wiredBusy = connectionName;
+        showConnectionProgress(Tr.tr("Connecting"), connectionName);
         executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
-            if (result.success)
+            root.wiredBusy = "";
+            if (result.success) {
+                showConnectionResult(Tr.tr("Connected"), connectionName, "link", Toast.Success);
                 Qt.callLater(() => root.refreshOnConnectionChange());
+            } else {
+                showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
+            }
             if (callback)
                 callback(result);
         });
@@ -514,10 +603,21 @@ Singleton {
                 callback({success: false, output: "", error: "No connection specified", exitCode: -1});
             return;
         }
+        root.wiredBusy = connectionName;
+        root.expectedPppoeDisconnect = connectionName;
+        showConnectionProgress(Tr.tr("Disconnecting"), connectionName);
         executeCommand([root.nmcliCommandConnection, "down", connectionName], result => {
+            root.wiredBusy = "";
             if (result.success) {
+                showConnectionResult(Tr.tr("Disconnected"), connectionName, "link_off", Toast.Info);
                 root.pppoeDeviceDetails = null;
+                // The session is gone on purpose: don't report it as lost.
+                root.expectedPppoeDisconnect = "";
+                root.lastActivePppoeConnection = "";
                 Qt.callLater(() => root.refreshOnConnectionChange());
+            } else {
+                root.expectedPppoeDisconnect = "";
+                showConnectionResult(Tr.tr("Disconnection failed"), connectionErrorText(result), "error", Toast.Error);
             }
             if (callback)
                 callback(result);

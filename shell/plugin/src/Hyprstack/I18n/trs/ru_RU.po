@@ -7927,3 +7927,44 @@ msgstr "Не удалось сохранить подключение PPPoE"
 #: modules/nexus/common/EthernetSection.qml
 msgid "Add PPPoE connection"
 msgstr "Добавить подключение PPPoE"
+
+#: services/Nmcli.qml
+msgid "Connecting"
+msgstr "Подключение"
+
+#: services/Nmcli.qml
+msgid "Connected"
+msgstr "Подключено"
+
+#: services/Nmcli.qml
+msgid "Connection failed"
+msgstr "Не удалось подключиться"
+
+#: services/Nmcli.qml
+msgid "Disconnecting"
+msgstr "Отключение"
+
+#: services/Nmcli.qml
+msgid "Disconnection failed"
+msgstr "Не удалось отключиться"
+
+#: services/Nmcli.qml
+msgid "Connection lost"
+msgstr "Соединение разорвано"
+
+#: services/Nmcli.qml
+msgid "Error code: %1"
+msgstr "Код ошибки: %1"
+
+#: services/Nmcli.qml
+msgctxt "network error code and message"
+msgid "Error %1: %2"
+msgstr "Ошибка %1: %2"
+
+#: modules/nexus/pages/services/NotificationsPage.qml
+msgid "Wired connection progress"
+msgstr "Ход проводного подключения"
+
+#: modules/nexus/pages/services/NotificationsPage.qml
+msgid "Wired connection changes"
+msgstr "Изменения проводного подключения"
