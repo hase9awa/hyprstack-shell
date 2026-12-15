@@ -4,7 +4,7 @@
 , fuzzel, btop, pavucontrol, wl-clipboard, cliphist
 , grim, slurp, wf-recorder, libnotify, brightnessctl, networkmanager
 , pipewire, wireplumber, polkit, hyprlock, hyprpicker, hyprsunset, xdg-utils, xdg-user-dirs
-, libxml2, adwaita-icon-theme, xkeyboard_config, src
+, libxml2, adwaita-icon-theme, xkeyboard_config, src, kdePackages ? {}
 }:
 let
   python = python3.withPackages (packages: [ packages.pillow ]);
@@ -18,12 +18,13 @@ assert lib.assertMsg (lib.versionAtLeast quickshell.version "0.3.1") "Hyprstack 
 assert lib.assertMsg (lib.versionAtLeast qt6.qtbase.version "6.9") "Hyprstack requires Qt >= 6.9";
 (hyprland.stdenv or stdenv).mkDerivation {
   pname = "hyprstack";
-  version = "1.5.6";
+  version = "1.6.0";
   inherit src;
 
   nativeBuildInputs = [ cmake ninja pkg-config gettext makeWrapper qt6.wrapQtAppsHook python hyprland ];
   buildInputs = [ qt6.qtbase qt6.qtdeclarative qt6.qtshadertools libqalculate lm_sensors
     hyprland.dev pixman libdrm libinput systemd wayland libxkbcommon pango cairo libglvnd nlohmann_json ]
+    ++ lib.optionals (kdePackages ? layer-shell-qt) [ kdePackages.layer-shell-qt ]
     ++ (hyprland.buildInputs or []);
 
   cmakeBuildType = "Release";

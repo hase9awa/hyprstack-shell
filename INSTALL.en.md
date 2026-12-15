@@ -22,7 +22,7 @@ For an existing installation, use the [update procedure](MAINTENANCE.md#обно
 ```bash
 sudo pacman -Syu --needed base-devel git cmake ninja pkgconf gettext \
   hyprland quickshell nlohmann-json qt6-base qt6-declarative qt6-shadertools \
-  qt6-svg qt6-imageformats qt6-wayland qt5ct qt6ct libqalculate lm_sensors \
+  qt6-svg qt6-imageformats qt6-wayland layer-shell-qt qt5ct qt6ct libqalculate lm_sensors \
   pixman libdrm libinput systemd-libs wayland libxkbcommon pango cairo \
   python python-pillow fuzzel wl-clipboard cliphist grim slurp wf-recorder \
   libnotify brightnessctl networkmanager pipewire pipewire-audio \

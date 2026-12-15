@@ -107,7 +107,8 @@ See [configuration (Russian)](CONFIGURATION.md).
 | `Super+Q` | Close the window |
 | `Ctrl+Super+L` | Lock the session |
 
-The full shortcut list with search is in **Сочетания клавиш** (Keybindings).
+Under **Settings → Keyboard shortcuts**, find an action and click the pencil
+to record a new shortcut, remove the current one or restore its default.
 To switch to English, open **Язык и регион → Язык интерфейса** and select English.
 
 In scrolling mode, swipe horizontally with three fingers to scroll columns and
