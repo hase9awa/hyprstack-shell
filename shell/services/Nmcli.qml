@@ -40,6 +40,8 @@ Singleton {
     property var pppDevices: []
     property var pppoeDeviceDetails: null
     property list<string> pppoeConnections: []
+    // PPPoE profiles that autoconnect; kept to one by the profile editor.
+    property list<string> pppoeAutoconnectConnections: []
     readonly property var activePppoe: pppDevices.find(d => d.connected) ?? null
     // Wired operation in flight (profile or interface name), plus the last
     // active connections, used to report unexpected link loss.
@@ -69,7 +71,7 @@ Singleton {
     readonly property string nmcliCommandWifi: "wifi"
     readonly property string nmcliCommandRadio: "radio"
     readonly property string deviceStatusFields: "DEVICE,TYPE,STATE,CONNECTION"
-    readonly property string connectionListFields: "NAME,TYPE"
+    readonly property string connectionListFields: "NAME,TYPE,AUTOCONNECT"
     readonly property string wirelessSsidField: "802-11-wireless.ssid"
     readonly property string networkListFields: "SSID,SIGNAL,SECURITY"
     readonly property string networkDetailFields: "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY"
@@ -445,11 +447,45 @@ Singleton {
         return !!error && /pppoe\.parent|invalid property|unknown property/i.test(error);
     }
 
-    function finishPppoeChange(result: var, callback: var): void {
-        if (result.success)
+    // NetworkManager allows autoconnect on several profiles and then races
+    // them for the same parent device. Keep it on a single PPPoE profile.
+    function disableOtherPppoeAutoconnect(connectionName: string, callback: var): void {
+        executeCommand(["-t", "-f", "NAME,TYPE,AUTOCONNECT", root.nmcliCommandConnection, "show"], result => {
+            const others = [];
+            if (result.success) {
+                for (const line of result.output.split("\n")) {
+                    const [name, type, autoconnect] = terseFields(line);
+                    if (type === root.connectionTypePppoe && name !== connectionName && autoconnect !== "no")
+                        others.push(name);
+                }
+            }
+            let index = 0;
+            function next() {
+                if (index === others.length) {
+                    callback();
+                    return;
+                }
+                executeCommand([root.nmcliCommandConnection, "modify", others[index++], "connection.autoconnect", "no"], () => next());
+            }
+            next();
+        });
+    }
+
+    function finishPppoeChange(result: var, connectionName: string, autoconnect: bool, callback: var): void {
+        if (!result.success) {
+            if (callback)
+                callback(result);
+            return;
+        }
+        const done = () => {
             loadSavedConnections();
-        if (callback)
-            callback(result);
+            if (callback)
+                callback(result);
+        };
+        if (autoconnect)
+            disableOtherPppoeAutoconnect(connectionName, done);
+        else
+            done();
     }
 
     // Creates a PPPoE profile on a wired parent interface.
@@ -475,9 +511,9 @@ Singleton {
 
         executeCommand(command(true), result => {
             if (!result.success && parentInterface && parentInterface.length > 0 && root.isUnsupportedPppoeParent(result.error))
-                executeCommand(command(false), retry => root.finishPppoeChange(retry, callback));
+                executeCommand(command(false), retry => root.finishPppoeChange(retry, name, autoconnect, callback));
             else
-                root.finishPppoeChange(result, callback);
+                root.finishPppoeChange(result, name, autoconnect, callback);
         });
     }
 
@@ -505,9 +541,9 @@ Singleton {
 
         executeCommand(command(true), result => {
             if (!result.success && config.parent && root.isUnsupportedPppoeParent(result.error))
-                executeCommand(command(false), retry => root.finishPppoeChange(retry, callback));
+                executeCommand(command(false), retry => root.finishPppoeChange(retry, name, config.autoconnect, callback));
             else
-                root.finishPppoeChange(result, callback);
+                root.finishPppoeChange(result, name, config.autoconnect, callback);
         });
     }
 
@@ -817,6 +853,7 @@ Singleton {
         const wireless = [];
         const ssids = [];
         const pppoe = [];
+        const pppoeAutoconnect = [];
         const security = Object.create(null);
         let index = 0;
 
@@ -826,6 +863,7 @@ Singleton {
                 root.savedConnectionSecurity = security;
                 root.savedConnectionSsids = ssids;
                 root.pppoeConnections = pppoe;
+                root.pppoeAutoconnectConnections = pppoeAutoconnect;
             }
             if (root.savedRefreshPending) {
                 root.savedRefreshPending = false;
@@ -869,14 +907,17 @@ Singleton {
         executeCommand(["-t", "-f", root.connectionListFields, root.nmcliCommandConnection, "show"], result => {
             if (result.success) {
                 for (const line of result.output.split("\n")) {
-                    const [name, type] = root.terseFields(line);
+                    const [name, type, autoconnect] = root.terseFields(line);
                     if (!name || !type)
                         continue;
                     names.push(name);
                     if (type === root.connectionTypeWireless)
                         wireless.push(name);
-                    else if (type === root.connectionTypePppoe)
+                    else if (type === root.connectionTypePppoe) {
                         pppoe.push(name);
+                        if (autoconnect !== "no")
+                            pppoeAutoconnect.push(name);
+                    }
                 }
             }
             readNext();

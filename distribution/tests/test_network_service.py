@@ -27,7 +27,7 @@ case "$*" in
     *'d w') printf '%s\n' 'yes:80:2412:Lab\:A\\B:AA\:BB:WPA2' ;;
     *'device status') printf '%s\n' 'wlan0:wifi:connected:Lab\:A\\B' 'ppp0:ppp:connected:PPPoE Profile' ;;
     'device show wlan0') echo 'IP4.ADDRESS[1]: 192.0.2.1/24' ;;
-    *'NAME,TYPE connection show') printf '%s\n' 'Profile\:1:802-11-wireless' 'Ethernet:802-3-ethernet' 'PPPoE Profile:pppoe' ;;
+    *'NAME,TYPE,AUTOCONNECT connection show') printf '%s\n' 'Profile\:1:802-11-wireless:yes' 'Ethernet:802-3-ethernet:yes' 'PPPoE Profile:pppoe:yes' 'Backup PPPoE:pppoe:yes' ;;
     *'connection show Profile:1') printf '%s\n' '802-11-wireless.ssid:Lab\:A\\B' '802-11-wireless-security.key-mgmt:sae' ;;
     '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
         printf '%s\n' 'pppoe.username:ispuser' 'pppoe.password:secret' 'pppoe.service:' 'pppoe.parent:eth0' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
@@ -43,6 +43,8 @@ case "$*" in
         echo "Connection 'Old PPPoE' added." ;;
     'connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no')
         echo "Connection 'PPPoE Profile' modified." ;;
+    'connection modify PPPoE Profile connection.autoconnect no') echo "Connection 'PPPoE Profile' modified." ;;
+    'connection modify Backup PPPoE connection.autoconnect no') echo "Connection 'Backup PPPoE' modified." ;;
     'connection up PPPoE Profile') echo 'Connection successfully activated' ;;
     'connection down PPPoE Profile') echo "Connection 'PPPoE Profile' successfully deactivated" ;;
     'connection up Broken') echo 'Error: Connection activation failed: (4) No carrier.' >&2; exit 4 ;;
@@ -126,7 +128,7 @@ class NetworkServiceTests(unittest.TestCase):
         self.assertEqual(state["bssid"], "AA:BB")
         self.assertEqual(state["address"], "192.0.2.1")
         self.assertEqual((state["saved"], state["security"], state["savedReplies"]), ([state["ssid"]], "sae", 4))
-        self.assertEqual(sum(c.endswith("NAME,TYPE connection show") for c in calls), 2)
+        self.assertEqual(sum(c.endswith("NAME,TYPE,AUTOCONNECT connection show") for c in calls), 2)
 
     def test_wireless_signal_dbm_parsing(self):
         state, _ = self.run_service('''import QtQuick
@@ -254,7 +256,8 @@ ShellRoot {
                 Nmcli.connectPppoe("Broken", r => root.record("broken", r));
             } else if (root.step === 6 && root.replies.some(r => r[0] === "broken")) {
                 console.log("NETWORK_RESULT", JSON.stringify({replies: root.replies,
-                    profiles: Nmcli.pppoeConnections, active: Nmcli.activePppoe?.connection,
+                    profiles: Nmcli.pppoeConnections, autoconnectProfiles: Nmcli.pppoeAutoconnectConnections,
+                    active: Nmcli.activePppoe?.connection,
                     device: Nmcli.activePppoe?.device, config: root.config, oldConfig: root.oldConfig,
                     toasts: Toaster.toasts.map(t => [t.title, t.message,
                         t.type === Toast.Error ? "error" : t.type === Toast.Success ? "success" : "info"])}));
@@ -265,7 +268,8 @@ ShellRoot {
 }''')
         self.assertEqual([reply[:2] for reply in state["replies"]],
                          [["add", True], ["add-old", True], ["modify", True], ["connect", True], ["disconnect", True], ["broken", False]])
-        self.assertEqual(state["profiles"], ["PPPoE Profile"])
+        self.assertEqual(state["profiles"], ["PPPoE Profile", "Backup PPPoE"])
+        self.assertEqual(state["autoconnectProfiles"], ["PPPoE Profile", "Backup PPPoE"])
         self.assertEqual((state["active"], state["device"]), ("PPPoE Profile", "ppp0"))
         self.assertEqual(state["config"], {"username": "ispuser", "password": "secret", "service": "", "parent": "eth0", "autoconnect": True, "ifname": "ppp0"})
         # Old NetworkManager has no pppoe.parent: the retry drops it.
@@ -276,6 +280,9 @@ ShellRoot {
         self.assertIn("connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no", calls)
         self.assertIn("connection up PPPoE Profile", calls)
         self.assertIn("connection down PPPoE Profile", calls)
+        # Enabling autoconnect on a PPPoE profile turns it off on the others.
+        self.assertIn("connection modify PPPoE Profile connection.autoconnect no", calls)
+        self.assertIn("connection modify Backup PPPoE connection.autoconnect no", calls)
         # Progress and result toasts, plus an error toast carrying the nmcli
         # exit code for a failed activation.
         self.assertTrue(any(toast[2] == "success" and toast[1] == "PPPoE Profile" for toast in state["toasts"]))
