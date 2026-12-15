@@ -445,6 +445,27 @@ def main():
              "other monitor options retained after switching from a modeline")
         print("PASS: changing a manual modeline preserves unrelated display fields", flush=True)
 
+        # Turning HDR off also forces HDR support off for this output, so
+        # render:cm_auto_hdr cannot switch it back to HDR for fullscreen apps.
+        wait(lambda: "MANUAL-3" in (status().get("manualOutputs") or []), "manual rule ready for HDR test")
+        ipc("apply", "MANUAL-3", '{"hdr":false}')
+        wait(lambda: stored_file("MANUAL-3").get("hdr") is False
+             and "hdr" in stored_file("MANUAL-3").get("overrides", []), "HDR off stored")
+        wait(lambda: output("MANUAL-3")["colour"] == "srgb", "HDR off applied")
+        # A later rule that asks for HDR but does not name supports_hdr must
+        # keep the shell's -1 and stay in SDR.
+        ctl("eval", 'hl.monitor({output="MANUAL-3",cm="hdr",bitdepth=10})')
+        ipc("refresh")
+        time.sleep(0.3)
+        assert output("MANUAL-3")["colour"] == "srgb", output("MANUAL-3")
+        # Forcing support back on proves the check above was not a no-op.
+        ctl("eval", 'hl.monitor({output="MANUAL-3",supports_hdr=1,cm="hdr",bitdepth=10})')
+        ipc("refresh")
+        wait(lambda: output("MANUAL-3")["colour"] == "hdr", "forced HDR support")
+        ctl("reload")
+        wait(lambda: output("MANUAL-3")["colour"] == "srgb", "stored HDR off restored after reload")
+        print("PASS: HDR off disables HDR support for that monitor only", flush=True)
+
         log = (base / "shell.log").read_text()
         errors = [line for line in log.splitlines()
                   if ("ReferenceError" in line or "TypeError" in line or "is not defined" in line

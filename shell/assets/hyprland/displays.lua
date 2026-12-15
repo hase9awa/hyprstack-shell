@@ -94,7 +94,10 @@ local function apply_rule(rule, description, overrides)
         -- the original description also matches other connected monitors.
         local selected = { output = true }
         for _, field in ipairs(overrides) do selected[field] = true end
-        if selected.hdr then selected.cm, selected.bitdepth = true, true end
+        if selected.hdr then selected.cm, selected.bitdepth, selected.supports_hdr = true, true, true end
+        -- supports_hdr follows HDR only when HDR itself was edited; otherwise
+        -- the user's manual rule keeps it.
+        if not selected.supports_hdr then rule.supports_hdr = nil end
         for key, value in pairs(base) do
             if not selected[key] then rule[key] = value end
         end
@@ -123,12 +126,20 @@ local function read_display(path)
     if ok and type(data) == "table" and type(data.display) == "table" then return data.display end
 end
 
+local function hdr_explicit(d)
+    if type(d.overrides) ~= "table" or #d.overrides == 0 then return true end
+    for _, field in ipairs(d.overrides) do
+        if field == "hdr" then return true end
+    end
+    return false
+end
+
 local function saved_rule(name, d)
     local position = "auto"
     if d.autoPosition == false and type(d.x) == "number" and type(d.y) == "number" then
         position = string.format("%dx%d", math.floor(d.x), math.floor(d.y))
     end
-    return {
+    local rule = {
         output = name,
         disabled = d.disabled == true,
         mode = type(d.mode) == "string" and d.mode ~= "" and d.mode or "preferred",
@@ -139,6 +150,10 @@ local function saved_rule(name, d)
         cm = d.hdr == true and "hdr" or "auto",
         vrr = type(d.vrr) == "number" and math.floor(d.vrr) or -1,
     }
+    -- HDR off must also turn the output's HDR support off: otherwise
+    -- Hyprland's render:cm_auto_hdr switches it to HDR for fullscreen apps.
+    if hdr_explicit(d) then rule.supports_hdr = d.hdr == true and 0 or -1 end
+    return rule
 end
 
 local function restore_saved(name, d)

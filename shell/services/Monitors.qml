@@ -297,7 +297,7 @@ Singleton {
     function applyRuntime(name: string, r: var, fields: list<string>): void {
         if (Hypr.usingLua) {
             const keys = fields.map(key => JSON.stringify(key)).join(", ");
-            Hypr.extras.message(`eval hyprstack_displays.apply(${luaTable(name, r)}, { ${keys} })`);
+            Hypr.extras.message(`eval hyprstack_displays.apply(${luaTable(name, r, fields)}, { ${keys} })`);
         } else if (r.disabled) {
             Hypr.extras.message(`keyword monitor ${name},disable`);
         } else {
@@ -314,9 +314,13 @@ Singleton {
         return r.autoPosition === true || r.x === null || r.x === undefined ? "auto" : `${Math.round(r.x)}x${Math.round(r.y)}`;
     }
 
-    function luaTable(name: string, r: var): string {
+    function luaTable(name: string, r: var, fields: list<string>): string {
         const vrr = typeof r.vrr === "number" ? Math.round(r.vrr) : -1;
-        return `{ output = ${JSON.stringify(name)}, mode = ${JSON.stringify(r.mode)}, position = ${JSON.stringify(position(r))}, scale = ${r.scale}, transform = ${r.transform ?? 0}, bitdepth = ${r.hdr ? 10 : 8}, cm = ${JSON.stringify(r.hdr ? "hdr" : "auto")}, vrr = ${vrr}, disabled = ${r.disabled === true} }`;
+        // supports_hdr is a Lua-only monitor field in Hyprland 0.57: -1 turns
+        // HDR off for this output so render:cm_auto_hdr cannot switch it on
+        // for fullscreen apps; 0 restores automatic detection.
+        const supportsHdr = fields.includes("hdr") ? `, supports_hdr = ${r.hdr ? 0 : -1}` : "";
+        return `{ output = ${JSON.stringify(name)}, mode = ${JSON.stringify(r.mode)}, position = ${JSON.stringify(position(r))}, scale = ${r.scale}, transform = ${r.transform ?? 0}, bitdepth = ${r.hdr ? 10 : 8}, cm = ${JSON.stringify(r.hdr ? "hdr" : "auto")}${supportsHdr}, vrr = ${vrr}, disabled = ${r.disabled === true} }`;
     }
 
     Timer {
