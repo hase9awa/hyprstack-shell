@@ -5,6 +5,11 @@ local script_dir = debug.getinfo(1, "S").source:sub(2):match("(.*/)")
 local profile_writer = script_dir .. "../settings_store.py"
 local runtime_path = os.getenv("XDG_RUNTIME_DIR") .. "/hyprstack-layouts-" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE") .. ".json"
 
+-- Browsers share one window-class list: full-width columns, opaque windows
+-- without blur and no hyprbars titlebar. Ladybird reports
+-- org.ladybird.Ladybird on Wayland and a ladybird WM_CLASS on X11.
+local browser_classes = "thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?|(org\\.ladybird\\.)?ladybird.*"
+
 local function read(path)
     local file = io.open(path, "r")
     if not file then return {} end
@@ -148,7 +153,7 @@ function layouts.effects(options)
     end
     local enabled = options.enabled == true
     local opacity = enabled and math.max(0, math.min(1, tonumber(options.opacity) or 0.85)) or 1
-    local browsers_and_telegram = "(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|telegram-desktop)$"
+    local browsers_and_telegram = "(?i)^(" .. browser_classes .. "|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|telegram-desktop)$"
     hl.config({ decoration = { blur = { enabled = options.blur ~= false } } })
     hl.window_rule({ name = "hyprstack-window-opacity", match = { class = "negative:" .. browsers_and_telegram },
         opacity = string.format("%g override %g override 1.0 override", opacity, opacity), opaque = not enabled })
@@ -346,7 +351,7 @@ local function browser(window)
     local class = window.class:lower()
     return class:find("thorium", 1, true) or class:find("chromium", 1, true)
         or class:find("google-chrome", 1, true) or class == "firefox" or class == "librewolf"
-        or class == "zen" or class == "zen-browser"
+        or class == "zen" or class == "zen-browser" or class:find("ladybird", 1, true)
 end
 
 local function default_column_width(window)
@@ -358,7 +363,6 @@ local function default_column_width(window)
 end
 
 local monitor_directions = {}
-local browser_classes = "(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?)$"
 function layouts.monitor_directions()
     for _, monitor in ipairs(hl.get_monitors()) do
         local width, height = monitor_size(monitor)
@@ -370,7 +374,7 @@ function layouts.monitor_directions()
             -- The browser default follows the output, while colresize retains
             -- manually selected fractions and monitor transfers retain size.
             hl.window_rule({ name = "hyprstack-browser-column-" .. monitor.name,
-                match = { class = browser_classes, workspace = selector },
+                match = { class = "(?i)^(" .. browser_classes .. ")$", workspace = selector },
                 scrolling_width = direction == "down" and 0.5 or 1.0 })
         end
     end
@@ -995,7 +999,7 @@ function layouts.theme(palette)
         ["hyprbars:bar_color"] = header_color,
         ["hyprbars:title_color"] = color("primary", "7e9cd8") })
     hl.window_rule({ name = "hyprstack-client-decorations", match = {
-        class = "(?i)^(thorium(-browser)?|chromium(-browser)?|google-chrome.*|firefox|librewolf|zen(-browser)?|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|discord|steam|org\\.gnome\\..*)$"
+        class = "(?i)^(" .. browser_classes .. "|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|discord|steam|org\\.gnome\\..*)$"
     }, ["hyprbars:no_bar"] = true })
     hl.plugin.hyprbars.clear_buttons()
     local controls = { close = "e46876", maximize = "98bb6c", minimize = "e6c384" }
@@ -2217,12 +2221,12 @@ end
 
 hl.config({ general = { layout = "scrolling" }, scrolling = { fullscreen_on_one_column = false, column_width = 0.5 } })
 hl.window_rule({ name = "hyprstack-default-column", match = {
-    class = "negative:(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?)$"
+    class = "negative:(?i)^(" .. browser_classes .. ")$"
 }, scrolling_width = 0.5 })
 -- Apply width before mapping: resizing an already opened browser would start
 -- a second camera/size animation. Manually selected column widths are retained.
 hl.window_rule({ name = "hyprstack-browser-column", match = {
-    class = "(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?)$"
+    class = "(?i)^(" .. browser_classes .. ")$"
 }, scrolling_width = 1.0 })
 layouts.monitor_directions()
 hl.on("monitor.added", layouts.monitor_directions)
