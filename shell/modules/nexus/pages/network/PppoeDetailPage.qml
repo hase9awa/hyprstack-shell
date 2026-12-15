@@ -291,12 +291,15 @@ PageBase {
             }
         }
 
+        SectionHeader {
+            text: Tr.tr("Account")
+        }
+
         StyledTextField {
             id: usernameField
 
             Layout.fillWidth: true
             placeholderText: Tr.tr("Username")
-            supportingText: Tr.tr("Provided by your ISP")
             leadingIcon: "person"
             errorText: Tr.tr("Username is required")
             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
@@ -322,6 +325,10 @@ PageBase {
             }
         }
 
+        SectionHeader {
+            text: Tr.tr("Advanced")
+        }
+
         StyledTextField {
             id: serviceField
 
@@ -342,6 +349,10 @@ PageBase {
             errorText: Tr.tr("Enter a value between 128 and 1500")
             inputMethodHints: Qt.ImhDigitsOnly
             validate: text => Number(text) >= 128 && Number(text) <= 1500
+        }
+
+        SectionHeader {
+            text: Tr.tr("Behaviour")
         }
 
         ToggleRow {

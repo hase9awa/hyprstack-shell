@@ -6749,10 +6749,6 @@ msgid "Username"
 msgstr ""
 
 #: modules/nexus/pages/network/PppoeDetailPage.qml
-msgid "Provided by your ISP"
-msgstr ""
-
-#: modules/nexus/pages/network/PppoeDetailPage.qml
 msgid "Username is required"
 msgstr ""
 
@@ -6835,4 +6831,8 @@ msgstr ""
 
 #: modules/nexus/common/EthernetSection.qml
 msgid "MTU"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Account"
 msgstr ""

@@ -7897,10 +7897,6 @@ msgid "Username"
 msgstr "Имя пользователя"
 
 #: modules/nexus/pages/network/PppoeDetailPage.qml
-msgid "Provided by your ISP"
-msgstr "Выдаёт провайдер"
-
-#: modules/nexus/pages/network/PppoeDetailPage.qml
 msgid "Username is required"
 msgstr "Укажите имя пользователя"
 
@@ -7984,3 +7980,7 @@ msgstr "Введите значение от 128 до 1500"
 #: modules/nexus/common/EthernetSection.qml
 msgid "MTU"
 msgstr "MTU"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Account"
+msgstr "Учётная запись"
