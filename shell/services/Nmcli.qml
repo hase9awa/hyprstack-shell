@@ -489,7 +489,7 @@ Singleton {
     }
 
     // Creates a PPPoE profile on a wired parent interface.
-    function addPppoeConnection(name: string, parentInterface: string, username: string, password: string, service: string, autoconnect: bool, callback: var): void {
+    function addPppoeConnection(name: string, parentInterface: string, username: string, password: string, service: string, mtu: string, autoconnect: bool, callback: var): void {
         if (!name || name.length === 0) {
             if (callback)
                 callback({success: false, output: "", error: "No connection name specified", exitCode: -1});
@@ -505,6 +505,8 @@ Singleton {
                 cmd.push("pppoe.parent", parentInterface);
             if (service && service.length > 0)
                 cmd.push("pppoe.service", service);
+            if (mtu && mtu.length > 0)
+                cmd.push("ppp.mtu", mtu);
             cmd.push("connection.autoconnect", autoconnect ? "yes" : "no");
             return cmd;
         }
@@ -533,6 +535,8 @@ Singleton {
                 cmd.push("pppoe.password", config.password);
             if (config.service !== undefined && config.service !== null)
                 cmd.push("pppoe.service", config.service);
+            if (config.mtu !== undefined && config.mtu !== null)
+                cmd.push("ppp.mtu", config.mtu.length > 0 ? config.mtu : "0");
             if (withParent && config.parent && config.parent.length > 0)
                 cmd.push("pppoe.parent", config.parent);
             cmd.push("connection.autoconnect", config.autoconnect ? "yes" : "no");
@@ -555,10 +559,10 @@ Singleton {
                 callback(null);
             return;
         }
-        executeCommand(["--show-secrets", "-t", "-f", "pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name",
+        executeCommand(["--show-secrets", "-t", "-f", "pppoe.username,pppoe.password,pppoe.service,pppoe.parent,ppp.mtu,connection.autoconnect,connection.interface-name",
                         root.nmcliCommandConnection, "show", connectionName], result => {
             if (!result.success && root.isUnsupportedPppoeParent(result.error)) {
-                executeCommand(["--show-secrets", "-t", "-f", "pppoe.username,pppoe.password,pppoe.service,connection.autoconnect,connection.interface-name",
+                executeCommand(["--show-secrets", "-t", "-f", "pppoe.username,pppoe.password,pppoe.service,ppp.mtu,connection.autoconnect,connection.interface-name",
                                 root.nmcliCommandConnection, "show", connectionName], retry => {
                     if (callback)
                         callback(retry.success ? root.parsePppoeConfig(retry.output, false) : null);
@@ -576,6 +580,7 @@ Singleton {
             password: "",
             service: "",
             parent: "",
+            mtu: "",
             autoconnect: true,
             ifname: ""
         };
@@ -593,6 +598,8 @@ Singleton {
                 cfg.service = value;
             else if (key === "pppoe.parent" && hasParent)
                 cfg.parent = value;
+            else if (key === "ppp.mtu")
+                cfg.mtu = value === "0" ? "" : value;
             else if (key === "connection.autoconnect")
                 cfg.autoconnect = value !== "no";
             else if (key === "connection.interface-name")

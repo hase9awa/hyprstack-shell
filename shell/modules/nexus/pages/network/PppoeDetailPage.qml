@@ -42,6 +42,7 @@ PageBase {
             passwordField.text = cfg.password;
             root.revealPassword = false;
             serviceField.text = cfg.service;
+            mtuField.text = cfg.mtu;
             if (cfg.parent.length > 0)
                 root.parentInterface = cfg.parent;
             autoconnectToggle.checked = cfg.autoconnect;
@@ -62,6 +63,10 @@ PageBase {
         }
         if (root.parentInterface.length === 0)
             return;
+        if (mtuField.text.trim().length > 0 && !mtuField.valid) {
+            mtuField.isError = true;
+            return;
+        }
 
         root.failed = false;
         root.saving = true;
@@ -71,6 +76,7 @@ PageBase {
                 username: usernameField.text.trim(),
                 password: passwordField.text,
                 service: serviceField.text.trim(),
+                mtu: mtuField.text.trim(),
                 parent: root.parentInterface,
                 autoconnect: autoconnectToggle.checked
             }, result => {
@@ -82,7 +88,8 @@ PageBase {
             });
         } else {
             Nmcli.addPppoeConnection(nameField.text.trim(), root.parentInterface, usernameField.text.trim(),
-                                     passwordField.text, serviceField.text.trim(), autoconnectToggle.checked, result => {
+                                     passwordField.text, serviceField.text.trim(), mtuField.text.trim(),
+                                     autoconnectToggle.checked, result => {
                 root.saving = false;
                 if (result && result.success)
                     root.nState.closeSubPage();
@@ -323,6 +330,18 @@ PageBase {
             supportingText: Tr.tr("Usually left empty")
             leadingIcon: "router"
             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+        }
+
+        StyledTextField {
+            id: mtuField
+
+            Layout.fillWidth: true
+            placeholderText: Tr.tr("MTU (optional)")
+            supportingText: Tr.tr("Maximum packet size; leave empty for automatic (1500)")
+            leadingIcon: "straighten"
+            errorText: Tr.tr("Enter a value between 128 and 1500")
+            inputMethodHints: Qt.ImhDigitsOnly
+            validate: text => Number(text) >= 128 && Number(text) <= 1500
         }
 
         ToggleRow {

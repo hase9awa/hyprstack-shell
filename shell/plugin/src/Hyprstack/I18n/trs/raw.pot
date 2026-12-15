@@ -6820,3 +6820,15 @@ msgstr ""
 #: modules/nexus/pages/services/NotificationsPage.qml
 msgid "Wired connection changes"
 msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "MTU (optional)"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Maximum packet size; leave empty for automatic (1500)"
+msgstr ""
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 128 and 1500"
+msgstr ""

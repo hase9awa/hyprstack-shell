@@ -7968,3 +7968,15 @@ msgstr "Ход проводного подключения"
 #: modules/nexus/pages/services/NotificationsPage.qml
 msgid "Wired connection changes"
 msgstr "Изменения проводного подключения"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "MTU (optional)"
+msgstr "MTU (необязательно)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Maximum packet size; leave empty for automatic (1500)"
+msgstr "Максимальный размер пакета; пустое поле — автоматически (1500)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 128 and 1500"
+msgstr "Введите значение от 128 до 1500"

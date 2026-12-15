@@ -29,19 +29,19 @@ case "$*" in
     'device show wlan0') echo 'IP4.ADDRESS[1]: 192.0.2.1/24' ;;
     *'NAME,TYPE,AUTOCONNECT connection show') printf '%s\n' 'Profile\:1:802-11-wireless:yes' 'Ethernet:802-3-ethernet:yes' 'PPPoE Profile:pppoe:yes' 'Backup PPPoE:pppoe:yes' ;;
     *'connection show Profile:1') printf '%s\n' '802-11-wireless.ssid:Lab\:A\\B' '802-11-wireless-security.key-mgmt:sae' ;;
-    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
-        printf '%s\n' 'pppoe.username:ispuser' 'pppoe.password:secret' 'pppoe.service:' 'pppoe.parent:eth0' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
-    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show Old PPPoE')
+    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,ppp.mtu,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
+        printf '%s\n' 'pppoe.username:ispuser' 'pppoe.password:secret' 'pppoe.service:' 'pppoe.parent:eth0' 'ppp.mtu:1400' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
+    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,ppp.mtu,connection.autoconnect,connection.interface-name connection show Old PPPoE')
         echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
-    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,connection.autoconnect,connection.interface-name connection show Old PPPoE')
-        printf '%s\n' 'pppoe.username:olduser' 'pppoe.password:oldsecret' 'pppoe.service:' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
-    'connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc connection.autoconnect yes')
+    '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,ppp.mtu,connection.autoconnect,connection.interface-name connection show Old PPPoE')
+        printf '%s\n' 'pppoe.username:olduser' 'pppoe.password:oldsecret' 'pppoe.service:' 'ppp.mtu:0' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
+    'connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect yes')
         echo "Connection 'New PPPoE' added." ;;
     *'con-name Old PPPoE'*'pppoe.parent'*)
         echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
     'connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes')
         echo "Connection 'Old PPPoE' added." ;;
-    'connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no')
+    'connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 ppp.mtu 1300 pppoe.parent eth1 connection.autoconnect no')
         echo "Connection 'PPPoE Profile' modified." ;;
     'connection modify PPPoE Profile connection.autoconnect no') echo "Connection 'PPPoE Profile' modified." ;;
     'connection modify Backup PPPoE connection.autoconnect no') echo "Connection 'Backup PPPoE' modified." ;;
@@ -236,15 +236,15 @@ ShellRoot {
             } else if (root.step === 1 && Nmcli.pppoeConnections.length > 0) {
                 root.step++;
                 Nmcli.getEthernetInterfaces(() => { root.devicesLoaded = true; });
-                Nmcli.addPppoeConnection("New PPPoE", "eth0", "user", "pass", "svc", true, r => {
+                Nmcli.addPppoeConnection("New PPPoE", "eth0", "user", "pass", "svc", "1400", true, r => {
                     root.record("add", r);
-                    Nmcli.addPppoeConnection("Old PPPoE", "eth0", "user", "pass", "", true, r2 => root.record("add-old", r2));
+                    Nmcli.addPppoeConnection("Old PPPoE", "eth0", "user", "pass", "", "", true, r2 => root.record("add-old", r2));
                 });
             } else if (root.step === 2 && root.replies.length >= 2) {
                 root.step++;
                 Nmcli.getPppoeConfig("PPPoE Profile", cfg => root.config = cfg);
                 Nmcli.getPppoeConfig("Old PPPoE", cfg => root.oldConfig = cfg);
-                Nmcli.updatePppoeConnection("PPPoE Profile", {username: "ispuser2", password: "newpass", service: "svc2", parent: "eth1", autoconnect: false}, r => root.record("modify", r));
+                Nmcli.updatePppoeConnection("PPPoE Profile", {username: "ispuser2", password: "newpass", service: "svc2", mtu: "1300", parent: "eth1", autoconnect: false}, r => root.record("modify", r));
             } else if (root.step === 3 && root.replies.length >= 3 && root.devicesLoaded && root.config !== null && root.oldConfig !== null) {
                 root.step++;
                 Nmcli.connectPppoe("PPPoE Profile", r => root.record("connect", r));
@@ -271,13 +271,13 @@ ShellRoot {
         self.assertEqual(state["profiles"], ["PPPoE Profile", "Backup PPPoE"])
         self.assertEqual(state["autoconnectProfiles"], ["PPPoE Profile", "Backup PPPoE"])
         self.assertEqual((state["active"], state["device"]), ("PPPoE Profile", "ppp0"))
-        self.assertEqual(state["config"], {"username": "ispuser", "password": "secret", "service": "", "parent": "eth0", "autoconnect": True, "ifname": "ppp0"})
+        self.assertEqual(state["config"], {"username": "ispuser", "password": "secret", "service": "", "parent": "eth0", "mtu": "1400", "autoconnect": True, "ifname": "ppp0"})
         # Old NetworkManager has no pppoe.parent: the retry drops it.
-        self.assertEqual(state["oldConfig"], {"username": "olduser", "password": "oldsecret", "service": "", "parent": "", "autoconnect": False, "ifname": "ppp0"})
-        self.assertIn("connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc connection.autoconnect yes", calls)
+        self.assertEqual(state["oldConfig"], {"username": "olduser", "password": "oldsecret", "service": "", "parent": "", "mtu": "", "autoconnect": False, "ifname": "ppp0"})
+        self.assertIn("connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect yes", calls)
         self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 connection.autoconnect yes", calls)
         self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes", calls)
-        self.assertIn("connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no", calls)
+        self.assertIn("connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 ppp.mtu 1300 pppoe.parent eth1 connection.autoconnect no", calls)
         self.assertIn("connection up PPPoE Profile", calls)
         self.assertIn("connection down PPPoE Profile", calls)
         # Enabling autoconnect on a PPPoE profile turns it off on the others.
