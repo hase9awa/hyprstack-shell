@@ -30,7 +30,8 @@ Item {
     }
     readonly property bool independentCapture: offscreen || preferNative
     readonly property bool canCapture: captureEnabled && !paused
-    readonly property bool canStream: canCapture && !!client?.wayland && !independentCapture
+    readonly property bool streamAvailable: captureEnabled && !!client?.wayland && !independentCapture
+    readonly property bool canStream: streamAvailable && !paused
     readonly property string frameKey: {
         const size = stream.item?.sourceSize;
         return canStream && stream.item?.hasContent && matchesGeometry(size) ? `${size.width}x${size.height}` : "";
@@ -40,7 +41,7 @@ Item {
         && (independentCapture || streamTimedOut) && !frameReady
         && (refreshOffscreen || snapshot.status !== Image.Ready)
     readonly property bool hasLiveFrame: displayedBuffer >= 0
-    readonly property bool hasFrame: hasLiveFrame || snapshot.status === Image.Ready
+    readonly property bool hasFrame: hasLiveFrame || showingNative
     readonly property string geometryKey: windowData?.size?.join("x") ?? ""
     readonly property real aspect: {
         const size = windowData?.size;
@@ -155,8 +156,15 @@ Item {
                 constraintSize: Qt.size(root.textureSide, root.textureSide)
                 width: implicitWidth || root.textureSide
                 height: implicitHeight || root.textureSide
-                captureSource: root.canStream ? root.client.wayland : null
                 live: root.canStream
+
+                // Stopping the stream does not require destroying its last
+                // buffer. Qt can still use it when the preview moves or clips.
+                Binding on captureSource {
+                    when: !root.paused
+                    value: root.streamAvailable ? root.client.wayland : null
+                    restoreMode: Binding.RestoreNone
+                }
             }
         }
 

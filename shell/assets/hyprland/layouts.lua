@@ -1,5 +1,8 @@
 local json = require("utils.json")
-local config_dir = (os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. "/hyprstack"
+local settings = require("utils.settings")
+local shortcuts = require("utils.shortcuts")
+local script_dir = debug.getinfo(1, "S").source:sub(2):match("(.*/)")
+local profile_writer = script_dir .. "../settings_store.py"
 local runtime_path = os.getenv("XDG_RUNTIME_DIR") .. "/hyprstack-layouts-" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE") .. ".json"
 
 local function read(path)
@@ -17,9 +20,9 @@ local function write(path, value)
     assert(os.rename(path .. ".tmp", path))
 end
 
-local preferences = read(config_dir .. "/layouts.json")
+local preferences = settings.preferences("layouts")
 preferences = { mode = (preferences.mode or preferences.default_mode) == "stacking" and "stacking" or "scrolling" }
-local workspace_config = read(config_dir .. "/workspaces.json")
+local workspace_config = settings.preferences("workspaces")
 local per_monitor = workspace_config.per_monitor == true
 local workspace_count = math.max(1, math.floor(tonumber(workspace_config.count) or 10))
 workspace_config.monitor_bases = workspace_config.monitor_bases or {}
@@ -36,13 +39,13 @@ local navigation_since_reload = false
 local animation_timer
 local overview_active = false
 local overview_watchdog
-local tiling_preferences = read(config_dir .. "/tiling.json")
+local tiling_preferences = settings.preferences("tiling")
 tiling_preferences.focusOnHover = tiling_preferences.focusOnHover ~= false
 tiling_preferences.focusHoverDelay = math.max(0, math.min(1000,
     math.floor(tonumber(tiling_preferences.focusHoverDelay) or 200)))
 tiling_preferences.edgeScroll = tiling_preferences.edgeScroll ~= false
 local theme_palette = {}
-local window_effects = dofile(debug.getinfo(1, "S").source:sub(2):match("(.*/)") .. "effects.lua")
+local window_effects = dofile(script_dir .. "effects.lua")
 local effects_game_mode = false
 local game_gaps, game_rounding = false, false
 local tearing_before_game
@@ -138,10 +141,10 @@ end
 -- opacity behind. Reloads also apply these preferences before the shell starts.
 function layouts.effects(options)
     if not options then
-        local appearance = read(config_dir .. "/shell.json").appearance or {}
+        local appearance = settings.profile().appearance or {}
         local transparency = appearance.transparency or {}
         options = { enabled = transparency.enabled == true, opacity = transparency.base or 0.85,
-            blur = read(config_dir .. "/effects.json").blur ~= false }
+            blur = settings.preferences("effects").blur ~= false }
     end
     local enabled = options.enabled == true
     local opacity = enabled and math.max(0, math.min(1, tonumber(options.opacity) or 0.85)) or 1
@@ -172,7 +175,7 @@ function layouts.workspace_base(monitor)
         base = 0
         while used[base] do base = base + workspace_count end
         workspace_config.monitor_bases[monitor.name] = base
-        write(config_dir .. "/workspaces.json", workspace_config)
+        settings.write(profile_writer, "workspaces", { monitor_bases = workspace_config.monitor_bases })
     end
     return base
 end
@@ -268,7 +271,6 @@ local function save()
     -- Config verification has no live desktop and must not replace session
     -- records or preferences with the verifier's empty workspace state.
     if not hl.get_active_monitor() then return end
-    write(config_dir .. "/layouts.json", preferences)
     write(runtime_path, { windows = records, tiled_views = tiled_views, tiled_no_warps = tiled_no_warps,
         tiled_resize_on_border = tiled_resize_on_border, tiled_border_grab = tiled_border_grab, tiled_focus = tiled_focus,
         secondary_overlay = secondary_overlay, workspace_bank_views = workspace_bank_views })
@@ -872,7 +874,7 @@ function layouts.tiling(options, game_mode)
 end
 
 function layouts.shadows(options)
-    options = options or read(config_dir .. "/effects.json")
+    options = options or settings.preferences("effects")
     local size = math.max(0, math.min(60, math.floor(tonumber(options.shadowSize) or 18)))
     local opacity = math.max(0, math.min(1, tonumber(options.shadowOpacity) or 0.35))
     local color = string.format("rgba(000000%02x)", math.floor(opacity * 255 + 0.5))
@@ -886,7 +888,7 @@ end
 function layouts.window_effects(options, game_mode)
     if type(options) == "string" then options = json.decode(options) end
     if game_mode ~= nil then effects_game_mode = game_mode end
-    options = options or read(config_dir .. "/effects.json")
+    options = options or settings.preferences("effects")
     if type(effects_game_mode) == "table" then
         if effects_game_mode.blur then options.blur = false end
         if effects_game_mode.wobble then options.windowWobble = false end
@@ -908,17 +910,16 @@ end
 
 function layouts.toggle_gaps()
     if layouts.mode() ~= "scrolling" then return end
-    tiling_preferences = read(config_dir .. "/tiling.json")
+    tiling_preferences = settings.preferences("tiling")
     tiling_preferences.gaps = tiling_preferences.gaps == false
     layouts.tiling(tiling_preferences)
-    write(config_dir .. "/tiling.json", tiling_preferences)
+    settings.write(profile_writer, "tiling", { gaps = tiling_preferences.gaps })
 end
 
-local script_dir = debug.getinfo(1, "S").source:sub(2):match("(.*/)")
 local native_dir = (os.getenv("HYPRSTACK_DATA_DIR") or
     (os.getenv("XDG_DATA_HOME") or os.getenv("HOME") .. "/.local/share") .. "/hyprstack") .. "/native/"
 local plugin_override = os.getenv("HYPRSTACK_TITLEBAR_PLUGIN")
-local plugin_path = plugin_override or read(config_dir .. "/titlebars.json").path or native_dir .. "hyprstack-bars.so"
+local plugin_path = plugin_override or settings.preferences("titlebars").path or native_dir .. "hyprstack-bars.so"
 -- Older local installations pinned a versioned snapshot inside this directory.
 -- Updates rebuild the canonical module, so loading that snapshot after a
 -- Hyprland upgrade leaves all native navigation and decoration policies absent.
@@ -1078,6 +1079,19 @@ function layouts.toggle_floating(window)
 end
 
 local switcher_active = false
+local switcher_modifier
+local switcher_modifiers = {
+    ALT = { "Alt_L", "Alt_R" }, SUPER = { "Super_L", "Super_R" },
+    CTRL = { "Control_L", "Control_R" }, SHIFT = { "Shift_L", "Shift_R" },
+}
+local function cycle_modifier(chord)
+    local modifiers = {}
+    for part in chord:upper():gmatch("([%w_]+)%s*%+") do modifiers[part] = true end
+    for _, modifier in ipairs({ "ALT", "SUPER", "CTRL", "SHIFT" }) do
+        if modifiers[modifier] then return modifier end
+    end
+end
+
 function layouts.end_switcher(action)
     if not switcher_active then return end
     switcher_active = false
@@ -1085,12 +1099,15 @@ function layouts.end_switcher(action)
     if action then hl.dispatch(hl.dsp.global("hyprstack:switcher" .. action)) end
 end
 
-function layouts.window_cycle(direction)
+function layouts.window_cycle(direction, chord)
     if layouts.mode() ~= "stacking" then
         hl.dispatch(hl.dsp.window.cycle_next({ next = direction > 0 }))
         return
     end
-    switcher_active = true
+    if not switcher_active then
+        switcher_modifier = chord and cycle_modifier(chord)
+        switcher_active = true
+    end
     hl.dispatch(hl.dsp.submap("hyprstack-switcher"))
     hl.dispatch(hl.dsp.global("hyprstack:switcher" .. (direction > 0 and "Next" or "Prev")))
 end
@@ -1454,6 +1471,7 @@ function layouts.toggle()
         change(function()
             local targets = gather(workspace)
             preferences.mode = "stacking"
+            settings.write(profile_writer, "layouts", preferences)
             refresh_decorations(false, true)
             for _, target in ipairs(targets) do stack(target, true) end
         end, nil, true)
@@ -1461,6 +1479,7 @@ function layouts.toggle()
         change(function()
             remember_stacking()
             preferences.mode = "scrolling"
+            settings.write(profile_writer, "layouts", preferences)
             refresh_decorations(false, true)
             restore()
         end, #tiled_views > 0 and tiled_views or nil, true)
@@ -1521,6 +1540,16 @@ function layouts.restore_window(window, focus)
     save()
 end
 
+local function send_preview_payload(event, request, data)
+    local payload = json.encode(data)
+    local prefix = "hyprstack-preview-" .. event .. ":" .. request .. ":"
+    -- Hyprland caps the data of a socket event at 1024 bytes.
+    local chunk_size = math.max(1, 1024 - #prefix)
+    for offset = 1, #payload, chunk_size do
+        hl.dispatch(hl.dsp.event(prefix .. payload:sub(offset, offset + chunk_size - 1)))
+    end
+end
+
 function layouts.settle_previews(monitor_name, request, only_if_moving, resizing)
     if type(request) ~= "string" or request == "" then return end
     local previous = preview_timers[monitor_name]
@@ -1528,8 +1557,7 @@ function layouts.settle_previews(monitor_name, request, only_if_moving, resizing
 
     local module = hl.plugin.hyprstack_previews
     local moving = module and module.workspace_moving
-    local function notify()
-        preview_timers[monitor_name] = nil
+    local function snapshot(include_sizes)
         local monitor = hl.get_monitor(monitor_name)
         local workspace = monitor and (monitor.active_special_workspace or monitor.active_workspace)
         local windows = {}
@@ -1537,20 +1565,30 @@ function layouts.settle_previews(monitor_name, request, only_if_moving, resizing
             for _, window in ipairs(workspace:get_windows()) do
                 if window.mapped then
                     local column = not window.floating and window.layout and window.layout.column
-                    windows[window.stable_id] = { wide = column and column.width >= 0.99 or false, visible = window.visible }
+                    local state = { wide = column and column.width >= 0.99 or false, visible = window.visible }
+                    if include_sizes then
+                        local size = window.size
+                        state.size = { size.x, size.y }
+                    end
+                    windows[window.stable_id] = state
                 end
             end
         end
-        local state = { windows = windows, standalone = module ~= nil and module.capture ~= nil
+        return { windows = windows, standalone = module ~= nil and module.capture ~= nil
             and not hl.get_config("ecosystem.enforce_permissions") }
-        local payload = json.encode(state)
-        local prefix = "hyprstack-preview-state:" .. request .. ":"
-        -- Hyprland caps the data of a socket event at 1024 bytes.
-        local chunk_size = math.max(1, 1024 - #prefix)
-        for offset = 1, #payload, chunk_size do
-            hl.dispatch(hl.dsp.event(prefix .. payload:sub(offset, offset + chunk_size - 1)))
-        end
+    end
+    local function notify()
+        preview_timers[monitor_name] = nil
+        send_preview_payload("state", request, snapshot(false))
         hl.dispatch(hl.dsp.event("hyprstack-preview-settled:" .. request))
+    end
+    if resizing then
+        -- Dispatchers have already set the geometry goals. Resize the existing
+        -- thumbnails now and keep the last buffers until the clients settle.
+        local target = snapshot(true)
+        target.animate = hl.get_config("animations.enabled") == true
+        send_preview_payload("resize", request, target)
+        hl.dispatch(hl.dsp.event("hyprstack-preview-resize-ready:" .. request))
     end
     if only_if_moving and (not moving or not moving(monitor_name, resizing)) then
         notify()
@@ -1570,6 +1608,39 @@ function layouts.settle_previews(monitor_name, request, only_if_moving, resizing
         notify()
     end
     preview_timers[monitor_name] = hl.timer(check, { timeout = elapsed, type = "oneshot" })
+end
+
+function layouts.reorder_preview_window(address, stable_id, steps_json, request)
+    local window = hl.get_window("address:" .. address)
+    local monitor = window and window.monitor
+    local workspace = monitor and (monitor.active_special_workspace or monitor.active_workspace)
+    if not workspace then return end
+
+    local function eligible(candidate, id)
+        return candidate and candidate.mapped and candidate.stable_id == id and candidate.workspace == workspace
+            and candidate.floating == window.floating and candidate.fullscreen == 0 and not candidate.pinned
+    end
+    local function reorder()
+        if not eligible(window, stable_id) then return end
+        local ok, steps = pcall(json.decode, steps_json)
+        if not ok or type(steps) ~= "table" then return end
+        local targets, seen = {}, { [stable_id] = true }
+        for _, step in ipairs(steps) do
+            if type(step) ~= "table" or type(step.address) ~= "string" or type(step.stableId) ~= "string"
+                or seen[step.stableId] then return end
+            local target = hl.get_window("address:" .. step.address)
+            if not eligible(target, step.stableId) then return end
+            targets[#targets + 1] = target
+            seen[step.stableId] = true
+        end
+        without_cursor_warps(function()
+            for _, target in ipairs(targets) do
+                hl.dispatch(hl.dsp.window.swap({ window = window, target = target }))
+            end
+        end)
+    end
+    reorder()
+    layouts.settle_previews(monitor.name, request, true, true)
 end
 
 function layouts.action(operation, address, stable_id, request)
@@ -1789,7 +1860,7 @@ local function prepare_workspace_banks()
             end
         end
         workspace_config.initialized = true
-        write(config_dir .. "/workspaces.json", workspace_config)
+        settings.write(profile_writer, "workspaces", { initialized = true, monitor_bases = workspace_config.monitor_bases })
     end
 end
 
@@ -1800,7 +1871,7 @@ end
 
 function layouts.configure_workspaces(options)
     workspace_config.secondary_on_special = options.secondary_on_special == true
-    write(config_dir .. "/workspaces.json", workspace_config)
+    settings.write(profile_writer, "workspaces", { secondary_on_special = workspace_config.secondary_on_special })
     if not workspace_config.secondary_on_special then
         layouts.close_secondary_overlay()
         layouts.enforce_workspace_banks()
@@ -2173,24 +2244,27 @@ hl.window_rule({ name = "hyprstack-telegram-auxiliary", match = {
     class = telegram_classes, initial_title = "(?i)^(" .. table.concat(telegram_auxiliary_titles, "|") .. ")$"
 }, float = true, center = true, suppress_event = "maximize", ["hyprbars:no_bar"] = no_titlebar })
 
-local function replace_binds(keys, action, description, options)
+local function replace_binds(keys, action, description, repeating, make_action)
     if type(keys) == "table" then
-        for _, value in pairs(keys) do replace_binds(value, action, description, options) end
+        for _, value in pairs(keys) do replace_binds(value, action, description, repeating, make_action) end
     elseif type(keys) == "string" and keys:match("%S") then
         hl.unbind(keys)
-        hl.bind(keys, action, { description = description, repeating = options == "repeat" })
+        shortcuts.bind(keys, action, { description = description, repeating = repeating }, make_action)
     end
 end
 local shortcut_vars = require("variables")
 replace_binds(shortcut_vars.kbSpecialWs, layouts.toggle_special, "Workspaces: Toggle special workspace")
 replace_binds(shortcut_vars.kbToggleWindowFloating, layouts.toggle_floating, "Windows: Toggle floating")
-replace_binds(shortcut_vars.kbWindowCycleNext, function() layouts.window_cycle(1) end, "Windows: Next window", "repeat")
-replace_binds(shortcut_vars.kbWindowCyclePrev, function() layouts.window_cycle(-1) end, "Windows: Previous window", "repeat")
+local switcher_actions = {
+    { shortcut_vars.kbWindowCycleNext, "Windows: Next window", 1 },
+    { shortcut_vars.kbWindowCyclePrev, "Windows: Previous window", -1 },
+}
+for _, action in ipairs(switcher_actions) do
+    replace_binds(action[1], nil, action[2], true, function(chord)
+        return function() layouts.window_cycle(action[3], chord) end
+    end)
+end
 hl.define_submap("hyprstack-switcher", function()
-    hl.bind("ALT + Tab", function() layouts.window_cycle(1) end,
-        { repeating = true, description = "Windows: Next window" })
-    hl.bind("ALT + SHIFT + Tab", function() layouts.window_cycle(-1) end,
-        { repeating = true, description = "Windows: Previous window" })
     hl.bind("Right", function() layouts.window_cycle(1) end,
         { repeating = true, ignore_mods = true, description = "Windows: Next window" })
     hl.bind("Left", function() layouts.window_cycle(-1) end,
@@ -2199,38 +2273,65 @@ hl.define_submap("hyprstack-switcher", function()
         { ignore_mods = true, description = "Windows: Activate selected window" })
     hl.bind("Escape", function() layouts.end_switcher("Cancel") end,
         { ignore_mods = true, description = "Windows: Cancel window switching" })
-    for _, key in ipairs({ "Alt_L", "Alt_R" }) do
-        hl.bind("ALT + " .. key, function() layouts.end_switcher("Accept") end,
-            -- Alt was pressed before entering this submap. Hyprland matches
-            -- releases against the submap at press time; later Tab presses
-            -- must not shadow the held modifier either.
-            { release = true, ignore_mods = true, non_consuming = true,
-                submap_universal = true, transparent = true, description = "Windows: Activate selected window" })
-    end
+end)
+
+local switcher_binds, switcher_signature = {}, nil
+shortcuts.on_applied(function()
+    local next_keys = shortcuts.keys(switcher_actions[1][2])
+    local prev_keys = shortcuts.keys(switcher_actions[2][2])
+    local signature = json.encode({ next_keys, prev_keys })
+    if signature == switcher_signature then return end
+    switcher_signature = signature
+    layouts.end_switcher("Cancel")
+    for _, bind in ipairs(switcher_binds) do bind:remove() end
+    switcher_binds = {}
+
+    hl.define_submap("hyprstack-switcher", function()
+        local modifiers = {}
+        for index, keys in ipairs({ next_keys, prev_keys }) do
+            local action = switcher_actions[index]
+            for _, chord in ipairs(keys) do
+                local modifier = cycle_modifier(chord)
+                if modifier then modifiers[modifier] = true end
+                switcher_binds[#switcher_binds + 1] = shortcuts.bind_action(chord, function() layouts.window_cycle(action[3], chord) end,
+                    { repeating = true, description = action[2] })
+            end
+        end
+        for modifier in pairs(modifiers) do
+            for _, key in ipairs(switcher_modifiers[modifier]) do
+                -- Match the modifier release even though it was pressed
+                -- before entering the switcher submap.
+                switcher_binds[#switcher_binds + 1] = hl.bind(modifier .. " + " .. key, function()
+                    if switcher_modifier == modifier then layouts.end_switcher("Accept") end
+                end, { release = true, ignore_mods = true, non_consuming = true, submap_universal = true,
+                    transparent = true, description = "Windows: Activate selected window" })
+            end
+        end
+    end)
 end)
 hl.unbind("SUPER + CTRL + F")
-hl.bind("SUPER + CTRL + F", layouts.toggle_width, { description = "Windows: Toggle column width" })
+shortcuts.bind("SUPER + CTRL + F", layouts.toggle_width, { description = "Windows: Toggle column width" })
 for _, direction in ipairs({ "Left", "Right", "Up", "Down" }) do
     local shortcut = "SUPER + SHIFT + " .. direction
     hl.unbind(shortcut)
-    hl.bind(shortcut, function() layouts.move_monitor(direction:lower()) end,
+    shortcuts.bind(shortcut, function() layouts.move_monitor(direction:lower()) end,
         { description = "Windows: Move window to monitor " .. direction:lower() })
 end
-hl.bind("SUPER + CTRL + SHIFT + M", layouts.toggle, { description = "Windows: Toggle scrolling or stacking" })
+shortcuts.bind("SUPER + CTRL + SHIFT + M", layouts.toggle, { description = "Windows: Toggle scrolling or stacking" })
 for workspace = 1, 10 do
     local shortcut = "SUPER + SHIFT + " .. tostring(workspace % 10)
     hl.unbind(shortcut)
-    hl.bind(shortcut, function() layouts.move(workspace, false) end,
+    shortcuts.bind(shortcut, function() layouts.move(workspace, false) end,
         { description = "Workspaces: Move window to workspace " .. workspace })
     if per_monitor then
         for _, modifiers in ipairs({ "SUPER", "SUPER + CTRL" }) do
             local focus_shortcut = modifiers .. " + " .. tostring(workspace % 10)
             hl.unbind(focus_shortcut)
-            hl.bind(focus_shortcut, function() layouts.focus(workspace) end,
+            shortcuts.bind(focus_shortcut, function() layouts.focus(workspace) end,
                 { description = "Workspaces: Go to workspace " .. workspace })
             local move_shortcut = modifiers .. " + ALT + " .. tostring(workspace % 10)
             hl.unbind(move_shortcut)
-            hl.bind(move_shortcut, function() layouts.move(workspace, true) end,
+            shortcuts.bind(move_shortcut, function() layouts.move(workspace, true) end,
                 { description = "Workspaces: Move and follow window to workspace " .. workspace })
         end
     end
@@ -2238,7 +2339,7 @@ end
 for _, direction in ipairs({ { "J", "r+1" }, { "K", "r-1" }, { "H", "left" }, { "L", "right" } }) do
     local shortcut, target = "SUPER + " .. direction[1], direction[2]
     hl.unbind(shortcut)
-    hl.bind(shortcut, function()
+    shortcuts.bind(shortcut, function()
         if overview_active then
             hl.dispatch(hl.dsp.global("hyprstack:overview" .. direction[1]))
             return
@@ -2255,14 +2356,14 @@ end
 for _, direction in ipairs({ { "H", "l" }, { "L", "r" } }) do
     local shortcut = "SUPER + SHIFT + " .. direction[1]
     hl.unbind(shortcut)
-    hl.bind(shortcut, function()
+    shortcuts.bind(shortcut, function()
         if layouts.mode() == "scrolling" then hl.dispatch(hl.dsp.layout("swapcol " .. direction[2])) end
     end, { repeating = true, description = "Windows: Swap column " .. direction[2] })
 end
 for _, direction in ipairs({ { "J", 1 }, { "K", -1 } }) do
     local shortcut = "SUPER + SHIFT + " .. direction[1]
     hl.unbind(shortcut)
-    hl.bind(shortcut, function()
+    shortcuts.bind(shortcut, function()
         local monitor = hl.get_active_monitor()
         if monitor and monitor.active_workspace then
             layouts.move(monitor.active_workspace.id - layouts.workspace_base(monitor) + direction[2], true)
@@ -2270,19 +2371,25 @@ for _, direction in ipairs({ { "J", 1 }, { "K", -1 } }) do
     end, { description = "Workspaces: Move window to " .. (direction[2] == 1 and "next" or "previous") .. " workspace" })
 end
 hl.unbind("SUPER + O")
-hl.bind("SUPER + O", hl.dsp.global("hyprstack:overview"), { description = "Shell: Open overview" })
+shortcuts.bind("SUPER + O", hl.dsp.global("hyprstack:overview"), { description = "Shell: Open overview" })
 hl.unbind("SUPER + G")
-hl.bind("SUPER + G", layouts.toggle_gaps, { description = "Windows: Toggle window gaps" })
+shortcuts.bind("SUPER + G", layouts.toggle_gaps, { description = "Windows: Toggle window gaps" })
 hl.unbind("SUPER + SUPER_L")
 hl.unbind("SUPER + D")
 -- Wrap the global action so Hyprland can shadow the modifier-only shortcut
 -- when another key in a Super chord has already been used.
-hl.bind("SUPER + SUPER_L", function()
-    if hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super and not hl.plugin.hyprbars.solo_super() then return end
-    hl.dispatch(hl.dsp.global("hyprstack:dashboard"))
-end, { release = true, ignore_mods = true, transparent = hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super ~= nil,
-    description = "Shell: Open dashboard" })
-hl.bind("SUPER + D", hl.dsp.global("hyprstack:launcher"), { description = "Shell: Open launcher" })
+shortcuts.bind("SUPER + SUPER_L", nil, function(chord)
+    local solo = chord == "SUPER + SUPER_L"
+    return { release = solo, ignore_mods = solo, transparent = solo and hl.plugin.hyprbars
+        and hl.plugin.hyprbars.solo_super ~= nil, description = "Shell: Open dashboard" }
+end, function(chord)
+    return function()
+        if chord == "SUPER + SUPER_L" and hl.plugin.hyprbars and hl.plugin.hyprbars.solo_super
+            and not hl.plugin.hyprbars.solo_super() then return end
+        hl.dispatch(hl.dsp.global("hyprstack:dashboard"))
+    end
+end)
+shortcuts.bind("SUPER + D", hl.dsp.global("hyprstack:launcher"), { description = "Shell: Open launcher" })
 if per_monitor then
     for _, direction in ipairs({
         { 1, { "SUPER + mouse_down", "CTRL + SUPER + Right", "SUPER + Page_Down", "CTRL + SUPER + mouse_down" },
@@ -2292,12 +2399,12 @@ if per_monitor then
     }) do
         for _, shortcut in ipairs(direction[2]) do
             hl.unbind(shortcut)
-            hl.bind(shortcut, function() layouts.step(direction[1]) end, { repeating = not shortcut:find("mouse_"),
+            shortcuts.bind(shortcut, function() layouts.step(direction[1]) end, { repeating = not shortcut:find("mouse_"),
                 description = "Workspaces: " .. (direction[1] == 1 and "Next workspace" or "Previous workspace") })
         end
         for _, shortcut in ipairs(direction[3]) do
             hl.unbind(shortcut)
-            hl.bind(shortcut, function()
+            shortcuts.bind(shortcut, function()
                 local monitor = hl.get_active_monitor()
                 if monitor and monitor.active_workspace then
                     layouts.move(monitor.active_workspace.id - layouts.workspace_base(monitor) + direction[1], true)

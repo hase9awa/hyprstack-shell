@@ -21,23 +21,28 @@ Telegram/AyuGram и PiP остаются плавающими. Заголовк�
 
 Фокус меняется по нажатию. Заголовки позволяют перемещать, сворачивать,
 разворачивать и закрывать окна. Для переключения — **Alt+Tab**.
-Порядок и закрепление приложений: `~/.config/hyprstack/taskbar.json`.
+Порядок и закрепление приложений хранятся в `preferences.taskbar` в
+`~/.config/hyprstack/shell.json`.
 
 ## Рабочие столы мониторов
 
-Пример `~/.config/hyprstack/workspaces.json`:
+Распределение рабочих столов по мониторам настраивается в `shell.json`.
 
 ```json
 {
-  "per_monitor": true,
-  "count": 10
+  "preferences": {
+    "workspaces": {
+      "per_monitor": true,
+      "count": 10
+    }
+  }
 }
 ```
 
 У каждого экрана свой диапазон рабочих столов с локальными номерами 1–10.
-Настройки экранов задаются на странице «Дисплеи» в настройках оболочки
-(хранятся в `~/.config/hyprstack/monitors/<имя>/shell.json`, применяются
-`displays.lua` при запуске) или вручную в `~/.config/hyprstack/monitors.lua`.
+Настройки со страницы «Дисплеи» хранятся в разделе `monitors` в
+`shell.json`. При запуске их применяет `displays.lua`. Правила Hyprland
+можно задавать вручную в `~/.config/hyprstack/monitors.lua`.
 
 ## Нативный модуль
 

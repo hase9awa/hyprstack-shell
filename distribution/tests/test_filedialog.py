@@ -226,8 +226,10 @@ def main():
         start(1)
         assert status()["viewMode"] == "list" and status()["sortBy"] == "modified" and status()["reverse"]
         cancel()
-        settings_file = prefs / "file-dialog.json"
-        wait(lambda: settings_file.exists() and json.loads(settings_file.read_text()) ==
+        settings_file = prefs / "shell.json"
+        def file_preferences():
+            return json.loads(settings_file.read_text()).get("preferences", {}).get("file-dialog", {})
+        wait(lambda: settings_file.exists() and file_preferences() ==
             {"viewMode":"list", "sortBy":"modified", "reverse":True}, "persisted view preferences")
         shell_proc.terminate()
         shell_proc.wait(timeout=10)
@@ -241,14 +243,15 @@ def main():
         for name, modified in [("Files with spaces", 1600000150), ("Каталог", 1600000250)]:
             os.utime(home / name, (modified, modified))
         prefs_data = json.loads(settings_file.read_text())
-        prefs_data["folderSort"] = {str(home): {"sortBy": "modified", "reverse": True, "foldersFirst": False}}
+        prefs_data["preferences"]["file-dialog"]["folderSort"] = {
+            str(home): {"sortBy": "modified", "reverse": True, "foldersFirst": False}}
         settings_file.write_text(json.dumps(prefs_data))
         start(0)
         mixed = ["image # %.png", "Каталог", "second.txt", "Files with spaces", "hash # %.txt", "first.txt"]
         wait(lambda: status()["entries"] == mixed, "files and folders ordered together by date")
         click("fileDialogSort_modified")
         wait(lambda: status()["entries"] == mixed[::-1], "reverse mixed order")
-        wait(lambda: json.loads(settings_file.read_text()).get("folderSort", {}).get(str(home)) ==
+        wait(lambda: file_preferences().get("folderSort", {}).get(str(home)) ==
              {"sortBy": "modified", "reverse": False, "foldersFirst": False}, "persisted mixed order")
         assert status()["reverse"]
         cancel()

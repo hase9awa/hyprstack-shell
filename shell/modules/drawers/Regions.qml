@@ -101,6 +101,17 @@ Region {
         height: panel.visible ? root.panels.popoutsWrapper.reserved.height : 0
     }
 
+    Region {
+        // Keep a stationary click in the shell's input region while the
+        // previews shrink. Release the pixel as soon as the pointer moves.
+        readonly property point anchor: root.win.interactionWrapper.workspaceHoverAnchor
+        x: Math.floor(anchor.x) - 1
+        y: Math.floor(anchor.y) - 1
+        width: anchor.x >= 0 ? 3 : 0
+        height: width
+        intersection: Intersection.Subtract
+    }
+
     component R: Region {
         required property Item panel
 

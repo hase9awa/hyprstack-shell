@@ -297,22 +297,16 @@ Singleton {
         onLoaded: root.windowStates = JSON.parse(text()).windows ?? {}
     }
 
-    FileView {
-        path: `${Paths.config}/layouts.json`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    PreferenceFile {
+        section: "layouts"
         onLoaded: {
             const state = JSON.parse(text());
             root.layoutMode = (state.mode ?? state.default_mode) === "stacking" ? "stacking" : "scrolling";
         }
     }
 
-    FileView {
-        path: `${Paths.config}/workspaces.json`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
+    PreferenceFile {
+        section: "workspaces"
         onLoaded: {
             const state = JSON.parse(text());
             root.perMonitorWorkspaces = state.per_monitor === true;

@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.utils
 
 Singleton {
@@ -51,8 +50,7 @@ Singleton {
         else if (option === "motionBlur") motionBlur = !!value;
         else if (option === "motionBlurSamples") motionBlurSamples = bounded(value, 1, 64, 7);
         else return;
-        storage.setText(JSON.stringify(Object.assign({}, preferences, values())));
-        apply();
+        storage.setText(JSON.stringify(Object.assign({}, preferences, {[option]: values()[option]})));
     }
 
     function bounded(value: var, minimum: real, maximum: real, fallback: real, integer: var): real {
@@ -81,12 +79,9 @@ Singleton {
         end`);
     }
 
-    FileView {
+    PreferenceFile {
         id: storage
-        path: `${Paths.config}/effects.json`
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        section: "effects"
         onLoaded: {
             try {
                 const data = JSON.parse(text());
@@ -119,7 +114,6 @@ Singleton {
             root.loaded = true;
             root.apply();
         }
-        onLoadFailed: { root.loaded = true; root.apply(); }
     }
 
     Connections {

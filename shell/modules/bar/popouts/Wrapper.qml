@@ -26,6 +26,9 @@ Item {
     readonly property real nonAnimWidth: children.find(c => c.shouldBeActive)?.implicitWidth ?? content.implicitWidth
     readonly property real nonAnimHeight: children.find(c => c.shouldBeActive)?.implicitHeight ?? content.implicitHeight
     readonly property Item current: (content.item as Content)?.current ?? null
+    readonly property bool workspaceInteraction: hasCurrent && currentName === "workspacewindows" && !!current?.interacting
+    readonly property int workspaceResizeSequence: hasCurrent && currentName === "workspacewindows"
+        ? current?.resizeSequence ?? 0 : 0
     readonly property bool isDetached: detachedMode.length > 0
 
     property alias currentName: popoutState.currentName
@@ -77,11 +80,11 @@ Item {
     implicitHeight: flowClipped ? flowingHeight : nonAnimHeight
 
     Behavior on flowingWidth {
-        enabled: root.flowClipped && root.offsetScale<1
+        enabled: root.flowClipped && root.offsetScale<1 && !root.workspaceInteraction
         SmoothedAnimation { velocity: -1; duration: root.geometryDuration; maximumEasingTime: root.geometryDuration/3 }
     }
     Behavior on flowingHeight {
-        enabled: root.flowClipped && root.offsetScale<1
+        enabled: root.flowClipped && root.offsetScale<1 && !root.workspaceInteraction
         SmoothedAnimation { velocity: -1; duration: root.geometryDuration; maximumEasingTime: root.geometryDuration/3 }
     }
 

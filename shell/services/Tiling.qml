@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import qs.services
 import qs.utils
@@ -75,13 +74,9 @@ Singleton {
         else if (option === "edgeScroll") edgeScroll = !!value;
         else if (option === "autoscroll") autoscroll = !!value;
         else return;
-        storage.setText(JSON.stringify({desktopFrame: desktopFrame, gaps: gaps, gapsIn: gapsIn,
-            gapsOut: gapsOut, focusBorderWidth: focusBorderWidth, focusBorderColor: focusBorderColor,
-            focusBorderGradient: focusBorderGradient, focusBorderGradientEndColor: focusBorderGradientEndColor,
-            focusBorderGradientAngle: focusBorderGradientAngle,
-            windowRounding: windowRounding, focusOnHover: focusOnHover, focusHoverDelay: focusHoverDelay,
-            edgeScroll: edgeScroll, autoscroll: autoscroll}));
-        apply();
+        const preferences = JSON.parse(storage.text());
+        preferences[option] = root[option];
+        storage.setText(JSON.stringify(preferences));
     }
 
     function apply(): void {
@@ -97,12 +92,9 @@ Singleton {
         }, {gaps=${disabled.gaps},rounding=${disabled.rounding}}) end`);
     }
 
-    FileView {
+    PreferenceFile {
         id: storage
-        path: `${Paths.config}/tiling.json`
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        section: "tiling"
         onLoaded: {
             try {
                 const data = JSON.parse(text());
@@ -126,7 +118,6 @@ Singleton {
             root.loaded = true;
             root.apply();
         }
-        onLoadFailed: { root.loaded = true; root.apply(); }
     }
 
     Connections {

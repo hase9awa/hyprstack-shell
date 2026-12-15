@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.services
 import qs.utils
 
@@ -49,12 +48,9 @@ Singleton {
             activeColourRole: activeColourRole, inactiveColourRole: inactiveColourRole, size: size}));
     }
 
-    FileView {
+    PreferenceFile {
         id: storage
-        path: `${Paths.config}/workspace-icons.json`
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        section: "workspace-icons"
         onLoaded: {
             try {
                 const data = JSON.parse(text());
@@ -71,6 +67,5 @@ Singleton {
             }
             root.loaded = true;
         }
-        onLoadFailed: root.loaded = true
     }
 }

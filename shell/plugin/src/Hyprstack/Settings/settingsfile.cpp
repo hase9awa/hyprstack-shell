@@ -3,12 +3,14 @@
 #include <qdir.h>
 #include <qfile.h>
 #include <qfileinfo.h>
-#include <qjsonarray.h>
 #include <qjsondocument.h>
 #include <qjsonobject.h>
 #include <qloggingcategory.h>
 #include <qsavefile.h>
+#include <qset.h>
 
+#include <cerrno>
+#include <sys/file.h>
 #include <utility>
 
 #include "util/i18n.hpp"
@@ -28,18 +30,96 @@ namespace {
 
 // Max retries for loads which fail due to malformed JSON, e.g. partial writes
 constexpr int k_maxLoadRetries = 3;
+const QStringList k_sections { u"monitors"_s, u"tokens"_s, u"monitorTokens"_s };
+const QJsonValue k_absent(QJsonValue::Undefined);
+
+SettingsFile::LoadResult readDocument(const QString& path, QJsonObject& result, QString& message) {
+    using Result = SettingsFile::LoadResult;
+    QFile file(path);
+    if (!file.exists())
+        return Result::Unchanged;
+    if (!file.open(QIODevice::ReadOnly)) {
+        message = mark(u"Failed to open: %1"_s, { file.errorString() });
+        return Result::Error;
+    }
+
+    QJsonParseError error;
+    const auto doc = QJsonDocument::fromJson(file.readAll(), &error);
+    if (error.error != QJsonParseError::NoError || !doc.isObject()) {
+        message = mark(u"Failed to parse: %1"_s, { error.errorString() });
+        return Result::ParseError;
+    }
+    result = doc.object();
+    return Result::Unchanged;
+}
+
+QJsonValue getSection(QJsonObject doc, const QStringList& section) {
+    for (const auto& key : section) {
+        const auto value = doc.value(key);
+        if (!value.isObject())
+            return value;
+        doc = value.toObject();
+    }
+    if (section.isEmpty()) {
+        for (const auto& key : k_sections)
+            doc.remove(key);
+    }
+    return doc;
+}
+
+QJsonObject setSection(QJsonObject doc, const QStringList& section, const QJsonObject& value, qsizetype index = 0) {
+    if (section.isEmpty()) {
+        auto result = value;
+        for (const auto& key : k_sections) {
+            if (doc.contains(key))
+                result.insert(key, doc.value(key));
+        }
+        return result;
+    }
+
+    const auto& key = section.at(index);
+    doc.insert(key, index + 1 == section.size() ? value : setSection(doc.value(key).toObject(), section, value, index + 1));
+    return doc;
+}
+
+// Each writer owns the fields it changed, including deletions. Rebase those
+// edits on the latest document so layout and shell writes can overlap.
+QJsonValue mergeChanges(const QJsonValue& before, const QJsonValue& after, const QJsonValue& stored) {
+    if (before == after)
+        return stored;
+    if ((!after.isUndefined() && !after.isObject()) || (!before.isObject() && !after.isObject()))
+        return after;
+
+    const auto previous = before.toObject();
+    const auto edited = after.toObject();
+    auto result = stored.toObject();
+    const auto previousKeys = previous.keys();
+    const auto editedKeys = edited.keys();
+    QSet<QString> keys(previousKeys.begin(), previousKeys.end());
+    for (const auto& key : editedKeys)
+        keys.insert(key);
+    for (const auto& key : keys) {
+        const auto value = mergeChanges(previous.value(key), edited.value(key), result.value(key));
+        if (value.isUndefined())
+            result.remove(key);
+        else
+            result.insert(key, value);
+    }
+    return result.isEmpty() && after.isUndefined() ? k_absent : QJsonValue(result);
+}
 
 } // namespace
 
-SettingsFile::SettingsFile(QString path, QObject* parent)
+SettingsFile::SettingsFile(Location location, QObject* parent)
     : QObject(parent)
-    , m_path(std::move(path))
+    , m_location(std::move(location))
     , m_watcher(new QFileSystemWatcher(this))
     , m_saveDebounce(new QTimer(this))
     , m_loadDebounce(new QTimer(this))
     , m_loadRetries(0) {
     m_saveDebounce->setSingleShot(true);
     m_saveDebounce->setInterval(500); // Save at most once every 500ms
+    QObject::connect(m_saveDebounce, &QTimer::timeout, this, &SettingsFile::save);
 
     m_loadDebounce->setSingleShot(true);
     m_loadDebounce->setInterval(50); // Coalesce watcher events within 50ms
@@ -52,7 +132,7 @@ SettingsFile::SettingsFile(QString path, QObject* parent)
 }
 
 std::optional<QJsonValue> SettingsFile::read() const {
-    return m_lastData;
+    return m_pendingWrite ? m_pendingWrite : m_lastData;
 }
 
 void SettingsFile::write(const QJsonValue& json) {
@@ -66,25 +146,21 @@ void SettingsFile::onFileChanged() {
 }
 
 void SettingsFile::onDirChanged() {
-    // Ignore if the file is already watched
-    if (m_watcher->files().contains(m_path))
-        return;
-
     initWatcher();
-
-    if (QFile::exists(m_path))
-        scheduleLoad();
+    scheduleLoad();
 }
 
 void SettingsFile::initWatcher() {
-    const QFileInfo info(m_path);
-    const auto dir = info.absolutePath();
-
-    if (QDir(dir).exists() && !m_watcher->directories().contains(dir))
-        m_watcher->addPath(dir);
-
-    if (info.exists() && !m_watcher->files().contains(m_path))
-        m_watcher->addPath(m_path);
+    for (const auto& path : { m_location.path, m_location.legacyPath }) {
+        if (path.isEmpty())
+            continue;
+        const QFileInfo info(path);
+        const auto dir = info.absolutePath();
+        if (QDir(dir).exists() && !m_watcher->directories().contains(dir))
+            m_watcher->addPath(dir);
+        if (info.exists() && !m_watcher->files().contains(path))
+            m_watcher->addPath(path);
+    }
 }
 
 void SettingsFile::scheduleLoad() {
@@ -102,114 +178,100 @@ void SettingsFile::onLoadDebounced() {
     if (load(isFinalTry) == LoadResult::ParseError && !isFinalTry) {
         // Likely a partial write, retry after another debounce
         ++m_loadRetries;
-        qCDebug(lcSettingsFile, "Retrying load of %s (%d/%d)", qUtf8Printable(m_path), m_loadRetries, k_maxLoadRetries);
+        qCDebug(lcSettingsFile, "Retrying load of %s (%d/%d)", qUtf8Printable(m_location.path), m_loadRetries, k_maxLoadRetries);
         m_loadDebounce->start();
     }
 }
 
 SettingsFile::LoadResult SettingsFile::load(bool reportErrors) {
-    QFile file(m_path);
-
-    if (!file.exists()) {
-        if (m_lastData) {
-            m_lastData = std::nullopt;
-            emit changed();
-            return LoadResult::Changed;
+    QJsonObject doc;
+    QString message;
+    auto result = readDocument(m_location.path, doc, message);
+    auto value = getSection(doc, m_location.section);
+    if (result == LoadResult::Unchanged && value.isUndefined() && doc.value(u"schemaVersion"_s).toInt() < 1
+        && !m_location.legacyPath.isEmpty() && QFile::exists(m_location.legacyPath)) {
+        QJsonObject legacy;
+        result = readDocument(m_location.legacyPath, legacy, message);
+        value = legacy;
+    }
+    if (result != LoadResult::Unchanged) {
+        if (result != LoadResult::ParseError || reportErrors) {
+            qCWarning(lcSettingsFile) << m_location.path << message;
+            emit readFailed(message);
         }
-        return LoadResult::Unchanged;
+        return result;
     }
 
-    if (!file.open(QIODevice::ReadOnly)) {
-        qCWarning(lcSettingsFile, "Failed to open %s for reading: %s", qUtf8Printable(m_path),
-            qUtf8Printable(file.errorString()));
-        emit readFailed(mark(u"Failed to open: %1"_s, { file.errorString() }));
-        return LoadResult::Error;
-    }
-
-    const auto data = file.readAll();
-    file.close();
-
-    QJsonParseError error;
-    const auto doc = QJsonDocument::fromJson(data, &error);
-
-    if (error.error != QJsonParseError::NoError) {
-        if (reportErrors) {
-            qCWarning(lcSettingsFile, "Failed to parse %s as JSON: %s", qUtf8Printable(m_path),
-                qUtf8Printable(error.errorString()));
-            emit readFailed(mark(u"Failed to parse: %1"_s, { error.errorString() }));
-        } else {
-            qCDebug(lcSettingsFile, "Failed to parse %s as JSON: %s", qUtf8Printable(m_path),
-                qUtf8Printable(error.errorString()));
-        }
-        return LoadResult::ParseError;
-    }
-
-    const auto json = doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array());
-
+    const auto json = value.isUndefined() ? std::optional<QJsonValue>() : std::optional(value);
     if (json == m_lastData)
         return LoadResult::Unchanged;
 
-    // Clear pending write, stuff loaded from file should take precedence
-    m_pendingWrite = std::nullopt;
-
+    if (m_pendingWrite)
+        m_pendingWrite = mergeChanges(m_lastData.value_or(k_absent), *m_pendingWrite, value);
     m_lastData = json;
     emit changed();
-
-    qCDebug(lcSettingsFile) << "Read JSON from" << m_path;
-    qCDebug(lcSettingsFile) << " " << json;
-
     return LoadResult::Changed;
 }
 
 void SettingsFile::save() {
-    if (!m_pendingWrite)
+    if (!m_pendingWrite || m_saveDebounce->isActive())
         return;
-
-    if (m_saveDebounce->isActive()) {
-        // Queue save for debounce end
-        QObject::connect(m_saveDebounce, &QTimer::timeout, this, &SettingsFile::save,
-            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange) ConnectionType is OR-able by design
-            static_cast<Qt::ConnectionType>(Qt::UniqueConnection | Qt::SingleShotConnection));
-        return;
-    }
-
-    // Debounce regardless of whether the save actually succeeded
     m_saveDebounce->start();
 
-    const auto json = m_pendingWrite.value();
-    const auto data = (json.isObject() ? QJsonDocument(json.toObject()) : QJsonDocument(json.toArray())).toJson();
-    m_pendingWrite = std::nullopt;
-
-    const auto dir = QFileInfo(m_path).absolutePath();
+    const auto fail = [this](const QString& message) {
+        m_pendingWrite.reset();
+        qCWarning(lcSettingsFile) << m_location.path << message;
+        emit writeFailed(message);
+    };
+    const auto dir = QFileInfo(m_location.path).absolutePath();
 
     if (!QDir().mkpath(dir)) {
-        qCWarning(lcSettingsFile) << "Failed to create dir" << dir;
-        emit writeFailed(mark(u"Failed to create parent directory"_s));
+        fail(mark(u"Failed to create parent directory"_s));
         return;
     }
 
-    // Write atomically
-    QSaveFile file(m_path);
-
-    if (!file.open(QIODevice::WriteOnly)) {
-        qCWarning(lcSettingsFile, "Failed to open %s for writing: %s", qUtf8Printable(m_path),
-            qUtf8Printable(file.errorString()));
-        emit writeFailed(mark(u"Failed to open: %1"_s, { file.errorString() }));
+    QFile lock(dir + u"/.settings.lock"_s);
+    if (!lock.open(QIODevice::ReadWrite)) {
+        fail(mark(u"Failed to open: %1"_s, { lock.errorString() }));
+        return;
+    }
+    if (flock(lock.handle(), LOCK_EX | LOCK_NB) < 0) {
+        if (errno != EWOULDBLOCK && errno != EINTR)
+            fail(mark(u"Failed to write: %1"_s, { lock.fileName() }));
         return;
     }
 
-    file.write(data);
-
-    if (!file.commit()) {
-        qCWarning(lcSettingsFile, "Failed to write %s: %s", qUtf8Printable(m_path), qUtf8Printable(file.errorString()));
-        emit writeFailed(mark(u"Failed to write: %1"_s, { file.errorString() }));
+    QJsonObject doc;
+    QString message;
+    if (readDocument(m_location.path, doc, message) != LoadResult::Unchanged) {
+        fail(message);
         return;
     }
+    auto current = getSection(doc, m_location.section);
+    if (current.isUndefined() && doc.value(u"schemaVersion"_s).toInt() < 1)
+        current = m_lastData.value_or(k_absent);
+    const auto merged = mergeChanges(m_lastData.value_or(k_absent), *m_pendingWrite, current).toObject();
+    const auto next = setSection(doc, m_location.section, merged);
+    if (next != doc || !QFile::exists(m_location.path)) {
+        QSaveFile file(m_location.path);
+        if (!file.open(QIODevice::WriteOnly)) {
+            fail(mark(u"Failed to open: %1"_s, { file.errorString() }));
+            return;
+        }
+        const auto data = QJsonDocument(next).toJson();
+        if (file.write(data) != data.size() || !file.commit()) {
+            fail(mark(u"Failed to write: %1"_s, { file.errorString() }));
+            return;
+        }
+    }
 
-    m_lastData = json;
-    qCDebug(lcSettingsFile) << "Saved" << m_path;
-
+    lock.close();
+    const auto changedOnDisk = *m_pendingWrite != QJsonValue(merged);
+    m_pendingWrite.reset();
+    m_lastData = merged;
     initWatcher(); // The file may have just been created, or replaced by the rename
+    if (changedOnDisk)
+        emit changed();
     emit saved();
 }
 

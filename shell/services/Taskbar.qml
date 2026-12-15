@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.utils
 
 Singleton {
@@ -35,12 +34,9 @@ Singleton {
         persist();
     }
 
-    FileView {
+    PreferenceFile {
         id: storage
-        path: `${Paths.config}/taskbar.json`
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        section: "taskbar"
         onLoaded: {
             try {
                 const data = JSON.parse(text());
@@ -51,6 +47,5 @@ Singleton {
             }
             root.loaded = true;
         }
-        onLoadFailed: root.loaded = true
     }
 }

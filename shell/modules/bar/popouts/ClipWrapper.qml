@@ -76,7 +76,7 @@ Item {
     }
 
     Behavior on x {
-        enabled: !content.flowClipped && root.offsetScale === 0 && !content.isDetached
+        enabled: !content.flowClipped && root.offsetScale === 0 && !content.isDetached && !content.workspaceInteraction
         Anim {
             duration: content.animLength
             easing: content.animCurve

@@ -12,7 +12,7 @@ class RootNode : public ObjectNode {
     Q_PROPERTY(QList<hyprstack::settings::Diagnostic> diagnostics READ diagnostics NOTIFY diagnosticsChanged)
 
 public:
-    explicit RootNode(const QString& path, RootNode* fallback, QObject* parent = nullptr);
+    explicit RootNode(SettingsFile::Location location, RootNode* fallback, QObject* parent = nullptr);
 
     [[nodiscard]] QList<Diagnostic> diagnostics() const;
 

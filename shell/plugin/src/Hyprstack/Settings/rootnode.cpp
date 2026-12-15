@@ -4,9 +4,9 @@
 
 namespace hyprstack::settings {
 
-RootNode::RootNode(const QString& path, RootNode* fallback, QObject* parent)
+RootNode::RootNode(SettingsFile::Location location, RootNode* fallback, QObject* parent)
     : ObjectNode(fallback, parent)
-    , m_file(new SettingsFile(path, this)) {
+    , m_file(new SettingsFile(std::move(location), this)) {
     QObject::connect(batcher(), &ChangeBatcher::dirtied, this, &RootNode::saveToFile);
     QObject::connect(m_file, &SettingsFile::changed, this, &RootNode::reloadFromFile);
     QObject::connect(m_file, &SettingsFile::saved, this, &RootNode::saved);
