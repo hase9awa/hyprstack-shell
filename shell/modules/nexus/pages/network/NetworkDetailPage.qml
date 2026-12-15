@@ -199,7 +199,8 @@ PageBase {
             first: true
             icon: "signal_wifi_4_bar"
             label: Tr.tr("Signal")
-            value: root.ap ? Strings.percent(root.ap.strength) : "—"
+            // TRANSLATORS: %1 = signal percentage, %2 = signal level; dBm is a unit, leave it untranslated
+            value: root.ap ? (Nmcli.activeSignalDbm < 0 ? Tr.tr("%1 (%2 dBm)").arg(Strings.percent(root.ap.strength)).arg(Nmcli.activeSignalDbm) : Strings.percent(root.ap.strength)) : "—"
             visible: root.isActive
         }
 

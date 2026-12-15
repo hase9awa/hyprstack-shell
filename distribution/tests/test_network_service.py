@@ -96,7 +96,8 @@ class NetworkServiceTests(unittest.TestCase):
             marker = next((s.partition("NETWORK_RESULT ")[2] for s in output.splitlines() if "NETWORK_RESULT " in s), "")
             self.assertTrue(marker, output)
             state = json.loads(marker)
-            calls = (base / "calls").read_text().splitlines()
+            calls_path = base / "calls"
+            calls = calls_path.read_text().splitlines() if calls_path.exists() else []
             return state, calls
 
     def test_monitor_burst_and_command_lifetime(self):
@@ -109,6 +110,31 @@ class NetworkServiceTests(unittest.TestCase):
         self.assertEqual(state["address"], "192.0.2.1")
         self.assertEqual((state["saved"], state["security"], state["savedReplies"]), ([state["ssid"]], "sae", 4))
         self.assertEqual(sum(c.endswith("NAME,TYPE connection show") for c in calls), 2)
+
+    def test_wireless_signal_dbm_parsing(self):
+        state, _ = self.run_service('''import QtQuick
+import Quickshell
+import qs.services
+ShellRoot {
+    Timer {
+        running: true
+        interval: 100
+        onTriggered: {
+            const proc = "Inter-| sta-|   Quality        |   Discarded packets | Missed | WE\\n"
+                + " face | tus | link level noise |  nwid  crypt   frag  retry | beacon | 22\\n"
+                + " wlan0: 0000   47.  -63.  -256        0      0      0      0    613        0\\n";
+            console.log("NETWORK_RESULT", JSON.stringify({
+                dbm: Nmcli.parseWirelessSignalDbm(proc, "wlan0"),
+                otherInterface: Nmcli.parseWirelessSignalDbm(proc, "wlan1"),
+                nonDbm: Nmcli.parseWirelessSignalDbm(" wlan0: 0000 47. 63. -256\\n", "wlan0"),
+                empty: Nmcli.parseWirelessSignalDbm("", "wlan0"),
+                noInterface: Nmcli.parseWirelessSignalDbm(proc, "")
+            }));
+            Qt.quit();
+        }
+    }
+}''')
+        self.assertEqual(state, {"dbm": -63, "otherInterface": 0, "nonDbm": 0, "empty": 0, "noInterface": 0})
 
     def test_activation_results_belong_to_the_request(self):
         state, calls = self.run_service('''import QtQuick
