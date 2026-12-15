@@ -171,7 +171,7 @@ def main():
             return None
 
         override = wait(launcher_override, "the launcher override is stored")
-        assert override.get("keys") == ["SUPER + F7"], override
+        assert "SUPER + F7" in (override.get("keys") or []), override
         print("PASS: a suffix row records a full key combination", flush=True)
 
         # The layout menu and its ~100 items are built on the first press,

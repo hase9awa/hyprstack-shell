@@ -421,11 +421,16 @@ PageBase {
     readonly property int recordingIndex: recordingCustom ? Number(recordingId.slice(7)) : -1
     readonly property var recordingEntry: recordingCustom ? null : Catalog.entries.find(e => e.id === recordingId) ?? null
 
-    function startRecording(id: string, append: var): void {
+    function startRecording(id: string): void {
         if (root.recording)
             return;
+        const custom = id.startsWith("custom:");
+        const entry = custom ? null : Catalog.entries.find(e => e.id === id) ?? null;
+        // Rows that show editable chips add to their list; a workspace
+        // template replaces its modifier set because every base grows the
+        // same digit.
         root.recordingId = id;
-        root.recordingAppend = append === true;
+        root.recordingAppend = custom || !entry?.modifier || !!entry?.suffixKey;
         root.modifierChord = "";
         root.heldModifierKeys = ({});
         root.forceActiveFocus();
@@ -459,8 +464,13 @@ PageBase {
                 entry.keys = append ? Bindings.appendCombo(entry.keys, combo) : [combo];
         } else if (append) {
             const row = root.rows.find(r => r.kind === "edit" && r.id === id);
-            if (row)
-                root.setOverride(id, Bindings.appendCombo(root.concreteCombos(row), combo));
+            if (row) {
+                const current = root.concreteCombos(row);
+                const keys = Bindings.appendCombo(current, combo);
+                // Do not create an override just to repeat what is already bound.
+                if (keys.length !== current.length)
+                    root.setOverride(id, keys);
+            }
         } else {
             root.setOverride(id, [combo]);
         }
@@ -955,15 +965,8 @@ PageBase {
                             icon: "keyboard"
                             type: IconButton.Tonal
                             onClicked: root.startRecording(entry.row.id)
-                            Accessible.name: Tr.tr("Change shortcut")
-                        }
-
-                        IconButton {
-                            visible: entry.edit && (!entry.row.modifier || entry.row.suffixKey)
-                            icon: "add"
-                            type: IconButton.Tonal
-                            onClicked: root.startRecording(entry.row.id, true)
-                            Accessible.name: Tr.tr("Add shortcut")
+                            Accessible.name: entry.row.modifier && !entry.row.suffixKey
+                                ? Tr.tr("Change shortcut") : Tr.tr("Add shortcut")
                         }
 
                         IconButton {
@@ -1074,13 +1077,6 @@ PageBase {
                             icon: "keyboard"
                             type: IconButton.Tonal
                             onClicked: root.startRecording("custom:" + shortcut.index)
-                            Accessible.name: Tr.tr("Change shortcut")
-                        }
-
-                        IconButton {
-                            icon: "add"
-                            type: IconButton.Tonal
-                            onClicked: root.startRecording("custom:" + shortcut.index, true)
                             Accessible.name: Tr.tr("Add shortcut")
                         }
 
