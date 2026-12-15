@@ -35,18 +35,27 @@ Singleton {
     property string ethernetDataUsage: ""
     // Link speed of the active ethernet interface (from sysfs), e.g. "1 Gbps".
     property string ethernetSpeed: ""
+    // PPPoE over wired interfaces: ppp devices (ppp0, ...) and saved profiles.
+    property var pppDevices: []
+    property var pppoeDeviceDetails: null
+    property list<string> pppoeConnections: []
+    readonly property var activePppoe: pppDevices.find(d => d.connected) ?? null
     readonly property list<EthernetDevice> ethernetDevices: []
     readonly property EthernetDevice activeEthernet: ethernetDevices.find(d => d.connected) ?? null
     // True when at least one wired device has a carrier (cable plugged in).
     // nmcli reports "unavailable" for ethernet NICs with no link, so we treat
     // anything other than that as a usable connection.
     readonly property bool hasAvailableEthernet: ethernetDevices.some(d => d.state !== "unavailable")
+    // The wired section also hosts PPPoE profiles, which outlive the carrier.
+    readonly property bool hasWiredContent: hasAvailableEthernet || pppoeConnections.length > 0 || pppDevices.length > 0
     property list<var> activeProcesses: []
 
     // Constants
     readonly property string deviceTypeWifi: "wifi"
     readonly property string deviceTypeEthernet: "ethernet"
+    readonly property string deviceTypePpp: "ppp"
     readonly property string connectionTypeWireless: "802-11-wireless"
+    readonly property string connectionTypePppoe: "pppoe"
     readonly property string nmcliCommandDevice: "device"
     readonly property string nmcliCommandConnection: "connection"
     readonly property string nmcliCommandWifi: "wifi"
@@ -158,6 +167,8 @@ Singleton {
                     shouldInclude = true;
                 } else if (filterType === root.deviceTypeEthernet && deviceType === root.deviceTypeEthernet) {
                     shouldInclude = true;
+                } else if (filterType === root.deviceTypePpp && deviceType === root.deviceTypePpp) {
+                    shouldInclude = true;
                 } else if (filterType === "both" && (deviceType === root.deviceTypeWifi || deviceType === root.deviceTypeEthernet)) {
                     shouldInclude = true;
                 }
@@ -239,6 +250,12 @@ Singleton {
             interface: d.device, type: d.type, state: d.state, connection: d.connection,
             connected: isConnectedState(d.state)
         })));
+        // PPP interfaces have no sysfs device link, so they skip the physical
+        // filter above, but they do belong to the wired view.
+        root.pppDevices = parseDeviceStatusOutput(output, root.deviceTypePpp).map(d => ({
+            device: d.device, type: d.type, state: d.state, connection: d.connection,
+            connected: isConnectedState(d.state)
+        }));
     }
 
     // Sync a list of ethernet devices to the existing device list. Same logic as getNetworks
@@ -332,6 +349,201 @@ Singleton {
             }
             if (callback)
                 callback(result);
+        });
+    }
+
+    // ---- PPPoE over wired interfaces -------------------------------------
+
+    function pppoeConnected(connectionName: string): bool {
+        return !!connectionName && !!root.activePppoe && root.activePppoe.connection === connectionName;
+    }
+
+    // NetworkManager added pppoe.parent in 1.46. Older versions reject it.
+    function isUnsupportedPppoeParent(error: string): bool {
+        return !!error && /pppoe\.parent|invalid property|unknown property/i.test(error);
+    }
+
+    function finishPppoeChange(result: var, callback: var): void {
+        if (result.success)
+            loadSavedConnections();
+        if (callback)
+            callback(result);
+    }
+
+    // Creates a PPPoE profile on a wired parent interface.
+    function addPppoeConnection(name: string, parentInterface: string, username: string, password: string, service: string, autoconnect: bool, callback: var): void {
+        if (!name || name.length === 0) {
+            if (callback)
+                callback({success: false, output: "", error: "No connection name specified", exitCode: -1});
+            return;
+        }
+
+        function command(withParent: bool): list<string> {
+            const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.connectionTypePppoe,
+                         root.connectionParamConName, name,
+                         "pppoe.username", username ?? "",
+                         "pppoe.password", password ?? ""];
+            if (withParent && parentInterface && parentInterface.length > 0)
+                cmd.push("pppoe.parent", parentInterface);
+            if (service && service.length > 0)
+                cmd.push("pppoe.service", service);
+            cmd.push("connection.autoconnect", autoconnect ? "yes" : "no");
+            return cmd;
+        }
+
+        executeCommand(command(true), result => {
+            if (!result.success && parentInterface && parentInterface.length > 0 && root.isUnsupportedPppoeParent(result.error))
+                executeCommand(command(false), retry => root.finishPppoeChange(retry, callback));
+            else
+                root.finishPppoeChange(result, callback);
+        });
+    }
+
+    // Updates a saved PPPoE profile. An empty password keeps the stored one.
+    function updatePppoeConnection(name: string, config: var, callback: var): void {
+        if (!name || name.length === 0) {
+            if (callback)
+                callback({success: false, output: "", error: "No connection specified", exitCode: -1});
+            return;
+        }
+
+        function command(withParent: bool): list<string> {
+            const cmd = [root.nmcliCommandConnection, "modify", name];
+            if (config.username !== undefined && config.username !== null)
+                cmd.push("pppoe.username", config.username);
+            if (config.password && config.password.length > 0)
+                cmd.push("pppoe.password", config.password);
+            if (config.service !== undefined && config.service !== null)
+                cmd.push("pppoe.service", config.service);
+            if (withParent && config.parent && config.parent.length > 0)
+                cmd.push("pppoe.parent", config.parent);
+            cmd.push("connection.autoconnect", config.autoconnect ? "yes" : "no");
+            return cmd;
+        }
+
+        executeCommand(command(true), result => {
+            if (!result.success && config.parent && root.isUnsupportedPppoeParent(result.error))
+                executeCommand(command(false), retry => root.finishPppoeChange(retry, callback));
+            else
+                root.finishPppoeChange(result, callback);
+        });
+    }
+
+    // Reads the editable settings of a PPPoE profile. The password is a secret
+    // and is intentionally not read back.
+    function getPppoeConfig(connectionName: string, callback: var): void {
+        if (!connectionName || connectionName.length === 0) {
+            if (callback)
+                callback(null);
+            return;
+        }
+        executeCommand(["-t", "-f", "pppoe.username,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name",
+                        root.nmcliCommandConnection, "show", connectionName], result => {
+            if (!result.success && root.isUnsupportedPppoeParent(result.error)) {
+                executeCommand(["-t", "-f", "pppoe.username,pppoe.service,connection.autoconnect,connection.interface-name",
+                                root.nmcliCommandConnection, "show", connectionName], retry => {
+                    if (callback)
+                        callback(retry.success ? root.parsePppoeConfig(retry.output, false) : null);
+                });
+                return;
+            }
+            if (callback)
+                callback(result.success ? root.parsePppoeConfig(result.output, true) : null);
+        });
+    }
+
+    function parsePppoeConfig(output: string, hasParent: bool): var {
+        const cfg = {
+            username: "",
+            service: "",
+            parent: "",
+            autoconnect: true,
+            ifname: ""
+        };
+        for (const line of (output ?? "").split("\n")) {
+            const fields = terseFields(line);
+            if (fields.length < 2)
+                continue;
+            const key = fields[0];
+            const value = fields[1];
+            if (key === "pppoe.username")
+                cfg.username = value;
+            else if (key === "pppoe.service")
+                cfg.service = value;
+            else if (key === "pppoe.parent" && hasParent)
+                cfg.parent = value;
+            else if (key === "connection.autoconnect")
+                cfg.autoconnect = value !== "no";
+            else if (key === "connection.interface-name")
+                cfg.ifname = value;
+        }
+        return cfg;
+    }
+
+    function deleteConnection(connectionName: string, callback: var): void {
+        if (!connectionName || connectionName.length === 0) {
+            if (callback)
+                callback({success: false, output: "", error: "No connection specified", exitCode: -1});
+            return;
+        }
+        executeCommand([root.nmcliCommandConnection, "delete", connectionName], result => {
+            if (result.success)
+                loadSavedConnections();
+            if (callback)
+                callback(result);
+        });
+    }
+
+    function connectPppoe(connectionName: string, callback: var): void {
+        if (!connectionName || connectionName.length === 0) {
+            if (callback)
+                callback({success: false, output: "", error: "No connection specified", exitCode: -1});
+            return;
+        }
+        executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
+            if (result.success)
+                Qt.callLater(() => root.refreshOnConnectionChange());
+            if (callback)
+                callback(result);
+        });
+    }
+
+    function disconnectPppoe(connectionName: string, callback: var): void {
+        if (!connectionName || connectionName.length === 0) {
+            if (callback)
+                callback({success: false, output: "", error: "No connection specified", exitCode: -1});
+            return;
+        }
+        executeCommand([root.nmcliCommandConnection, "down", connectionName], result => {
+            if (result.success) {
+                root.pppoeDeviceDetails = null;
+                Qt.callLater(() => root.refreshOnConnectionChange());
+            }
+            if (callback)
+                callback(result);
+        });
+    }
+
+    // Reads IP/gateway/DNS of the ppp interface backing the active PPPoE link.
+    function getPppoeDeviceDetails(interfaceName: string, callback: var): void {
+        if (!interfaceName || interfaceName.length === 0)
+            interfaceName = root.activePppoe ? root.activePppoe.device : "";
+        if (!interfaceName || interfaceName.length === 0) {
+            root.pppoeDeviceDetails = null;
+            if (callback)
+                callback(null);
+            return;
+        }
+        executeCommand([root.nmcliCommandDevice, "show", interfaceName], result => {
+            if (!result.success || !result.output) {
+                if (callback)
+                    callback(root.pppoeDeviceDetails);
+                return;
+            }
+            const details = parseDeviceDetails(result.output, true);
+            root.pppoeDeviceDetails = details;
+            if (callback)
+                callback(details);
         });
     }
 
@@ -501,6 +713,7 @@ Singleton {
         const names = [];
         const wireless = [];
         const ssids = [];
+        const pppoe = [];
         const security = Object.create(null);
         let index = 0;
 
@@ -509,6 +722,7 @@ Singleton {
                 root.savedConnections = names;
                 root.savedConnectionSecurity = security;
                 root.savedConnectionSsids = ssids;
+                root.pppoeConnections = pppoe;
             }
             if (root.savedRefreshPending) {
                 root.savedRefreshPending = false;
@@ -558,6 +772,8 @@ Singleton {
                     names.push(name);
                     if (type === root.connectionTypeWireless)
                         wireless.push(name);
+                    else if (type === root.connectionTypePppoe)
+                        pppoe.push(name);
                 }
             }
             readNext();
@@ -1292,6 +1508,10 @@ Singleton {
                 getEthernetDeviceDetails(root.activeEthernet.iface);
             else
                 root.ethernetDeviceDetails = null;
+            if (root.activePppoe)
+                getPppoeDeviceDetails(root.activePppoe.device);
+            else
+                root.pppoeDeviceDetails = null;
         });
     }
 

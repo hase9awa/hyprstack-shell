@@ -25,10 +25,26 @@ case "$*" in
         if [ ! -f "$NET_FIXTURE/retried" ]; then touch "$NET_FIXTURE/retried"; exit 10; fi ;;
     'radio wifi') echo enabled ;;
     *'d w') printf '%s\n' 'yes:80:2412:Lab\:A\\B:AA\:BB:WPA2' ;;
-    *'device status') printf '%s\n' 'wlan0:wifi:connected:Lab\:A\\B' ;;
+    *'device status') printf '%s\n' 'wlan0:wifi:connected:Lab\:A\\B' 'ppp0:ppp:connected:PPPoE Profile' ;;
     'device show wlan0') echo 'IP4.ADDRESS[1]: 192.0.2.1/24' ;;
-    *'NAME,TYPE connection show') printf '%s\n' 'Profile\:1:802-11-wireless' 'Ethernet:802-3-ethernet' ;;
+    *'NAME,TYPE connection show') printf '%s\n' 'Profile\:1:802-11-wireless' 'Ethernet:802-3-ethernet' 'PPPoE Profile:pppoe' ;;
     *'connection show Profile:1') printf '%s\n' '802-11-wireless.ssid:Lab\:A\\B' '802-11-wireless-security.key-mgmt:sae' ;;
+    '-t -f pppoe.username,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
+        printf '%s\n' 'pppoe.username:ispuser' 'pppoe.service:' 'pppoe.parent:eth0' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
+    '-t -f pppoe.username,pppoe.service,pppoe.parent,connection.autoconnect,connection.interface-name connection show Old PPPoE')
+        echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
+    '-t -f pppoe.username,pppoe.service,connection.autoconnect,connection.interface-name connection show Old PPPoE')
+        printf '%s\n' 'pppoe.username:olduser' 'pppoe.service:' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
+    'connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc connection.autoconnect yes')
+        echo "Connection 'New PPPoE' added." ;;
+    *'con-name Old PPPoE'*'pppoe.parent'*)
+        echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
+    'connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes')
+        echo "Connection 'Old PPPoE' added." ;;
+    'connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no')
+        echo "Connection 'PPPoE Profile' modified." ;;
+    'connection up PPPoE Profile') echo 'Connection successfully activated' ;;
+    'connection down PPPoE Profile') echo "Connection 'PPPoE Profile' successfully deactivated" ;;
 esac
 '''
 QML = '''import QtQuick
@@ -190,6 +206,69 @@ ShellRoot {
         self.assertFalse(any("connection delete" in call for call in calls))
         self.assertIsNone(state["pending"])
         self.assertEqual(state["subnet"], "0.0.0.0")
+
+    def test_pppoe_profiles(self):
+        state, calls = self.run_service('''import QtQuick
+import Quickshell
+import qs.services
+ShellRoot {
+    id: root
+    property var replies: []
+    property var config: null
+    property var oldConfig: null
+    property bool devicesLoaded: false
+    property int step: 0
+    function record(label: string, result: var): void {
+        replies.push([label, result.success, (result.error || "").trim()]);
+    }
+    Timer {
+        interval: 60
+        running: true
+        repeat: true
+        onTriggered: {
+            if (root.step === 0) {
+                root.step++;
+                Nmcli.loadSavedConnections(() => {});
+            } else if (root.step === 1 && Nmcli.pppoeConnections.length > 0) {
+                root.step++;
+                Nmcli.getEthernetInterfaces(() => { root.devicesLoaded = true; });
+                Nmcli.addPppoeConnection("New PPPoE", "eth0", "user", "pass", "svc", true, r => {
+                    root.record("add", r);
+                    Nmcli.addPppoeConnection("Old PPPoE", "eth0", "user", "pass", "", true, r2 => root.record("add-old", r2));
+                });
+            } else if (root.step === 2 && root.replies.length >= 2) {
+                root.step++;
+                Nmcli.getPppoeConfig("PPPoE Profile", cfg => root.config = cfg);
+                Nmcli.getPppoeConfig("Old PPPoE", cfg => root.oldConfig = cfg);
+                Nmcli.updatePppoeConnection("PPPoE Profile", {username: "ispuser2", password: "newpass", service: "svc2", parent: "eth1", autoconnect: false}, r => root.record("modify", r));
+            } else if (root.step === 3 && root.replies.length >= 3 && root.devicesLoaded && root.config !== null && root.oldConfig !== null) {
+                root.step++;
+                Nmcli.connectPppoe("PPPoE Profile", r => root.record("connect", r));
+            } else if (root.step === 4 && root.replies.some(r => r[0] === "connect")) {
+                root.step++;
+                Nmcli.disconnectPppoe("PPPoE Profile", r => root.record("disconnect", r));
+            } else if (root.step === 5 && root.replies.some(r => r[0] === "disconnect")) {
+                console.log("NETWORK_RESULT", JSON.stringify({replies: root.replies,
+                    profiles: Nmcli.pppoeConnections, active: Nmcli.activePppoe?.connection,
+                    device: Nmcli.activePppoe?.device, config: root.config, oldConfig: root.oldConfig}));
+                Qt.quit();
+            }
+        }
+    }
+}''')
+        self.assertEqual([reply[:2] for reply in state["replies"]],
+                         [["add", True], ["add-old", True], ["modify", True], ["connect", True], ["disconnect", True]])
+        self.assertEqual(state["profiles"], ["PPPoE Profile"])
+        self.assertEqual((state["active"], state["device"]), ("PPPoE Profile", "ppp0"))
+        self.assertEqual(state["config"], {"username": "ispuser", "service": "", "parent": "eth0", "autoconnect": True, "ifname": "ppp0"})
+        # Old NetworkManager has no pppoe.parent: the retry drops it.
+        self.assertEqual(state["oldConfig"], {"username": "olduser", "service": "", "parent": "", "autoconnect": False, "ifname": "ppp0"})
+        self.assertIn("connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc connection.autoconnect yes", calls)
+        self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 connection.autoconnect yes", calls)
+        self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes", calls)
+        self.assertIn("connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 pppoe.parent eth1 connection.autoconnect no", calls)
+        self.assertIn("connection up PPPoE Profile", calls)
+        self.assertIn("connection down PPPoE Profile", calls)
 
 
 if __name__ == "__main__":

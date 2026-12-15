@@ -61,7 +61,7 @@ Item {
             name: "network"
             sourceComponent: Network {
                 popouts: root.popouts
-                view: Nmcli.activeEthernet ? "ethernet" : "wireless"
+                view: Nmcli.activeEthernet || Nmcli.activePppoe ? "ethernet" : "wireless"
             }
         }
 
