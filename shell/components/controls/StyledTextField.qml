@@ -26,6 +26,10 @@ TextFieldBase {
 
     property string leadingIcon
     property string trailingIcon
+    // When set, the trailing icon behaves as a button (e.g. reveal password).
+    property bool trailingIconInteractive: false
+    property string trailingIconAccessibleName
+    signal trailingIconClicked
     readonly property int leadingOffset: leadingIcon ? leadingIconLoader.width + leadingIconLoader.anchors.leftMargin : 0
     readonly property int trailingOffset: trailingIcon ? trailingIconLoader.width + trailingIconLoader.anchors.rightMargin : 0
 
@@ -168,10 +172,28 @@ TextFieldBase {
             anchors.rightMargin: Tokens.padding.medium
             active: root.trailingIcon
 
-            sourceComponent: MaterialIcon {
-                text: root.trailingIcon
-                color: Colours.palette.m3onSurfaceVariant
-                fontStyle: Tokens.font.icon.builders.medium.scale(0.9).build()
+            sourceComponent: Item {
+                implicitWidth: trailingIconItem.implicitWidth
+                implicitHeight: trailingIconItem.implicitHeight
+
+                MaterialIcon {
+                    id: trailingIconItem
+
+                    anchors.centerIn: parent
+                    text: root.trailingIcon
+                    color: Colours.palette.m3onSurfaceVariant
+                    fontStyle: Tokens.font.icon.builders.medium.scale(0.9).build()
+                }
+
+                StateLayer {
+                    anchors.fill: parent
+                    anchors.margins: -Tokens.padding.small
+                    radius: Tokens.rounding.full
+                    cursorShape: Qt.PointingHandCursor
+                    disabled: !root.trailingIconInteractive
+                    Accessible.name: root.trailingIconAccessibleName
+                    onClicked: root.trailingIconClicked()
+                }
             }
         }
     }

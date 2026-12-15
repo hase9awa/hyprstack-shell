@@ -25,6 +25,7 @@ PageBase {
     property bool loaded: !root.editing
     property bool saving: false
     property bool failed: false
+    property bool revealPassword: false
     // Ethernet interface the PPPoE session runs on.
     property string parentInterface: ""
 
@@ -39,6 +40,7 @@ PageBase {
             root.config = cfg;
             usernameField.text = cfg.username;
             passwordField.text = cfg.password;
+            root.revealPassword = false;
             serviceField.text = cfg.service;
             if (cfg.parent.length > 0)
                 root.parentInterface = cfg.parent;
@@ -301,8 +303,16 @@ PageBase {
             placeholderText: Tr.tr("Password")
             supportingText: root.editing && (root.config?.password ?? "").length === 0 ? Tr.tr("Leave empty to keep the saved password") : ""
             leadingIcon: "key"
-            echoMode: TextInput.Password
+            echoMode: root.revealPassword ? TextInput.Normal : TextInput.Password
+            trailingIcon: root.revealPassword ? "visibility_off" : "visibility"
+            trailingIconInteractive: true
+            trailingIconAccessibleName: root.revealPassword ? Tr.tr("Hide password") : Tr.tr("Show password")
             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+
+            onTrailingIconClicked: {
+                root.revealPassword = !root.revealPassword;
+                passwordField.forceActiveFocus();
+            }
         }
 
         StyledTextField {
