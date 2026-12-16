@@ -16,6 +16,10 @@ Image {
         if (!preventInit && !opacityInAnim.running && status === Image.Ready) {
             opacityInAnim.type = hadPrevious ? fadeInAnim : fadeInLargeAnim;
             opacityInAnim.start();
+            // The animation is cosmetic. If it is throttled, for example
+            // while the window is hidden, the image must still become
+            // visible once it is shown.
+            opacityFallback.restart();
         }
     }
 
@@ -30,7 +34,11 @@ Image {
     retainWhileLoading: true
     opacity: 0
 
-    onStatusChanged: maybeStartInAnim()
+    onStatusChanged: {
+        maybeStartInAnim();
+        if (status === Image.Ready)
+            opacityFallback.restart();
+    }
     onPreventInitChanged: maybeStartInAnim()
 
     Anim on opacity {
@@ -40,10 +48,20 @@ Image {
         to: 1
     }
 
+    Timer {
+        id: opacityFallback
+
+        interval: 2000
+        onTriggered: if (root.status === Image.Ready) root.opacity = 1
+    }
+
     Behavior on source {
         SequentialAnimation {
             ScriptAction {
-                script: opacityInAnim.stop()
+                script: {
+                    opacityInAnim.stop();
+                    opacityFallback.stop();
+                }
             }
             PropertyAction {
                 target: root
