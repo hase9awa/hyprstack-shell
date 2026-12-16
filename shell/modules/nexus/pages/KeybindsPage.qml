@@ -187,8 +187,8 @@ PageBase {
 
     }
 
-    AppShortcutDialog {
-        id: appDialog
+    readonly property Dialog appDialog: AppShortcutDialog {
+        id: appEditor
         screen: root.Tokens.screen
         onSaveRequested: (index, values) => {
             const shortcuts = GlobalConfig.general.apps.shortcuts;

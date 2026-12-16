@@ -76,7 +76,7 @@ Dialog {
         return argv.map(shellQuote).join(" ");
     }
 
-    function reset(): void {
+    function resetFields(): void {
         searchField.text = "";
         commandField.text = "";
         nameField.text = "";
@@ -95,7 +95,7 @@ Dialog {
         editIndex = -1;
         mode = "app";
         selectedApp = null;
-        reset();
+        resetFields();
     }
 
     function edit(index: int): void {
