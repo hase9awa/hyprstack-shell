@@ -95,29 +95,23 @@ Searcher {
         return next;
     }
 
-    function changeTo(target: string): void {
+    function changeTo(target: string): bool {
         if (!target || changeProc.running)
-            return;
+            return false;
         changeProc.target = target;
         changeProc.running = true;
+        return true;
     }
 
-    function next(): void {
+    // Shared by the automatic tick and the Next button, so both follow the
+    // configured order.
+    function next(): bool {
         const paths = root.availablePaths();
         if (paths.length < 2)
-            return;
-        root.changeTo(GlobalConfig.background.autoChange.order === WallpaperOrder.Random
+            return false;
+        return root.changeTo(GlobalConfig.background.autoChange.order === WallpaperOrder.Random
             ? root.nextRandom(paths)
             : root.nextSequential(paths));
-    }
-
-    // The Next button always walks the folder in order; Random has its own
-    // button and the order setting belongs to the automatic change.
-    function nextInOrder(): void {
-        const paths = root.availablePaths();
-        if (paths.length < 2)
-            return;
-        root.changeTo(root.nextSequential(paths));
     }
 
     function getCategoryFor(w: FileSystemEntry): string {
@@ -245,6 +239,10 @@ Searcher {
                 return;
             }
             root.actualCurrent = target;
+            // A change, automatic or forced from the button, starts the
+            // interval over.
+            if (autoChangeTimer.running)
+                autoChangeTimer.restart();
         }
     }
 

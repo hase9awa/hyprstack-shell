@@ -100,8 +100,8 @@ PageBase {
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
                 type: IconTextButton.Tonal
-                disabled: Wallpapers.orderedPaths.length < 2
-                onClicked: Wallpapers.nextInOrder()
+                disabled: Wallpapers.list.length === 0
+                onClicked: Wallpapers.next()
             }
         }
 
