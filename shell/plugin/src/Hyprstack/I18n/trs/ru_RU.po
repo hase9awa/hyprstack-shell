@@ -7917,6 +7917,38 @@ msgid "Dial whenever the wired interface is available"
 msgstr "Устанавливать соединение при появлении проводного интерфейса"
 
 #: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Reconnect on connection loss"
+msgstr "Переподключение при обрыве"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Redial when the session drops unexpectedly"
+msgstr "Поднимать сеанс заново, если он неожиданно оборвался"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Attempts"
+msgstr "Попыток"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Retries before giving up"
+msgstr "Сколько раз повторять перед сдачей"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 1 and 10"
+msgstr "Введите значение от 1 до 10"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Interval (s)"
+msgstr "Интервал (с)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Seconds between retries"
+msgstr "Секунд между попытками"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 5 and 300"
+msgstr "Введите значение от 5 до 300"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
 msgid "Could not save the PPPoE connection"
 msgstr "Не удалось сохранить подключение PPPoE"
 

@@ -46,8 +46,22 @@ PageBase {
             if (cfg.parent.length > 0)
                 root.parentInterface = cfg.parent;
             autoconnectToggle.checked = cfg.autoconnect;
+            const behaviour = Nmcli.pppoeReconnectConfig(root.profileName);
+            reconnectToggle.checked = behaviour.reconnect;
+            attemptsField.text = String(behaviour.attempts);
+            intervalField.text = String(behaviour.interval);
             root.loaded = true;
         });
+    }
+
+    // Reconnect behaviour is stored in the shell config, not in the
+    // NetworkManager profile.
+    function reconnectConfig(): var {
+        return {
+            reconnect: reconnectToggle.checked,
+            attempts: Number(attemptsField.text) || 3,
+            interval: Number(intervalField.text) || 15
+        };
     }
 
     function submit(): void {
@@ -67,6 +81,16 @@ PageBase {
             mtuField.isError = true;
             return;
         }
+        if (reconnectToggle.checked) {
+            if (attemptsField.text.trim().length === 0 || !attemptsField.valid) {
+                attemptsField.isError = true;
+                return;
+            }
+            if (intervalField.text.trim().length === 0 || !intervalField.valid) {
+                intervalField.isError = true;
+                return;
+            }
+        }
 
         root.failed = false;
         root.saving = true;
@@ -81,20 +105,24 @@ PageBase {
                 autoconnect: autoconnectToggle.checked
             }, result => {
                 root.saving = false;
-                if (result && result.success)
+                if (result && result.success) {
+                    Nmcli.savePppoeReconnectConfig(root.profileName, root.reconnectConfig());
                     root.nState.closeSubPage();
-                else
+                } else {
                     root.failed = true;
+                }
             });
         } else {
             Nmcli.addPppoeConnection(nameField.text.trim(), root.parentInterface, usernameField.text.trim(),
                                      passwordField.text, serviceField.text.trim(), mtuField.text.trim(),
                                      autoconnectToggle.checked, result => {
                 root.saving = false;
-                if (result && result.success)
+                if (result && result.success) {
+                    Nmcli.savePppoeReconnectConfig(nameField.text.trim(), root.reconnectConfig());
                     root.nState.closeSubPage();
-                else
+                } else {
                     root.failed = true;
+                }
             });
         }
     }
@@ -366,6 +394,44 @@ PageBase {
             text: Tr.tr("Connect automatically")
             subtext: Tr.tr("Dial whenever the wired interface is available")
             checked: true
+        }
+
+        ToggleRow {
+            id: reconnectToggle
+
+            first: true
+            last: true
+            text: Tr.tr("Reconnect on connection loss")
+            subtext: Tr.tr("Redial when the session drops unexpectedly")
+            checked: true
+        }
+
+        StyledTextField {
+            id: attemptsField
+
+            Layout.fillWidth: true
+            visible: reconnectToggle.checked
+            text: "3"
+            placeholderText: Tr.tr("Attempts")
+            supportingText: Tr.tr("Retries before giving up")
+            leadingIcon: "autorenew"
+            errorText: Tr.tr("Enter a value between 1 and 10")
+            inputMethodHints: Qt.ImhDigitsOnly
+            validate: text => Number(text) >= 1 && Number(text) <= 10
+        }
+
+        StyledTextField {
+            id: intervalField
+
+            Layout.fillWidth: true
+            visible: reconnectToggle.checked
+            text: "15"
+            placeholderText: Tr.tr("Interval (s)")
+            supportingText: Tr.tr("Seconds between retries")
+            leadingIcon: "timer"
+            errorText: Tr.tr("Enter a value between 5 and 300")
+            inputMethodHints: Qt.ImhDigitsOnly
+            validate: text => Number(text) >= 5 && Number(text) <= 300
         }
 
         StyledText {

@@ -72,6 +72,17 @@ Singleton {
         const ppp = root.pppDevices.find(d => d.connection === root.activePppoeConnection) ?? root.pppDevices[0];
         return ppp?.device ?? "";
     }
+    // Per-profile PPPoE behaviour, stored in the shell config.
+    readonly property var pppoeProfileSettings: GlobalConfig.utilities.network.pppoeProfile.values
+    readonly property var pppoeReconnectDefaults: ({ reconnect: true, attempts: 3, interval: 15 })
+    // Reconnect series for an unexpectedly dropped PPPoE session.
+    property string pppoeReconnectProfile: ""
+    property int pppoeReconnectRemaining: 0
+    property bool pppoeReconnectInFlight: false
+    // One-shot startup autoconnect state.
+    property bool deviceStatusReady: false
+    property bool savedConnectionsLoaded: false
+    property bool startupPppoeHandled: false
     // Wired operation in flight (profile or interface name), plus the last
     // active connections, used to report unexpected link loss.
     property string wiredBusy: ""
@@ -298,6 +309,8 @@ Singleton {
             }));
             trackWiredConnections();
         }
+        root.deviceStatusReady = true;
+        root.maybeStartupPppoeAutoconnect();
     }
 
     // ---- Wired connection notifications ----------------------------------
@@ -329,7 +342,11 @@ Singleton {
         root.lastActiveEthernetConnection = eth ? eth.connection : "";
 
         const ppp = root.activePppoeConnection;
-        trackWiredLoss("pppoe", root.lastActivePppoeConnection, ppp);
+        const previousPpp = root.lastActivePppoeConnection;
+        const expectedPpp = root.expectedPppoeDisconnect;
+        trackWiredLoss("pppoe", previousPpp, ppp);
+        if (previousPpp && previousPpp !== ppp && root.wiredBusy.length === 0 && expectedPpp !== previousPpp)
+            root.schedulePppoeReconnect(previousPpp);
         root.lastActivePppoeConnection = ppp;
     }
 
@@ -469,6 +486,110 @@ Singleton {
 
     function pppoeConnected(connectionName: string): bool {
         return !!connectionName && root.activePppoeConnection === connectionName;
+    }
+
+    // ---- PPPoE per-profile behaviour -------------------------------------
+
+    function pppoeReconnectConfig(connectionName: string): var {
+        const entry = root.pppoeProfileSettings.find(p => p.name === connectionName) ?? null;
+        return {
+            reconnect: entry ? entry.reconnect : root.pppoeReconnectDefaults.reconnect,
+            attempts: entry ? entry.reconnectAttempts : root.pppoeReconnectDefaults.attempts,
+            interval: entry ? entry.reconnectInterval : root.pppoeReconnectDefaults.interval
+        };
+    }
+
+    function savePppoeReconnectConfig(connectionName: string, cfg: var): void {
+        if (!connectionName || connectionName.length === 0)
+            return;
+        const list = GlobalConfig.utilities.network.pppoeProfile;
+        const values = list.values;
+        const index = values.findIndex(p => p.name === connectionName);
+        if (index >= 0) {
+            const entry = list.at(index);
+            entry.reconnect = cfg.reconnect;
+            entry.reconnectAttempts = cfg.attempts;
+            entry.reconnectInterval = cfg.interval;
+            return;
+        }
+        list.insert({
+            name: connectionName,
+            reconnect: cfg.reconnect,
+            reconnectAttempts: cfg.attempts,
+            reconnectInterval: cfg.interval
+        });
+    }
+
+    function removePppoeReconnectConfig(connectionName: string): void {
+        const list = GlobalConfig.utilities.network.pppoeProfile;
+        const index = list.values.findIndex(p => p.name === connectionName);
+        if (index >= 0)
+            list.remove(index);
+    }
+
+    // One-shot autoconnect after login. Only runs when the wired link is
+    // already up: a cable that appears later must not start the session.
+    function maybeStartupPppoeAutoconnect(): void {
+        if (root.startupPppoeHandled || !root.deviceStatusReady || !root.savedConnectionsLoaded)
+            return;
+        root.startupPppoeHandled = true;
+        if (root.pppoeAutoconnectConnections.length === 0 || root.activePppoeConnection.length > 0)
+            return;
+        if (!root.hasAvailableEthernet)
+            return;
+        root.connectPppoe(root.pppoeAutoconnectConnections[0], null, true);
+    }
+
+    // Retry a dropped PPPoE session: a fixed number of attempts, spaced by
+    // the profile's interval. Runs regardless of the startup autoconnect.
+    function schedulePppoeReconnect(connectionName: string): void {
+        if (!connectionName || connectionName.length === 0)
+            return;
+        const cfg = root.pppoeReconnectConfig(connectionName);
+        if (!cfg.reconnect)
+            return;
+        root.pppoeReconnectProfile = connectionName;
+        root.pppoeReconnectRemaining = Math.max(1, Number(cfg.attempts) || 1);
+        pppoeReconnectTimer.interval = Math.max(1, Number(cfg.interval) || 1) * 1000;
+        pppoeReconnectTimer.restart();
+    }
+
+    function cancelPppoeReconnect(): void {
+        pppoeReconnectTimer.stop();
+        root.pppoeReconnectProfile = "";
+        root.pppoeReconnectRemaining = 0;
+        root.pppoeReconnectInFlight = false;
+    }
+
+    function pppoeReconnectTick(): void {
+        const profile = root.pppoeReconnectProfile;
+        if (profile.length === 0 || root.pppoeReconnectRemaining <= 0
+                || (root.activePppoeConnection.length > 0 && !root.pppoeReconnectInFlight)) {
+            root.cancelPppoeReconnect();
+            return;
+        }
+        if (root.wiredBusy.length > 0 || root.pppoeReconnectInFlight)
+            return;
+        if (root.pppoeConnections.indexOf(profile) < 0 || !root.pppoeReconnectConfig(profile).reconnect) {
+            root.cancelPppoeReconnect();
+            return;
+        }
+        root.pppoeReconnectRemaining--;
+        root.pppoeReconnectInFlight = true;
+        root.activatePppoe(profile, true, result => {
+            root.pppoeReconnectInFlight = false;
+            if (root.pppoeReconnectProfile !== profile)
+                return;
+            if (result.success) {
+                root.cancelPppoeReconnect();
+                showConnectionResult(Tr.tr("Connected"), profile, "link", Toast.Success);
+                return;
+            }
+            if (root.pppoeReconnectRemaining > 0)
+                return;
+            root.cancelPppoeReconnect();
+            showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
+        }, true);
     }
 
     // NetworkManager added pppoe.parent in 1.46. Older versions reject it.
@@ -658,28 +779,34 @@ Singleton {
             return;
         }
         executeCommand([root.nmcliCommandConnection, "delete", connectionName], result => {
-            if (result.success)
+            if (result.success) {
+                if (root.pppoeReconnectProfile === connectionName)
+                    root.cancelPppoeReconnect();
+                root.removePppoeReconnectConfig(connectionName);
                 loadSavedConnections();
+            }
             if (callback)
                 callback(result);
         });
     }
 
-    function connectPppoe(connectionName: string, callback: var): void {
+    function connectPppoe(connectionName: string, callback: var, quiet: bool): void {
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback({success: false, output: "", error: "No connection specified", exitCode: -1});
             return;
         }
+        root.cancelPppoeReconnect();
         root.wiredBusy = connectionName;
-        showConnectionProgress(Tr.tr("Connecting"), connectionName);
-        root.activatePppoe(connectionName, true, callback);
+        if (!quiet)
+            showConnectionProgress(Tr.tr("Connecting"), connectionName);
+        root.activatePppoe(connectionName, true, callback, quiet);
     }
 
     // Runs `nmcli connection up` for a PPPoE profile. Profiles created before
     // the parent was stored in connection.interface-name fail activation
     // immediately; bind them to the saved parent and retry once.
-    function activatePppoe(connectionName: string, allowRepair: bool, callback: var): void {
+    function activatePppoe(connectionName: string, allowRepair: bool, callback: var, quiet: bool): void {
         executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
             if (!result.success && allowRepair && /determine interface name/i.test(result.error)) {
                 root.getPppoeConfig(connectionName, cfg => {
@@ -687,26 +814,27 @@ Singleton {
                         executeCommand([root.nmcliCommandConnection, "modify", connectionName,
                                         "connection.interface-name", cfg.parent], modifyResult => {
                             if (modifyResult.success)
-                                root.activatePppoe(connectionName, false, callback);
+                                root.activatePppoe(connectionName, false, callback, quiet);
                             else
-                                root.finishPppoeActivation(connectionName, result, callback);
+                                root.finishPppoeActivation(connectionName, result, callback, quiet);
                         });
                     } else {
-                        root.finishPppoeActivation(connectionName, result, callback);
+                        root.finishPppoeActivation(connectionName, result, callback, quiet);
                     }
                 });
                 return;
             }
-            root.finishPppoeActivation(connectionName, result, callback);
+            root.finishPppoeActivation(connectionName, result, callback, quiet);
         });
     }
 
-    function finishPppoeActivation(connectionName: string, result: var, callback: var): void {
+    function finishPppoeActivation(connectionName: string, result: var, callback: var, quiet: bool): void {
         root.wiredBusy = "";
         if (result.success) {
-            showConnectionResult(Tr.tr("Connected"), connectionName, "link", Toast.Success);
+            if (!quiet)
+                showConnectionResult(Tr.tr("Connected"), connectionName, "link", Toast.Success);
             Qt.callLater(() => root.refreshOnConnectionChange());
-        } else {
+        } else if (!quiet) {
             showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
         }
         if (callback)
@@ -719,6 +847,7 @@ Singleton {
                 callback({success: false, output: "", error: "No connection specified", exitCode: -1});
             return;
         }
+        root.cancelPppoeReconnect();
         root.wiredBusy = connectionName;
         root.expectedPppoeDisconnect = connectionName;
         showConnectionProgress(Tr.tr("Disconnecting"), connectionName);
@@ -941,6 +1070,7 @@ Singleton {
                 root.savedConnectionSsids = ssids;
                 root.pppoeConnections = pppoe;
                 root.pppoeAutoconnectConnections = pppoeAutoconnect;
+                root.savedConnectionsLoaded = true;
             }
             if (root.savedRefreshPending) {
                 root.savedRefreshPending = false;
@@ -952,6 +1082,7 @@ Singleton {
             root.savedRefreshActive = false;
             for (const callback of callbacks)
                 callback(ssids);
+            root.maybeStartupPppoeAutoconnect();
         }
 
         function readNext() {
@@ -1760,6 +1891,13 @@ Singleton {
         id: ethComp
 
         EthernetDevice {}
+    }
+
+    Timer {
+        id: pppoeReconnectTimer
+        repeat: true
+        interval: 15000
+        onTriggered: root.pppoeReconnectTick()
     }
 
     Timer {

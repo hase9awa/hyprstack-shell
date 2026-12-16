@@ -84,6 +84,23 @@ class UtilitiesGameMode : public settings::ObjectNode {
     CONFIG_LIST(UtilitiesGameModeRuleList, rules, {})
 };
 
+class UtilitiesPppoeProfile : public settings::ObjectNode {
+    CONFIG_NODE(UtilitiesPppoeProfile, settings::ObjectNode)
+
+    CONFIG_PROPERTY(QString, name, {})
+    CONFIG_PROPERTY(bool, reconnect, true)
+    CONFIG_PROPERTY(int, reconnectAttempts, 3)
+    CONFIG_PROPERTY(int, reconnectInterval, 15)
+};
+CONFIG_LIST_TYPE(UtilitiesPppoeProfile, UtilitiesPppoeProfileList)
+
+class UtilitiesNetwork : public settings::ObjectNode {
+    CONFIG_NODE(UtilitiesNetwork, settings::ObjectNode)
+
+    // Per-PPPoE-profile behaviour, keyed by the NetworkManager connection name.
+    CONFIG_LIST(UtilitiesPppoeProfileList, pppoeProfile, {})
+};
+
 class UtilitiesConfig : public settings::ObjectNode {
     CONFIG_NODE(UtilitiesConfig, settings::ObjectNode)
 
@@ -93,6 +110,7 @@ class UtilitiesConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(UtilitiesGameMode, gameMode)
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesToasts, toasts)
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesVpn, vpn)
+    CONFIG_GLOBAL_SUBOBJECT(UtilitiesNetwork, network)
     CONFIG_LIST(EntryList, quickToggles,
         DEFAULT_ARG({
             LIST_ENTRY(wifi, true),
