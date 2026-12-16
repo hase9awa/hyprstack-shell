@@ -513,6 +513,7 @@ assert.equal(cursorTheme?.page, 12, 'cursor theme');
 assert.equal(cursorTheme?.target, 'pointerCursorTheme', 'cursor theme');
 assert.ok(scope.find('тачпад', tr).some(result => result.page === 12
     && result.target === 'pointerTouchpadTapToClick'));
+assert.ok(scope.find('добавить приложение', tr).some(result => result.page === 9));
 """
         source = Path(__file__).resolve().parents[2] / "shell/utils/scripts/settings-search.js"
         subprocess.run(["node", "-e", script, str(source)], check=True, capture_output=True, text=True)

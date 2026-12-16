@@ -2923,6 +2923,18 @@ var catalogue = [
     "keywords": ""
   },
   {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard shortcuts"
+    ],
+    "label": "Add application",
+    "context": "",
+    "target": "",
+    "match": "Add application",
+    "keywords": "shortcut keybind launch command arguments приложение сочетание клавиш запуска команда аргументы добавить"
+  },
+  {
     "page": 10,
     "subpages": [],
     "path": [

@@ -1,0 +1,126 @@
+"""Exercise the per-app reconciliation in the Hyprland shortcuts module."""
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HARNESS = r"""
+-- Exercises the per-app reconciliation in shortcuts.lua without Hyprland.
+package.preload["utils.json"] = function()
+    return { encode = function(value) return value end }
+end
+
+local state = { profile = {} }
+package.preload["utils.settings"] = function()
+    return { profile = function() return state.profile end }
+end
+
+local handles = {}
+hl = {
+    dsp = {
+        exec_cmd = function(command) return { command = command } end,
+    },
+    bind = function(chord, callback, options)
+        local handle = {
+            chord = chord,
+            callback = callback,
+            options = options,
+            arg = options and options.description or "",
+            description = options and options.description or "",
+            removed = false,
+        }
+        function handle:remove() self.removed = true end
+        handles[#handles + 1] = handle
+        return handle
+    end,
+}
+
+local shortcuts = dofile(arg[1])
+
+local function find(description)
+    for _, entry in ipairs(shortcuts.catalog()) do
+        if entry.description == description then return entry end
+    end
+end
+
+local function assert(condition, message)
+    if not condition then error(message, 2) end
+end
+
+-- Register an app at startup.
+state.profile = {
+    general = { apps = { shortcuts = {
+        { id = "firefox.desktop", name = "Firefox", command = "firefox", arguments = "", shortcut = "SUPER + B" },
+    } } },
+}
+shortcuts.apply()
+local firefox = find("Applications: Firefox")
+assert(firefox, "app shortcut missing from the catalogue")
+assert(firefox.default == "SUPER + B", "wrong default")
+assert(firefox.key == "SUPER + B", "wrong registered key")
+
+-- Re-running with no changes keeps the same bind.
+local before = #handles
+shortcuts.apply()
+assert(#handles == before, "unchanged app was rebound")
+
+-- An override rebinds without changing the default.
+state.profile.keybinds = { ["Applications: Firefox"] = { ["SUPER + B"] = "SUPER + SHIFT + B" } }
+shortcuts.apply()
+firefox = find("Applications: Firefox")
+assert(firefox.default == "SUPER + B", "override changed the default")
+assert(firefox.key == "SUPER + SHIFT + B", "override was not applied")
+
+-- Changing the command recreates the bind and keeps the override.
+state.profile.general.apps.shortcuts[1].command = "firefox --private-window"
+shortcuts.apply()
+firefox = find("Applications: Firefox")
+assert(firefox.key == "SUPER + SHIFT + B", "override lost after a command change")
+
+-- Removing the app drops it and its handle.
+local app_handle = nil
+for _, handle in ipairs(handles) do
+    if handle.options and handle.options.description == "Applications: Firefox" and not handle.removed then
+        app_handle = handle
+    end
+end
+state.profile.general.apps.shortcuts = {}
+shortcuts.apply()
+assert(find("Applications: Firefox") == nil, "removed app still in the catalogue")
+assert(app_handle and app_handle.removed, "removed app handle was not released")
+
+-- A working directory is quoted into a shell line.
+state.profile = { general = { apps = { shortcuts = {
+    { id = "", name = "Build", command = "make", arguments = "-j4",
+      workingDirectory = "/home/user/my project", shortcut = "SUPER + M" },
+} } } }
+shortcuts.apply()
+local build = find("Applications: Build")
+assert(build and build.key == "SUPER + M", "manual app was not registered")
+local last = handles[#handles]
+assert(last.chord == "SUPER + M", "wrong chord for manual app")
+assert(last.callback.command:find("sh %-c"), "working directory was not wrapped")
+assert(last.callback.command:find("my project", 1, true), "working directory missing")
+
+print("shortcuts.lua app reconciliation OK")
+"""
+
+
+class ShortcutsLuaTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("lua") or shutil.which("luajit"), "lua is required")
+    def test_application_shortcuts_reconcile_with_settings(self):
+        interpreter = shutil.which("lua") or shutil.which("luajit")
+        module = Path(__file__).resolve().parents[2] / "shell/assets/hyprland/config/utils/shortcuts.lua"
+        with tempfile.NamedTemporaryFile("w", suffix=".lua") as harness:
+            harness.write(HARNESS)
+            harness.flush()
+            result = subprocess.run([interpreter, harness.name, str(module)],
+                                    capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("shortcuts.lua app reconciliation OK", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

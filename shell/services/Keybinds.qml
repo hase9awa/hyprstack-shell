@@ -14,7 +14,10 @@ Singleton {
     property var catalog: []
     property string error
     property var pendingEdit: null
-    readonly property var bindings: Bindings.fromHyprland(compositorBindings, catalog)
+    property bool pendingApply: false
+    readonly property bool usingLua: Hyprland.usingLua
+    readonly property var bindings: Bindings.fromHyprland(compositorBindings, catalog,
+        GlobalConfig.general.apps.shortcuts.values)
     readonly property bool loading: reader.running || editorState.running
 
     function reload(): void {
@@ -22,6 +25,12 @@ Singleton {
             reader.running = true;
         if (Hyprland.usingLua && !editorState.running && !pendingEdit)
             editorState.exec(["hyprctl", "repl", "return hyprstack_shortcuts and hyprstack_shortcuts.catalog() or '[]'"]);
+    }
+
+    // The Lua side reads shell.json when it applies, so wait for the debounced
+    // settings write before asking it to reconcile the app shortcuts.
+    function requestApply(): void {
+        pendingApply = true;
     }
 
     function update(entry: var, chord: var, scanCode: int): bool {
@@ -63,8 +72,10 @@ Singleton {
         }
         if (edit) {
             pendingEdit = null;
-            refreshTimer.restart();
         }
+        // An apply changed the live binds, so re-read them for the page.
+        if (verify)
+            refreshTimer.restart();
     }
 
     Component.onCompleted: reload()
@@ -80,10 +91,13 @@ Singleton {
     Connections {
         target: GlobalConfig
         function onSaved(): void {
-            if (root.pendingEdit && !apply.running)
+            if (!apply.running && (root.pendingApply || root.pendingEdit)) {
+                root.pendingApply = false;
                 apply.running = true;
+            }
         }
         function onTreeSaveFailed(): void {
+            root.pendingApply = false;
             if (root.pendingEdit) {
                 root.pendingEdit = null;
                 root.error = "Unable to apply keyboard shortcut";
@@ -132,6 +146,14 @@ Singleton {
         command: ["hyprctl", "repl", "return hyprstack_shortcuts.apply()"]
         stdout: StdioCollector {
             onStreamFinished: root.readCatalog(text, true)
+        }
+        onExited: {
+            // A change requested while this process ran missed the save it
+            // waited for; give it one more pass.
+            if (root.pendingApply) {
+                root.pendingApply = false;
+                apply.running = true;
+            }
         }
     }
 }

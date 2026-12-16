@@ -2,6 +2,7 @@ local json = require("utils.json")
 local settings = require("utils.settings")
 local shortcuts = {}
 local registered, editable = {}, {}
+local app_entries = {}
 local on_applied
 
 local modifier_codes = {
@@ -92,8 +93,113 @@ function shortcuts.catalog()
     return json.encode(result)
 end
 
+-- Per-app shortcuts live in shell.json (general.apps.shortcuts). They join the
+-- same editable list as the built-in binds so the settings page can edit them
+-- through the usual keybinds overrides.
+local function quote(value)
+    return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
+end
+
+local function app_identity(app)
+    local id = type(app.id) == "string" and app.id or ""
+    if id ~= "" then return "id:" .. id end
+    return "name:" .. (type(app.name) == "string" and app.name or "")
+end
+
+local function app_signature(app)
+    return table.concat({
+        type(app.name) == "string" and app.name or "",
+        type(app.command) == "string" and app.command or "",
+        type(app.arguments) == "string" and app.arguments or "",
+        type(app.workingDirectory) == "string" and app.workingDirectory or "",
+        type(app.shortcut) == "string" and app.shortcut or "",
+    }, "\n")
+end
+
+local function app_command(app)
+    local command = type(app.command) == "string" and app.command or ""
+    local arguments = type(app.arguments) == "string" and app.arguments or ""
+    if arguments ~= "" then command = command .. " " .. arguments end
+    local directory = type(app.workingDirectory) == "string" and app.workingDirectory or ""
+    if directory ~= "" and command ~= "" then
+        command = "sh -c " .. quote("cd " .. quote(directory) .. " && exec " .. command)
+    end
+    return command
+end
+
+local function create_app_entry(app, identity)
+    local description = "Applications: " .. (type(app.name) == "string" and app.name or "")
+    local default = type(app.shortcut) == "string" and app.shortcut or ""
+    local command = app_command(app)
+    local action = command ~= "" and hl.dsp.exec_cmd(command) or nil
+    local function bind(chord)
+        if not action then return nil end
+        return shortcuts.bind_action(chord, action, { description = description })
+    end
+    local handle = default ~= "" and bind(default) or nil
+    return {
+        description = description,
+        default = default,
+        key = handle and default or "",
+        handle = handle,
+        bind = bind,
+        app_identity = identity,
+        app_signature = app_signature(app),
+    }
+end
+
+local function sync_apps(profile)
+    local general = type(profile.general) == "table" and profile.general or {}
+    local apps = type(general.apps) == "table" and general.apps or {}
+    local configured = type(apps.shortcuts) == "table" and apps.shortcuts or {}
+
+    local wanted, order = {}, {}
+    for _, app in ipairs(configured) do
+        if type(app) == "table" then
+            local identity = app_identity(app)
+            if not wanted[identity] then
+                wanted[identity] = app
+                order[#order + 1] = identity
+            end
+        end
+    end
+
+    for identity, entry in pairs(app_entries) do
+        if not wanted[identity] then
+            if entry.handle then entry.handle:remove() end
+            app_entries[identity] = nil
+        end
+    end
+
+    local app_list = {}
+    for _, identity in ipairs(order) do
+        local app = wanted[identity]
+        local entry = app_entries[identity]
+        local signature = app_signature(app)
+        if entry and entry.app_signature ~= signature then
+            if entry.handle then entry.handle:remove() end
+            app_entries[identity] = nil
+            entry = nil
+        end
+        if not entry then
+            entry = create_app_entry(app, identity)
+            app_entries[identity] = entry
+        end
+        app_list[#app_list + 1] = entry
+    end
+
+    local kept = {}
+    for _, entry in ipairs(editable) do
+        if not entry.app_identity then kept[#kept + 1] = entry end
+    end
+    for _, entry in ipairs(app_list) do kept[#kept + 1] = entry end
+    editable = kept
+end
+
 function shortcuts.apply()
-    local overrides = settings.profile().keybinds
+    local profile = settings.profile()
+    sync_apps(profile)
+    local overrides = profile.keybinds
     local uses_solo_modifier = false
     for _, entry in ipairs(editable) do
         local choices = type(overrides) == "table" and overrides[entry.description]
@@ -103,8 +209,8 @@ function shortcuts.apply()
             key = entry.default
         end
         if key ~= entry.key then
-            local replacement = key and entry.bind(key)
-            if replacement or key == false then
+            local replacement = key and key ~= "" and entry.bind(key) or nil
+            if replacement or key == false or key == "" then
                 if entry.handle then entry.handle:remove() end
                 entry.handle, entry.key = replacement, key
             end

@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Wayland
 import Hyprstack.Config
 import Hyprstack.I18n
 import qs.components
@@ -24,6 +23,20 @@ PageBase {
         return Bindings.translateShortcut(Bindings.displayChord(chord), value => Tr.tr(value));
     }
     readonly property var filtered: Keybinds.bindings.filter(b => Bindings.matches(b, query, translated))
+
+    function removeAppShortcut(index: int): void {
+        const app = GlobalConfig.general.apps.shortcuts.at(index);
+        if (!app)
+            return;
+        const description = "Applications: " + app.name;
+        const bindings = Object.assign({}, GlobalConfig.keybinds);
+        if (bindings[description] !== undefined) {
+            delete bindings[description];
+            GlobalConfig.keybinds = bindings;
+        }
+        GlobalConfig.general.apps.shortcuts.remove(index);
+        Keybinds.requestApply();
+    }
 
     Component.onCompleted: Keybinds.reload()
 
@@ -70,6 +83,10 @@ PageBase {
                 id: entry
                 required property var modelData
                 required property int index
+                readonly property bool lastInCategory: entry.index === root.filtered.length - 1
+                    || root.filtered[entry.index + 1].category !== entry.modelData.category
+                readonly property bool showAddApplication: entry.modelData.category === "Applications"
+                    && entry.lastInCategory && Keybinds.usingLua
                 Layout.fillWidth: true
                 spacing: 0
 
@@ -82,7 +99,7 @@ PageBase {
                     objectName: "keyboardShortcut_" + entry.index
                     Layout.fillWidth: true
                     first: entry.index === 0 || root.filtered[entry.index - 1].category !== entry.modelData.category
-                    last: entry.index === root.filtered.length - 1 || root.filtered[entry.index + 1].category !== entry.modelData.category
+                    last: entry.lastInCategory && !entry.showAddApplication
                     implicitHeight: content.implicitHeight + Tokens.padding.medium * 2
 
                     RowLayout {
@@ -129,11 +146,76 @@ PageBase {
                                 editor.open();
                             }
                         }
+
+                        IconButton {
+                            objectName: "editApplicationShortcut"
+                            icon: "tune"
+                            visible: entry.modelData.appIndex !== undefined
+                            disabled: Keybinds.loading || !!Keybinds.pendingEdit
+                            Accessible.name: Tr.tr("Edit application")
+                            onClicked: {
+                                appDialog.edit(entry.modelData.appIndex);
+                                appDialog.open();
+                            }
+                        }
+
+                        IconButton {
+                            objectName: "removeApplicationShortcut"
+                            icon: "delete"
+                            visible: entry.modelData.appIndex !== undefined
+                            disabled: Keybinds.loading || !!Keybinds.pendingEdit
+                            Accessible.name: Tr.tr("Remove application")
+                            onClicked: root.removeAppShortcut(entry.modelData.appIndex)
+                        }
+                    }
+                }
+
+                RowButton {
+                    Layout.fillWidth: true
+                    visible: entry.showAddApplication
+                    first: false
+                    last: true
+                    icon: "add"
+                    text: Tr.tr("Add application")
+                    onClicked: {
+                        appDialog.add();
+                        appDialog.open();
                     }
                 }
             }
         }
 
+    }
+
+    AppShortcutDialog {
+        id: appDialog
+        screen: root.Tokens.screen
+        onSaveRequested: (index, values) => {
+            const shortcuts = GlobalConfig.general.apps.shortcuts;
+            if (index >= 0) {
+                const entry = shortcuts.at(index);
+                if (!entry)
+                    return;
+                const oldName = entry.name;
+                entry.id = values.id;
+                entry.name = values.name;
+                entry.command = values.command;
+                entry.arguments = values.arguments;
+                entry.workingDirectory = values.workingDirectory;
+                if (oldName !== values.name) {
+                    const bindings = Object.assign({}, GlobalConfig.keybinds);
+                    const overrides = bindings["Applications: " + oldName];
+                    if (overrides !== undefined) {
+                        delete bindings["Applications: " + oldName];
+                        bindings["Applications: " + values.name] = overrides;
+                        GlobalConfig.keybinds = bindings;
+                    }
+                }
+            } else {
+                shortcuts.insert(values);
+            }
+            Keybinds.requestApply();
+        }
     }
 
     readonly property Dialog shortcutEditor: Dialog {
@@ -146,8 +228,6 @@ PageBase {
         property string action
         property string chord
         property int scanCode
-        property bool recording
-        property var modifierCandidate: null
         property bool resetting
         readonly property var conflict: entry && Bindings.conflict(resetting ? entry.default : chord,
             scanCode, entry, Keybinds.compositorBindings)
@@ -157,7 +237,7 @@ PageBase {
             editor.index = index;
             chord = "";
             scanCode = 0;
-            recording = false;
+            recorder.recording = false;
             resetting = false;
         }
 
@@ -169,10 +249,7 @@ PageBase {
         function recorded(value: string, scan: int): void {
             chord = value;
             scanCode = scan;
-            recording = false;
         }
-
-        onRecordingChanged: if (!recording) modifierCandidate = null
 
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -180,11 +257,11 @@ PageBase {
         implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
         modal: true
         focus: true
-        closePolicy: recording ? Popup.CloseOnPressOutside : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        closePolicy: recorder.recording ? Popup.CloseOnPressOutside : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         padding: root.Tokens.padding.large
         header: null
         footer: null
-        onClosed: recording = false
+        onClosed: recorder.recording = false
 
         background: StyledRect {
             color: Colours.palette.m3surfaceContainerHigh
@@ -220,54 +297,18 @@ PageBase {
                 }
             }
 
-            TextButton {
+            ShortcutRecorder {
                 id: recorder
                 objectName: "shortcutRecorder"
                 Layout.fillWidth: true
                 Tokens.screen: root.Tokens.screen
                 type: TextButton.Tonal
-                text: editor.recording ? Tr.tr("Press a key or key combination")
+                text: recorder.recording ? Tr.tr("Press a key or key combination")
                     : editor.chord ? root.chordLabel(editor.chord)
                     : editor.entry?.key ? root.chordLabel(editor.entry.key) : Tr.tr("Record shortcut")
                 Accessible.name: Tr.tr("Record shortcut")
-                onClicked: {
-                    editor.resetting = false;
-                    editor.modifierCandidate = null;
-                    editor.recording = true;
-                    forceActiveFocus();
-                }
-                Keys.onPressed: event => {
-                    if (!editor.recording)
-                        return;
-                    event.accepted = true;
-                    if (event.isAutoRepeat)
-                        return;
-                    const modifier = Bindings.sidedModifier(event);
-                    if (modifier) {
-                        const otherModifiers = (Qt.MetaModifier | Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)
-                            & event.modifiers & ~modifier.mask;
-                        editor.modifierCandidate = !editor.modifierCandidate && !otherModifiers ? modifier : null;
-                        return;
-                    }
-                    editor.modifierCandidate = null;
-                    const chord = Bindings.capture(event);
-                    if (chord)
-                        editor.recorded(chord, event.nativeScanCode);
-                }
-                Keys.onReleased: event => {
-                    if (!editor.recording)
-                        return;
-                    event.accepted = true;
-                    const candidate = editor.modifierCandidate;
-                    if (!event.isAutoRepeat && candidate?.key === event.key && candidate.scanCode === event.nativeScanCode)
-                        editor.recorded(candidate.chord, candidate.scanCode);
-                }
-            }
-
-            ShortcutInhibitor {
-                window: root.QsWindow.window
-                enabled: editor.opened
-                onCancelled: editor.recording = false
+                onStarted: editor.resetting = false
+                onRecorded: (chord, scanCode) => editor.recorded(chord, scanCode)
             }
 
             StyledText {
@@ -288,14 +329,14 @@ PageBase {
                     Tokens.screen: root.Tokens.screen
                     type: TextButton.Text
                     text: Tr.tr("Remove shortcut")
-                    disabled: editor.recording || !editor.entry?.key
+                    disabled: recorder.recording || !editor.entry?.key
                     onClicked: editor.update(false)
                 }
                 TextButton {
                     Tokens.screen: root.Tokens.screen
                     type: TextButton.Text
                     text: Tr.tr("Restore default shortcut")
-                    disabled: editor.recording || !editor.overridden
+                    disabled: recorder.recording || !editor.overridden
                     onClicked: {
                         editor.resetting = true;
                         editor.scanCode = 0;
@@ -313,7 +354,7 @@ PageBase {
                     objectName: "saveKeyboardShortcut"
                     Tokens.screen: root.Tokens.screen
                     text: Tr.tr("Save")
-                    disabled: editor.recording || !editor.chord || !!editor.conflict || editor.resetting
+                    disabled: recorder.recording || !editor.chord || !!editor.conflict || editor.resetting
                     onClicked: editor.update(editor.chord)
                 }
             }

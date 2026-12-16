@@ -16,7 +16,7 @@ function keyName(value) {
     return names[value] || value;
 }
 
-function fromHyprland(values, catalog = []) {
+function fromHyprland(values, catalog = [], apps = []) {
     if (!Array.isArray(values)) throw new Error("Expected a list of bindings");
     var groups = new Map();
     function group(raw, submap, mouse) {
@@ -42,6 +42,18 @@ function fromHyprland(values, catalog = []) {
     }
     for (const binding of catalog)
         group(binding.description, "", false).editable.push(binding);
+    var appIndexes = new Map();
+    apps.forEach((app, index) => {
+        if (app && app.name)
+            appIndexes.set("Applications: " + app.name, index);
+    });
+    for (const value of groups.values()) {
+        if (value.category !== "Applications")
+            continue;
+        var appIndex = appIndexes.get("Applications: " + value.action);
+        if (appIndex !== undefined)
+            value.appIndex = appIndex;
+    }
     var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Session","Custom"];
     return Array.from(groups.values()).sort((a,b) => {
         var ai = order.indexOf(a.category), bi = order.indexOf(b.category);

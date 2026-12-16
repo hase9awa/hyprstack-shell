@@ -1671,6 +1671,54 @@ msgstr "Удалить сочетание"
 msgid "Restore default shortcut"
 msgstr "Восстановить сочетание"
 
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Edit application"
+msgstr "Изменить приложение"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove application"
+msgstr "Удалить приложение"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Add application"
+msgstr "Добавить приложение"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Edit application shortcut"
+msgstr "Изменить сочетание приложения"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Add application shortcut"
+msgstr "Добавить сочетание приложения"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Application"
+msgstr "Приложение"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Change"
+msgstr "Сменить"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Search applications"
+msgstr "Поиск приложений"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "No matching applications"
+msgstr "Подходящие приложения не найдены"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Name"
+msgstr "Имя"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Launch arguments"
+msgstr "Аргументы запуска"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "An application with this name already exists"
+msgstr "Приложение с таким именем уже добавлено"
+
 #: services/Keybinds.qml
 msgid "Unable to apply keyboard shortcut"
 msgstr "Не удалось применить сочетание клавиш"
