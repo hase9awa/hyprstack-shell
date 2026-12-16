@@ -37,6 +37,9 @@ StyledRect {
             return;
         current = layer;
         fade.start();
+        // The fade is cosmetic: if it is throttled or interrupted, the new
+        // wallpaper must still become visible on its own.
+        fadeFallback.restart();
     }
 
     component Layer: CachingImage {
@@ -64,5 +67,11 @@ StyledRect {
         from: 0
         to: 1
         onFinished: root.spare.path = ""
+    }
+
+    Timer {
+        id: fadeFallback
+        interval: fade.duration + 50
+        onTriggered: if (root.current) root.current.opacity = 1
     }
 }
