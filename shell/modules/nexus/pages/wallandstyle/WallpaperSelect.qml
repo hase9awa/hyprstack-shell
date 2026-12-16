@@ -10,6 +10,7 @@ import Hyprstack.Models
 import qs.components
 import qs.components.controls
 import qs.components.filedialog
+import qs.components.images
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -147,6 +148,46 @@ PageBase {
                         if (paths[0] !== Paths.wallsdir)
                             GlobalConfig.paths.wallpaperDir = paths[0];
                     }
+                }
+            }
+        }
+
+        // What is on screen right now, so a change made here is visible
+        // without going back to the parent page.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.medium
+
+            StyledClippingRect {
+                implicitWidth: Math.round(128 * Tokens.scale)
+                implicitHeight: Math.round(72 * Tokens.scale)
+                radius: Tokens.rounding.medium
+                color: Colours.tPalette.m3surfaceContainer
+
+                FadeImage {
+                    anchors.fill: parent
+                    source: Wallpapers.actualCurrent
+                    fadeOutAnim: Anim.FastEffects
+                    fadeInAnim: Anim.FastEffects
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Tr.tr("Current wallpaper")
+                    font: Tokens.font.body.small
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Wallpapers.actualCurrent ? Wallpapers.actualCurrent.split("/").pop() : Tr.tr("No wallpaper selected")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.label.small
+                    elide: Text.ElideMiddle
                 }
             }
         }
