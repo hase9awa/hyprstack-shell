@@ -42,7 +42,7 @@ function fromHyprland(values, catalog = []) {
     }
     for (const binding of catalog)
         group(binding.description, "", false).editable.push(binding);
-    var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Session","Custom"];
+    var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Wallpaper","Session","Custom"];
     return Array.from(groups.values()).sort((a,b) => {
         var ai = order.indexOf(a.category), bi = order.indexOf(b.category);
         return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi)
