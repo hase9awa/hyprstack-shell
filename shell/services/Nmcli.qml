@@ -498,9 +498,15 @@ Singleton {
 
         function command(withParent: bool): list<string> {
             const cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.connectionTypePppoe,
-                         root.connectionParamConName, name,
-                         "pppoe.username", username ?? "",
-                         "pppoe.password", password ?? ""];
+                         root.connectionParamConName, name];
+            // NetworkManager resolves the parent of a PPPoE profile from
+            // connection.interface-name when the connection is activated by
+            // name; pppoe.parent alone is not enough (and is unsupported before
+            // 1.46), so always bind the profile to the wired interface.
+            if (parentInterface && parentInterface.length > 0)
+                cmd.push(root.connectionParamIfname, parentInterface);
+            cmd.push("pppoe.username", username ?? "",
+                     "pppoe.password", password ?? "");
             if (withParent && parentInterface && parentInterface.length > 0)
                 cmd.push("pppoe.parent", parentInterface);
             if (service && service.length > 0)
@@ -529,6 +535,10 @@ Singleton {
 
         function command(withParent: bool): list<string> {
             const cmd = [root.nmcliCommandConnection, "modify", name];
+            // Keep the profile bound to the wired parent even on
+            // NetworkManager versions without pppoe.parent.
+            if (config.parent && config.parent.length > 0)
+                cmd.push("connection.interface-name", config.parent);
             if (config.username !== undefined && config.username !== null)
                 cmd.push("pppoe.username", config.username);
             if (config.password && config.password.length > 0)
@@ -605,6 +615,10 @@ Singleton {
             else if (key === "connection.interface-name")
                 cfg.ifname = value;
         }
+        // Older profiles (and NetworkManager < 1.46) store the parent only in
+        // connection.interface-name.
+        if (!cfg.parent)
+            cfg.parent = cfg.ifname;
         return cfg;
     }
 
@@ -630,17 +644,44 @@ Singleton {
         }
         root.wiredBusy = connectionName;
         showConnectionProgress(Tr.tr("Connecting"), connectionName);
+        root.activatePppoe(connectionName, true, callback);
+    }
+
+    // Runs `nmcli connection up` for a PPPoE profile. Profiles created before
+    // the parent was stored in connection.interface-name fail activation
+    // immediately; bind them to the saved parent and retry once.
+    function activatePppoe(connectionName: string, allowRepair: bool, callback: var): void {
         executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
-            root.wiredBusy = "";
-            if (result.success) {
-                showConnectionResult(Tr.tr("Connected"), connectionName, "link", Toast.Success);
-                Qt.callLater(() => root.refreshOnConnectionChange());
-            } else {
-                showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
+            if (!result.success && allowRepair && /determine interface name/i.test(result.error)) {
+                root.getPppoeConfig(connectionName, cfg => {
+                    if (cfg && cfg.parent && cfg.parent.length > 0) {
+                        executeCommand([root.nmcliCommandConnection, "modify", connectionName,
+                                        "connection.interface-name", cfg.parent], modifyResult => {
+                            if (modifyResult.success)
+                                root.activatePppoe(connectionName, false, callback);
+                            else
+                                root.finishPppoeActivation(connectionName, result, callback);
+                        });
+                    } else {
+                        root.finishPppoeActivation(connectionName, result, callback);
+                    }
+                });
+                return;
             }
-            if (callback)
-                callback(result);
+            root.finishPppoeActivation(connectionName, result, callback);
         });
+    }
+
+    function finishPppoeActivation(connectionName: string, result: var, callback: var): void {
+        root.wiredBusy = "";
+        if (result.success) {
+            showConnectionResult(Tr.tr("Connected"), connectionName, "link", Toast.Success);
+            Qt.callLater(() => root.refreshOnConnectionChange());
+        } else {
+            showConnectionResult(Tr.tr("Connection failed"), connectionErrorText(result), "error", Toast.Error);
+        }
+        if (callback)
+            callback(result);
     }
 
     function disconnectPppoe(connectionName: string, callback: var): void {

@@ -104,8 +104,11 @@ PageBase {
 
     Component.onCompleted: {
         Nmcli.getEthernetInterfaces(() => {
-            if (root.parentInterface.length === 0 && Nmcli.ethernetDevices.length > 0)
-                root.parentInterface = Nmcli.ethernetDevices[0].iface;
+            if (root.parentInterface.length === 0 && Nmcli.ethernetDevices.length > 0) {
+                // Prefer an interface with a carrier when one is available.
+                const usable = Nmcli.ethernetDevices.find(d => d.state !== "unavailable");
+                root.parentInterface = (usable ?? Nmcli.ethernetDevices[0]).iface;
+            }
         });
         root.loadConfig();
         if (root.connected)
