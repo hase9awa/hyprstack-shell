@@ -20,6 +20,17 @@ PageBase {
     title: Tr.tr("Wallpapers")
     isSubPage: true
 
+    // Order of the automatic change, matching config::WallpaperOrder
+    // (Random, Sequential).
+    readonly property list<MenuItem> orderItems: [
+        MenuItem {
+            text: Tr.tr("Random order")
+        },
+        MenuItem {
+            text: Tr.tr("In order")
+        }
+    ]
+
     // The folder dialog walks the wallpapers directory as segments, with the
     // home directory named rather than spelled out.
     function wallDirSegments(): list<string> {
@@ -125,6 +136,44 @@ PageBase {
                     }
                 }
             }
+        }
+
+        SectionHeader {
+            Layout.topMargin: Tokens.spacing.medium
+            text: Tr.tr("Automatic change")
+        }
+
+        ToggleRow {
+            first: true
+            objectName: "wallpaperAutoChange"
+            text: Tr.tr("Change wallpaper automatically")
+            subtext: Tr.tr("From the folder above")
+            enabled: Wallpapers.orderedPaths.length > 1
+            checked: GlobalConfig.background.autoChange.enabled
+            onToggled: GlobalConfig.background.autoChange.enabled = checked
+        }
+
+        SelectRow {
+            objectName: "wallpaperAutoChangeOrder"
+            label: Tr.tr("Order")
+            subtext: GlobalConfig.background.autoChange.order === WallpaperOrder.Sequential
+                ? Tr.tr("After the last wallpaper the list starts over") : ""
+            enabled: Wallpapers.orderedPaths.length > 1 && GlobalConfig.background.autoChange.enabled
+            menuItems: root.orderItems
+            active: root.orderItems[GlobalConfig.background.autoChange.order]
+            onSelected: item => GlobalConfig.background.autoChange.order = root.orderItems.indexOf(item)
+        }
+
+        StepperRow {
+            last: true
+            objectName: "wallpaperAutoChangeInterval"
+            label: Tr.tr("Interval")
+            subtext: Tr.tr("Minutes between changes")
+            enabled: Wallpapers.orderedPaths.length > 1 && GlobalConfig.background.autoChange.enabled
+            value: GlobalConfig.background.autoChange.interval / 60000
+            from: 1
+            to: 1440
+            onMoved: v => GlobalConfig.background.autoChange.interval = Math.round(v * 60000)
         }
 
         GridLayout {

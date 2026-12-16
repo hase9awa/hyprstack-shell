@@ -3271,6 +3271,42 @@ msgstr "Локальные обои не найдены"
 msgid "Select a folder with wallpapers"
 msgstr "Выберите папку с обоями"
 
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Automatic change"
+msgstr "Автоматическая смена"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Change wallpaper automatically"
+msgstr "Менять обои автоматически"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "From the folder above"
+msgstr "Из папки выше"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Random order"
+msgstr "Случайный порядок"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "In order"
+msgstr "По порядку"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Order"
+msgstr "Порядок"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "After the last wallpaper the list starts over"
+msgstr "После последних обоев список начинается сначала"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Interval"
+msgstr "Интервал"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Minutes between changes"
+msgstr "Минут между сменами"
+
 #: modules/nexus/pages/WallpaperAndStyle.qml
 msgid "Wallpaper disabled"
 msgstr "Обои отключены"
