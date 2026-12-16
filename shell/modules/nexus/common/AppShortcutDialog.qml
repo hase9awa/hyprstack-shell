@@ -87,7 +87,7 @@ Dialog {
         search = "";
         command = "";
         name = "";
-        arguments = "";
+        root.arguments = "";
         workingDirectory = "";
     }
 
@@ -116,8 +116,8 @@ Dialog {
         commandField.text = command;
         name = entry.name ?? "";
         nameField.text = name;
-        arguments = entry.arguments ?? "";
-        argumentsField.text = arguments;
+        root.arguments = entry.arguments ?? "";
+        argumentsField.text = root.arguments;
     }
 
     function save(): void {
@@ -125,7 +125,7 @@ Dialog {
             id: mode === "app" && selectedApp ? selectedApp.id : "",
             name: name.trim(),
             command: mode === "app" && selectedApp ? launchCommand(selectedApp) : command.trim(),
-            arguments: arguments.trim(),
+            arguments: root.arguments.trim(),
             workingDirectory: mode === "app" && selectedApp
                 ? (selectedApp.workingDirectory ?? "") : workingDirectory,
             shortcut: editing ? "" : recorder.chord,
@@ -176,7 +176,13 @@ Dialog {
             TextButton {
                 text: Tr.tr("Command")
                 type: root.mode === "command" ? TextButton.Filled : TextButton.Tonal
-                onClicked: root.mode = "command"
+                onClicked: {
+                    root.mode = "command";
+                    if (root.selectedApp && !commandField.text) {
+                        root.command = root.launchCommand(root.selectedApp);
+                        commandField.text = root.command;
+                    }
+                }
             }
         }
 
