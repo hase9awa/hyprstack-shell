@@ -280,7 +280,7 @@ ColumnLayout {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: pppoeRow.isConnected ? (Nmcli.activePppoe?.device ?? Tr.trCtx("Connected", "ethernet link state")) : "PPPoE"
+                        text: pppoeRow.isConnected ? (Nmcli.activePppoeInterface || Tr.trCtx("Connected", "ethernet link state")) : "PPPoE"
                         color: pppoeRow.isConnected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                         font: Tokens.font.label.small
                         elide: Text.ElideRight

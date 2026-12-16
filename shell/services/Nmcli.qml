@@ -43,6 +43,25 @@ Singleton {
     // PPPoE profiles that autoconnect; kept to one by the profile editor.
     property list<string> pppoeAutoconnectConnections: []
     readonly property var activePppoe: pppDevices.find(d => d.connected) ?? null
+    // PPPoE is activated on the wired device. With pppd 2.5.x the ppp
+    // interface is reported as externally managed and can stay
+    // disconnected, so fall back to the wired device's active connection.
+    readonly property string activePppoeConnection: {
+        const ppp = root.pppDevices.find(d => d.connected && d.connection.length > 0);
+        if (ppp)
+            return ppp.connection;
+        const wired = root.ethernetDevices.find(d => d.connected && root.pppoeConnections.indexOf(d.connection) >= 0);
+        return wired ? wired.connection : "";
+    }
+    // Interface backing the active PPPoE session, for display.
+    readonly property string activePppoeInterface: {
+        if (root.activePppoe)
+            return root.activePppoe.device;
+        if (root.activePppoeConnection.length === 0)
+            return "";
+        const wired = root.ethernetDevices.find(d => d.connected && d.connection === root.activePppoeConnection);
+        return wired ? wired.iface : "";
+    }
     // Wired operation in flight (profile or interface name), plus the last
     // active connections, used to report unexpected link loss.
     property string wiredBusy: ""
@@ -299,9 +318,9 @@ Singleton {
         trackWiredLoss("ethernet", root.lastActiveEthernetConnection, eth ? eth.connection : "");
         root.lastActiveEthernetConnection = eth ? eth.connection : "";
 
-        const ppp = root.pppDevices.find(d => d.connected) ?? null;
-        trackWiredLoss("pppoe", root.lastActivePppoeConnection, ppp ? ppp.connection : "");
-        root.lastActivePppoeConnection = ppp ? ppp.connection : "";
+        const ppp = root.activePppoeConnection;
+        trackWiredLoss("pppoe", root.lastActivePppoeConnection, ppp);
+        root.lastActivePppoeConnection = ppp;
     }
 
     function trackWiredLoss(kind: string, previous: string, current: string): void {
@@ -439,7 +458,7 @@ Singleton {
     // ---- PPPoE over wired interfaces -------------------------------------
 
     function pppoeConnected(connectionName: string): bool {
-        return !!connectionName && !!root.activePppoe && root.activePppoe.connection === connectionName;
+        return !!connectionName && root.activePppoeConnection === connectionName;
     }
 
     // NetworkManager added pppoe.parent in 1.46. Older versions reject it.
