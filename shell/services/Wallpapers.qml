@@ -38,8 +38,10 @@ Searcher {
         return paths;
     }
     // Random order draws from a shuffled bag, so every wallpaper is shown
-    // once before any repeats.
+    // once before any repeats. The bag is saved on each successful change to
+    // continue the rotation after a restart.
     property var randomBag: []
+    property bool autoStateLoaded: false
     // Images the CLI refused once are skipped for the rest of the session
     // instead of trapping "next" on the same broken file.
     property var failedPaths: []
@@ -202,6 +204,27 @@ Searcher {
         }
     }
 
+    // The random bag is the only part of the rotation that cannot be derived
+    // from path.txt and the wallpapers folder, so it is kept beside them.
+    FileView {
+        id: autoState
+
+        path: `${Paths.state}/wallpaper/auto.json`
+        printErrors: false
+        onLoaded: {
+            root.autoStateLoaded = true;
+            root.randomBag = autoStateAdapter.randomBag;
+        }
+        onLoadFailed: root.autoStateLoaded = true
+        onAdapterUpdated: if (root.autoStateLoaded) writeAdapter()
+
+        JsonAdapter {
+            id: autoStateAdapter
+
+            property list<string> randomBag: []
+        }
+    }
+
     FileSystemModel {
         id: wallpapers
 
@@ -239,6 +262,7 @@ Searcher {
                 return;
             }
             root.actualCurrent = target;
+            autoStateAdapter.randomBag = root.randomBag;
             // A change, automatic or forced from the button, starts the
             // interval over.
             if (autoChangeTimer.running)
