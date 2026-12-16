@@ -109,8 +109,9 @@ Searcher {
     // configured order.
     function next(): bool {
         // Game mode keeps the shell quiet; a tick that slips in while it is
-        // being enabled must not start a wallpaper change.
-        if (GameMode.enabled)
+        // being enabled must not start a wallpaper change. The per-effect
+        // option decides, so the user can leave wallpaper changes on.
+        if (GameMode.wallpaperSuppressed)
             return false;
         const paths = root.availablePaths();
         if (paths.length < 2)
@@ -238,14 +239,15 @@ Searcher {
     }
 
     // One shared tick for both orders: every interval runs one change.
-    // Paused while the wallpaper is hidden or a settings preview is open.
+    // Paused while the wallpaper is hidden, a settings preview is open or
+    // game mode suppresses wallpaper changes.
     Timer {
         id: autoChangeTimer
 
         readonly property bool allowed: GlobalConfig.background.autoChange.enabled
             && GlobalConfig.background.enabled
             && GlobalConfig.background.wallpaperEnabled
-            && !GameMode.enabled
+            && !GameMode.wallpaperSuppressed
             && !root.showPreview
 
         interval: Math.max(10000, GlobalConfig.background.autoChange.interval)

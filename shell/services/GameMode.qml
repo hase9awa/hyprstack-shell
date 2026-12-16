@@ -31,6 +31,7 @@ Singleton {
 
     readonly property bool animationsSuppressed: enabled && preferences.animations
     readonly property bool blurSuppressed: enabled && preferences.blur
+    readonly property bool wallpaperSuppressed: enabled && preferences.wallpaper
     readonly property bool tearingEnabled: enabled && preferences.tearing
     readonly property var decorationOverrides: ({
         blur: blurSuppressed,

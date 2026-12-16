@@ -3297,6 +3297,18 @@ var catalogue = [
     "path": [
       "Game mode"
     ],
+    "label": "Wallpaper change",
+    "context": "",
+    "target": "",
+    "match": "Wallpaper change",
+    "keywords": "wallpaper change обои смена автосмена"
+  },
+  {
+    "page": 11,
+    "subpages": [],
+    "path": [
+      "Game mode"
+    ],
     "label": "Tearing",
     "context": "",
     "target": "",

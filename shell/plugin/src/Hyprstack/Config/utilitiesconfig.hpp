@@ -74,6 +74,7 @@ class UtilitiesGameMode : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, rounding, true)
     CONFIG_PROPERTY(bool, wobble, true)
     CONFIG_PROPERTY(bool, motionBlur, true)
+    CONFIG_PROPERTY(bool, wallpaper, true)
     CONFIG_PROPERTY(bool, tearing, true)
 
     // Auto-enable rules

@@ -7477,6 +7477,14 @@ msgid "Disable motion blur"
 msgstr "Отключить размытие движения"
 
 #: modules/nexus/pages/GameModePage.qml
+msgid "Wallpaper change"
+msgstr "Смена обоев"
+
+#: modules/nexus/pages/GameModePage.qml
+msgid "Pause automatic wallpaper changes and the next action"
+msgstr "Приостанавливать автоматическую смену обоев и действие «Далее»"
+
+#: modules/nexus/pages/GameModePage.qml
 msgid "Tearing"
 msgstr "Разрыв кадров"
 
