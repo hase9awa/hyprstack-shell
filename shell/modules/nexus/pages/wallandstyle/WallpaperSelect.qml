@@ -90,6 +90,19 @@ PageBase {
                     root.nState.closeSubPage();
                 }
             }
+
+            IconTextButton {
+                icon: "skip_next"
+                text: Tr.trCtx("Next", "button")
+                font: Tokens.font.body.large
+                isRound: true
+                shapeMorph: true
+                horizontalPadding: Tokens.padding.extraLarge
+                verticalPadding: Tokens.padding.medium
+                type: IconTextButton.Tonal
+                disabled: Wallpapers.orderedPaths.length < 2
+                onClicked: Wallpapers.nextInOrder()
+            }
         }
 
         RowLayout {

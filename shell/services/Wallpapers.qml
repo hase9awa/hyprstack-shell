@@ -95,22 +95,29 @@ Searcher {
         return next;
     }
 
-    function advance(): void {
-        if (changeProc.running)
+    function changeTo(target: string): void {
+        if (!target || changeProc.running)
             return;
+        changeProc.target = target;
+        changeProc.running = true;
+    }
 
+    function next(): void {
         const paths = root.availablePaths();
         if (paths.length < 2)
             return;
-
-        const next = GlobalConfig.background.autoChange.order === WallpaperOrder.Random
+        root.changeTo(GlobalConfig.background.autoChange.order === WallpaperOrder.Random
             ? root.nextRandom(paths)
-            : root.nextSequential(paths);
-        if (!next)
-            return;
+            : root.nextSequential(paths));
+    }
 
-        changeProc.target = next;
-        changeProc.running = true;
+    // The Next button always walks the folder in order; Random has its own
+    // button and the order setting belongs to the automatic change.
+    function nextInOrder(): void {
+        const paths = root.availablePaths();
+        if (paths.length < 2)
+            return;
+        root.changeTo(root.nextSequential(paths));
     }
 
     function getCategoryFor(w: FileSystemEntry): string {
@@ -222,7 +229,7 @@ Searcher {
         interval: Math.max(10000, GlobalConfig.background.autoChange.interval)
         repeat: true
         running: allowed && root.availablePaths().length > 1
-        onTriggered: root.advance()
+        onTriggered: root.next()
     }
 
     Process {
