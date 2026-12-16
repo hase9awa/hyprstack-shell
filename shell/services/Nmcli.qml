@@ -62,6 +62,16 @@ Singleton {
         const wired = root.ethernetDevices.find(d => d.connected && d.connection === root.activePppoeConnection);
         return wired ? wired.iface : "";
     }
+    // ppp interface backing the active PPPoE session. NetworkManager can keep
+    // it external/disconnected, so fall back to the listed ppp device.
+    readonly property string activePppoeTunnelInterface: {
+        if (root.activePppoe)
+            return root.activePppoe.device;
+        if (root.activePppoeConnection.length === 0 || root.pppDevices.length === 0)
+            return "";
+        const ppp = root.pppDevices.find(d => d.connection === root.activePppoeConnection) ?? root.pppDevices[0];
+        return ppp?.device ?? "";
+    }
     // Wired operation in flight (profile or interface name), plus the last
     // active connections, used to report unexpected link loss.
     property string wiredBusy: ""
@@ -733,7 +743,7 @@ Singleton {
     // Reads IP/gateway/DNS of the ppp interface backing the active PPPoE link.
     function getPppoeDeviceDetails(interfaceName: string, callback: var): void {
         if (!interfaceName || interfaceName.length === 0)
-            interfaceName = root.activePppoe ? root.activePppoe.device : "";
+            interfaceName = root.activePppoeTunnelInterface;
         if (!interfaceName || interfaceName.length === 0) {
             root.pppoeDeviceDetails = null;
             if (callback)
@@ -1722,8 +1732,8 @@ Singleton {
                 getEthernetDeviceDetails(root.activeEthernet.iface);
             else
                 root.ethernetDeviceDetails = null;
-            if (root.activePppoe)
-                getPppoeDeviceDetails(root.activePppoe.device);
+            if (root.activePppoeTunnelInterface.length > 0)
+                getPppoeDeviceDetails(root.activePppoeTunnelInterface);
             else
                 root.pppoeDeviceDetails = null;
         });

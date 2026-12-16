@@ -219,7 +219,7 @@ PageBase {
             first: true
             icon: "settings_ethernet"
             label: Tr.trCtx("Interface", "network interface")
-            value: Nmcli.activePppoeInterface || "—"
+            value: Nmcli.activePppoeTunnelInterface || Nmcli.activePppoeInterface || "—"
             visible: root.connected
         }
 
