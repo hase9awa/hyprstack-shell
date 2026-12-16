@@ -101,7 +101,7 @@ PageBase {
                 horizontalPadding: Tokens.padding.extraLarge
                 verticalPadding: Tokens.padding.medium
                 type: IconTextButton.Tonal
-                disabled: Wallpapers.list.length === 0
+                disabled: Wallpapers.list.length === 0 || GameMode.enabled
                 onClicked: Wallpapers.next()
             }
         }
@@ -201,7 +201,7 @@ PageBase {
             first: true
             objectName: "wallpaperAutoChange"
             text: Tr.tr("Change wallpaper automatically")
-            subtext: Tr.tr("From the folder above")
+            subtext: GameMode.enabled ? Tr.tr("Paused in game mode") : Tr.tr("From the folder above")
             enabled: Wallpapers.orderedPaths.length > 1
             checked: GlobalConfig.background.autoChange.enabled
             onToggled: GlobalConfig.background.autoChange.enabled = checked

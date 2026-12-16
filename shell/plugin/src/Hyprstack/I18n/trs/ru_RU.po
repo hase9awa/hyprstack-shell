@@ -3300,6 +3300,10 @@ msgid "From the folder above"
 msgstr "Из папки выше"
 
 #: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Paused in game mode"
+msgstr "Приостановлено в игровом режиме"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
 msgid "Random order"
 msgstr "Случайный порядок"
 

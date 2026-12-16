@@ -108,6 +108,10 @@ Searcher {
     // Shared by the automatic tick and the Next button, so both follow the
     // configured order.
     function next(): bool {
+        // Game mode keeps the shell quiet; a tick that slips in while it is
+        // being enabled must not start a wallpaper change.
+        if (GameMode.enabled)
+            return false;
         const paths = root.availablePaths();
         if (paths.length < 2)
             return false;
@@ -241,6 +245,7 @@ Searcher {
         readonly property bool allowed: GlobalConfig.background.autoChange.enabled
             && GlobalConfig.background.enabled
             && GlobalConfig.background.wallpaperEnabled
+            && !GameMode.enabled
             && !root.showPreview
 
         interval: Math.max(10000, GlobalConfig.background.autoChange.interval)
