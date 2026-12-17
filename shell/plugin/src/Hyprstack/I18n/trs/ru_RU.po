@@ -7901,3 +7901,24 @@ msgstr "Значки рабочего стола"
 #: modules/nexus/pages/WallpaperAndStyle.qml
 msgid "Files and folders on the desktop, in floating window mode"
 msgstr "Файлы и папки на рабочем столе, в режиме плавающих окон"
+
+#: modules/background/DesktopIconsView.qml
+msgid "New folder"
+msgstr "Новая папка"
+
+#: modules/background/DesktopIconsView.qml
+msgid "New file"
+msgstr "Новый файл"
+
+#: modules/background/DesktopIconsView.qml
+msgid "An item with this name already exists"
+msgstr "Элемент с таким именем уже существует"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Create failed"
+msgstr "Не удалось создать"
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to create %1"
+msgstr "Не удалось создать %1"

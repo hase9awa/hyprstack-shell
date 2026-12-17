@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Hyprstack
 import Hyprstack.Config
 import Hyprstack.I18n
 import Hyprstack.Models
@@ -48,10 +49,12 @@ Item {
     property real bandY: 0
     property var bandBase: []
 
-    // Context menu and rename editor state.
+    // Context menu and editor state.
     property string menuPath: ""
     property var menuItems: []
     property string renamingPath: ""
+    property bool creating: false
+    property bool creatingFolder: true
     property var pendingRename: null
 
     function entries(): var {
@@ -143,7 +146,48 @@ Item {
         const paths = entries().map(entry => entry.path);
         selection = selection.filter(path => paths.includes(path));
         if (renamingPath && !paths.includes(renamingPath))
-            cancelRename();
+            cancelEdit();
+    }
+
+    // Reads Name and Icon from the [Desktop Entry] section of a shortcut,
+    // ignoring the per-action sections below it.
+    function parseDesktopEntry(contents: string): var {
+        const info = {name: "", icon: ""};
+        let section = "";
+        for (const line of contents.split("\n")) {
+            const trimmed = line.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                section = trimmed;
+                continue;
+            }
+            if (section !== "[Desktop Entry]")
+                continue;
+            const index = trimmed.indexOf("=");
+            if (index <= 0)
+                continue;
+            const key = trimmed.slice(0, index);
+            const value = trimmed.slice(index + 1);
+            if (key === "Name" && !info.name)
+                info.name = value;
+            else if (key === "Icon" && !info.icon)
+                info.icon = value;
+        }
+        return info;
+    }
+
+    // First free name for a new entry, keeping the extension of the default.
+    function uniqueName(base: string): string {
+        const names = entries().map(entry => entry.name);
+        if (!names.includes(base))
+            return base;
+        const dot = base.lastIndexOf(".");
+        const stem = dot > 0 ? base.slice(0, dot) : base;
+        const suffix = dot > 0 ? base.slice(dot) : "";
+        for (let index = 2; ; index++) {
+            const candidate = `${stem} (${index})${suffix}`;
+            if (!names.includes(candidate))
+                return candidate;
+        }
     }
 
     function openEntry(entry: var): void {
@@ -160,17 +204,25 @@ Item {
             Quickshell.execDetached(["xdg-open", entry.path]);
     }
 
-    function iconSource(entry: var): url {
+    function iconSource(entry: var, shortcutIcon: string): url {
         if (!entry)
             return "";
         if (entry.isImage)
             return Paths.fileUrl(entry.path);
+        const isShortcut = (entry.suffix ?? "").toLowerCase() === "desktop";
+        if (isShortcut && shortcutIcon) {
+            if (shortcutIcon.startsWith("/"))
+                return Paths.fileUrl(shortcutIcon);
+            const path = Quickshell.iconPath(shortcutIcon, true) || CUtils.findIconFile(shortcutIcon);
+            if (path)
+                return path;
+        }
         let names;
-        if (!entry.isDir)
-            names = entry.mimeType
-                ? [entry.mimeType.replace("/", "-"), `${entry.mimeType.split("/")[0]}-x-generic`, "text-x-generic"]
-                : ["text-x-generic"];
-        else {
+        if (!entry.isDir) {
+            const mime = entry.mimeType ?? "";
+            names = mime ? [mime.replace("/", "-"), `${mime.split("/")[0]}-x-generic`] : [];
+            names.push(isShortcut ? "application-x-executable" : "text-x-generic");
+        } else {
             const kind = [[Paths.desktop, "desktop"], [Paths.documents, "documents"], [Paths.downloads, "download"],
                 [Paths.music, "music"], [Paths.pictures, "pictures"], [Paths.videos, "videos"]]
                 .find(pair => pair[0] && pair[0] === entry.path);
@@ -224,6 +276,9 @@ Item {
             add(Tr.tr("Open in file manager"), "folder_open", "reveal");
             add(Tr.tr("Rename"), "edit", "rename");
             add(Tr.tr("Move to Trash"), "delete", "trash");
+        } else {
+            add(Tr.tr("New folder"), "create_new_folder", "new-folder");
+            add(Tr.tr("New file"), "note_add", "new-file");
         }
         add(Tr.tr("Refresh"), "refresh", "refresh");
         menuItems = items;
@@ -244,49 +299,83 @@ Item {
             trash(path);
         else if (action === "refresh")
             files.refresh();
+        else if (action === "new-folder")
+            startCreate(true, menuAnchor.x, menuAnchor.y);
+        else if (action === "new-file")
+            startCreate(false, menuAnchor.x, menuAnchor.y);
     }
 
-    // Rename editor.
+    // Name editor, shared by renaming and creating.
 
-    function startRename(path: string): void {
-        const entry = entryFor(path);
-        if (!entry)
-            return;
-        renamingPath = path;
-        renameField.text = entry.name;
-        const rect = iconRect(path);
-        renamePanel.x = Math.max(Tokens.spacing.small, Math.min(width - renamePanel.width, rect.x));
-        const below = rect.y + rect.height + Tokens.spacing.small;
-        renamePanel.y = below + renamePanel.height > height - marginBottom
-            ? Math.max(Tokens.spacing.small, rect.y - renamePanel.height - Tokens.spacing.small) : below;
+    function placeEditor(x: real, y: real): void {
+        renamePanel.x = Math.max(Tokens.spacing.small, Math.min(width - renamePanel.width, x));
+        renamePanel.y = Math.max(Tokens.spacing.small, Math.min(height - marginBottom - renamePanel.height, y));
+    }
+
+    function showEditor(): void {
+        renameField.isError = false;
         renamePanel.visible = true;
         renameField.forceActiveFocus();
         renameField.selectAll();
     }
 
-    function cancelRename(): void {
+    function startRename(path: string): void {
+        const entry = entryFor(path);
+        if (!entry)
+            return;
+        creating = false;
+        renamingPath = path;
+        renameField.text = entry.name;
+        const rect = iconRect(path);
+        placeEditor(rect.x, rect.y + rect.height + Tokens.spacing.small);
+        showEditor();
+    }
+
+    function startCreate(folder: bool, x: real, y: real): void {
+        creating = true;
+        creatingFolder = folder;
         renamingPath = "";
+        renameField.text = uniqueName(folder ? Tr.tr("New folder") : Tr.tr("New file"));
+        placeEditor(x, y + Tokens.spacing.small);
+        showEditor();
+    }
+
+    function cancelEdit(): void {
+        renamingPath = "";
+        creating = false;
         pendingRename = null;
         renamePanel.visible = false;
         renameField.text = "";
     }
 
-    function commitRename(): void {
-        const path = renamingPath;
-        const name = renameField.text.trim();
-        if (!path)
+    function commitEdit(): void {
+        if (!creating && !renamingPath)
             return;
+        const name = renameField.text.trim();
         if (!name || name.includes("/")) {
+            renameField.errorText = Tr.tr("A name cannot contain /");
             renameField.isError = true;
             return;
         }
-        const target = path.substring(0, path.lastIndexOf("/") + 1) + name;
-        if (target === path) {
-            cancelRename();
+        const base = creating ? Paths.desktop : renamingPath.substring(0, renamingPath.lastIndexOf("/"));
+        const target = `${base}/${name}`;
+        if (entryFor(target) && target !== renamingPath) {
+            renameField.errorText = Tr.tr("An item with this name already exists");
+            renameField.isError = true;
             return;
         }
-        pendingRename = {from: path, to: target};
-        renameProcess.command = ["mv", "--", path, target];
+        if (creating) {
+            createProcess.path = target;
+            createProcess.command = creatingFolder ? ["mkdir", "--", target] : ["touch", "--", target];
+            createProcess.running = true;
+            return;
+        }
+        if (target === renamingPath) {
+            cancelEdit();
+            return;
+        }
+        pendingRename = {from: renamingPath, to: target};
+        renameProcess.command = ["mv", "--", renamingPath, target];
         renameProcess.running = true;
     }
 
@@ -328,11 +417,11 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: mouse => {
             if (mouse.button === Qt.RightButton) {
-                root.cancelRename();
+                root.cancelEdit();
                 root.openMenu(mouse.x, mouse.y, root.pathAt(mouse.x, mouse.y));
                 return;
             }
-            root.cancelRename();
+            root.cancelEdit();
             const append = (mouse.modifiers & Qt.ControlModifier) !== 0;
             root.bandBase = append ? root.selection : [];
             if (!append)
@@ -364,8 +453,17 @@ Item {
 
             readonly property var entry: modelData
             readonly property string path: entry?.path ?? ""
+            readonly property bool isShortcut: (entry?.suffix ?? "").toLowerCase() === "desktop"
+            property var shortcutInfo: ({name: "", icon: ""})
+            readonly property string displayName: isShortcut && shortcutInfo.name ? shortcutInfo.name : (entry?.name ?? "")
             readonly property var cell: root.layout[path] ?? [0, 0]
-            readonly property url iconUrl: root.iconSource(entry)
+            readonly property url iconUrl: root.iconSource(entry, shortcutInfo.icon)
+
+            FileView {
+                path: delegate.isShortcut ? delegate.path : ""
+                printErrors: false
+                onLoaded: delegate.shortcutInfo = root.parseDesktopEntry(text())
+            }
 
             width: root.cellWidth
             height: root.cellHeight
@@ -433,7 +531,7 @@ Item {
                         width: parent.width - Tokens.padding.small * 2
                         x: (parent.width - width) / 2
                         horizontalAlignment: Text.AlignHCenter
-                        text: delegate.entry?.name ?? ""
+                        text: delegate.displayName
                         color: "white"
                         style: Text.Outline
                         styleColor: Qt.alpha("black", 0.6)
@@ -454,7 +552,7 @@ Item {
                 drag.target: content
 
                 onClicked: mouse => {
-                    root.cancelRename();
+                    root.cancelEdit();
                     if ((mouse.modifiers & Qt.ControlModifier) !== 0) {
                         root.selection = root.selection.includes(delegate.path)
                             ? root.selection.filter(path => path !== delegate.path)
@@ -553,8 +651,8 @@ Item {
             validate: /^[^\/]*$/
             errorText: Tr.tr("A name cannot contain /")
             emptyIsValid: false
-            onAccepted: root.commitRename()
-            Keys.onEscapePressed: root.cancelRename()
+            onAccepted: root.commitEdit()
+            Keys.onEscapePressed: root.cancelEdit()
         }
     }
 
@@ -566,9 +664,25 @@ Item {
             root.pendingRename = null;
             if (exitCode === 0 && pending) {
                 DesktopIcons.rename(pending.from, pending.to);
-                root.cancelRename();
+                root.cancelEdit();
             } else {
                 Toaster.toast(Tr.tr("Rename failed"), Tr.tr("Unable to rename %1").arg(pending?.from ?? ""),
+                    "error", Toast.Error);
+            }
+        }
+    }
+
+    Process {
+        id: createProcess
+
+        property string path: ""
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) {
+                root.selection = [path];
+                root.cancelEdit();
+            } else {
+                Toaster.toast(Tr.tr("Create failed"), Tr.tr("Unable to create %1").arg(path),
                     "error", Toast.Error);
             }
         }

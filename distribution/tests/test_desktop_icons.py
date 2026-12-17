@@ -132,6 +132,7 @@ def main():
         wait(lambda: status()["view"], "desktop icons view")
         wait(lambda: names() == ["Project", "alpha.txt", "beta.txt", "gamma.txt"], "icon grid")
         assert status()["stacking"] and status()["visible"]
+        assert all(icon["icon"] for icon in status()["icons"]), status()["icons"]
         rows = status()["rows"]
         for index, name in enumerate(["Project", "alpha.txt", "beta.txt", "gamma.txt"]):
             assert layout()["/".join([str(desktop), name])] == [index // rows, index % rows], \
@@ -181,6 +182,38 @@ def main():
         wait(lambda: "beta.txt" not in names(), "trashed icon")
         wait(lambda: str(desktop / "beta.txt") not in positions().get(json.loads(screen)[0]["name"], {}), "trashed cell")
         print("PASS: moving an icon to Trash forgets it", flush=True)
+
+        (desktop / "steam.desktop").write_text(
+            "[Desktop Entry]\nName=Steam\nIcon=folder-download\nType=Application\n"
+            "\n[Desktop Action Store]\nName=Store\nIcon=folder-music\n")
+        wait(lambda: "steam.desktop" in names(), "shortcut appears")
+        wait(lambda: any(icon["label"] == "Steam" for icon in status()["icons"]), "shortcut label")
+        wait(lambda: any("folder-download" in icon["icon"] for icon in status()["icons"]), "shortcut icon")
+        assert all("folder-music" not in icon["icon"] for icon in status()["icons"])
+        print("PASS: shortcuts use their Name and Icon", flush=True)
+
+        ipc("emptyMenu")
+        wait(lambda: status()["menu"], "empty menu")
+        assert "new-folder" in status()["menuActions"] and "new-file" in status()["menuActions"], status()["menuActions"]
+        ipc("action", "new-folder")
+        wait(lambda: status()["editing"], "new folder editor")
+        default_folder = status()["editText"]
+        ipc("commit")
+        wait(lambda: (desktop / default_folder).is_dir(), "created folder")
+        wait(lambda: default_folder in names(), "created folder icon")
+        ipc("emptyMenu")
+        ipc("action", "new-folder")
+        wait(lambda: status()["editing"], "second folder editor")
+        assert status()["editText"] == default_folder + " (2)", status()["editText"]
+        ipc("cancel")
+        ipc("emptyMenu")
+        ipc("action", "new-file")
+        wait(lambda: status()["editing"], "new file editor")
+        ipc("setEditText", "created file.txt")
+        ipc("commit")
+        wait(lambda: (desktop / "created file.txt").is_file(), "created file")
+        wait(lambda: "created file.txt" in names(), "created file icon")
+        print("PASS: the desktop menu creates folders and files with free names", flush=True)
 
         ipc("toggle", "false")
         wait(lambda: not status()["view"], "icons disabled")

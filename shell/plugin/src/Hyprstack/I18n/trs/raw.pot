@@ -6753,3 +6753,24 @@ msgstr ""
 #: modules/nexus/pages/WallpaperAndStyle.qml
 msgid "Files and folders on the desktop, in floating window mode"
 msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "New folder"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "New file"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "An item with this name already exists"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Create failed"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to create %1"
+msgstr ""
