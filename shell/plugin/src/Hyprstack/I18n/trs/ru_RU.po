@@ -7956,3 +7956,11 @@ msgstr "Не удалось переместить %1"
 #: modules/background/AppPicker.qml
 msgid "Search applications"
 msgstr "Поиск приложений"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Icon size"
+msgstr "Размер значков"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml
+msgid "Desktop icon size"
+msgstr "Размер значков на рабочем столе"

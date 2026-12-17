@@ -66,23 +66,45 @@ def update(section=None, values=None):
         if profile == original:
             return
         mode = stat.S_IMODE(path.stat().st_mode) if original is not None else 0o600
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
-            temporary = Path(stream.name)
-            try:
-                os.fchmod(stream.fileno(), mode)
-                json.dump(profile, stream, ensure_ascii=False, indent=4)
-                stream.write("\n")
-                stream.flush()
-                os.fsync(stream.fileno())
-                temporary.replace(path)
-            finally:
-                temporary.unlink(missing_ok=True)
+        write_atomic(path, profile, mode)
+
+
+def write_atomic(path, value, mode=0o600):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            os.fchmod(stream.fileno(), mode)
+            json.dump(value, stream, ensure_ascii=False, indent=4)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+# The desktop icon list lives next to each display's own settings, apart from
+# the shared shell profile.
+def update_desktop_icons(monitor, values):
+    if not isinstance(values, dict):
+        raise ValueError("expected a JSON object")
+    if not monitor or monitor in (".", "..") or "/" in monitor or "\\" in monitor:
+        raise ValueError(f"invalid monitor name: {monitor!r}")
+    directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "hyprstack"
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / ".settings.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = directory / "monitors" / monitor / "desktop-icons.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(path, values)
 
 
 if __name__ == "__main__":
     try:
         if len(sys.argv) == 1:
             update()
+        elif len(sys.argv) == 4 and sys.argv[1] == "desktop-icons":
+            update_desktop_icons(sys.argv[2], json.loads(sys.argv[3]))
         elif len(sys.argv) == 3 and sys.argv[1] in PREFERENCES:
             values = json.loads(sys.argv[2])
             if not isinstance(values, dict):

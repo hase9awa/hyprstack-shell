@@ -260,6 +260,17 @@ PageBase {
             onToggled: DesktopIcons.setEnabled(checked)
         }
 
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+            objectName: "appearanceDesktopIconSize"
+            visible: DesktopIcons.enabled
+            icon: "photo_size_select_large"
+            label: Tr.tr("Desktop icon size")
+            valueLabel: `${DesktopIcons.size}%`
+            value: (DesktopIcons.size - 60) / 100
+            onMoved: value => DesktopIcons.setSize(60 + value * 100)
+        }
+
         ToggleRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceTilingGaps"

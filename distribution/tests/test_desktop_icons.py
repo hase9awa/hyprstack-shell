@@ -65,8 +65,10 @@ def main():
         data = json.loads(profile.read_text())
         data.setdefault("display", {})["primaryMonitor"] = name
         profile.write_text(json.dumps(data))
-    write_profile({"layouts": {"mode": "stacking"},
-        "desktopIcons": {"enabled": True, "positions": {}}})
+    write_profile({"layouts": {"mode": "stacking"}})
+    profile.write_text(json.dumps({"schemaVersion": 1,
+        "preferences": {"layouts": {"mode": "stacking"}},
+        "background": {"desktopIcons": {"enabled": True}}}))
     shell = base / "shell"
     shell.mkdir()
     for name in ["services", "components", "modules", "assets", "utils"]:
@@ -117,8 +119,9 @@ def main():
     def ctl(*args): return run(["hyprctl", *args])
     def names(): return sorted(Path(icon["path"]).name for icon in status()["icons"])
     def layout(): return status()["layout"]
-    def positions():
-        return json.loads(profile.read_text()).get("preferences", {}).get("desktopIcons", {}).get("positions", {})
+    def positions(screen):
+        path = prefs / "monitors" / screen / "desktop-icons.json"
+        return json.loads(path.read_text()) if path.exists() else {}
     def click(name):
         time.sleep(.3)
         pos = wait(lambda: json.loads(ipc("rect", name)), name)
@@ -173,6 +176,18 @@ def main():
                 (layout(), status()["width"], status()["height"], status()["columns"], rows)
         print("PASS: icons from ~/Desktop fill the first column in order", flush=True)
 
+        base_cell = status()["cell"]["width"]
+        ipc("emptyMenu")
+        wait(lambda: status()["sizeSlider"], "size slider in the menu")
+        ipc("setIconSize", 140)
+        wait(lambda: status()["cell"]["width"] > base_cell, "icon size applied")
+        wait(lambda: json.loads(profile.read_text()).get("background", {}).get("desktopIcons", {}).get("size") == 140,
+            "saved icon size")
+        ipc("setIconSize", 100)
+        wait(lambda: abs(status()["cell"]["width"] - base_cell) < 1, "icon size restored")
+        ipc("closeMenu")
+        print("PASS: the desktop menu slider changes and saves the icon size", flush=True)
+
         def empty_click():
             click_point(status()["width"] - 20, status()["height"] - 20)
 
@@ -195,7 +210,7 @@ def main():
         assert layout()[str(desktop / "Project")] == gamma_cell, layout()
         screen = run(["hyprctl", "-j", "monitors"])
         screen_name = json.loads(screen)[0]["name"]
-        wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "gamma.txt")) == project_cell,
+        wait(lambda: positions(screen_name).get(str(desktop / "gamma.txt")) == project_cell,
             "saved cells")
         print("PASS: moving an icon swaps cells and persists them", flush=True)
 
@@ -204,18 +219,18 @@ def main():
         ipc("rename", str(desktop / "alpha.txt"), "renamed.txt")
         wait(lambda: (desktop / "renamed.txt").exists(), "renamed file")
         wait(lambda: "renamed.txt" in names() and "alpha.txt" not in names(), "renamed icon")
-        wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "renamed.txt")) == [1, 0],
+        wait(lambda: positions(screen_name).get(str(desktop / "renamed.txt")) == [1, 0],
             "renamed cell")
-        assert str(desktop / "alpha.txt") not in positions().get(json.loads(screen)[0]["name"], {})
+        assert str(desktop / "alpha.txt") not in positions(screen_name)
         print("PASS: renaming updates the icon and its saved cell", flush=True)
 
         ipc("move", str(desktop / "beta.txt"), 1, 1)
-        wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "beta.txt")) == [1, 1],
+        wait(lambda: positions(screen_name).get(str(desktop / "beta.txt")) == [1, 1],
             "trash source cell")
         ipc("trash", str(desktop / "beta.txt"))
         wait(lambda: not (desktop / "beta.txt").exists(), "trashed file")
         wait(lambda: "beta.txt" not in names(), "trashed icon")
-        wait(lambda: str(desktop / "beta.txt") not in positions().get(json.loads(screen)[0]["name"], {}), "trashed cell")
+        wait(lambda: str(desktop / "beta.txt") not in positions(screen_name), "trashed cell")
         print("PASS: moving an icon to Trash forgets it", flush=True)
 
         (desktop / "steam.desktop").write_text(
@@ -352,7 +367,7 @@ def main():
         wait(lambda: counts()[second] > 0 and counts()[screen_name] == 0, "all icons on the primary")
         ipc("assign", screen_name, str(desktop / "gamma.txt"), 0, 0)
         wait(lambda: counts()[screen_name] == 1, "icon on the other display")
-        wait(lambda: positions().get(screen_name, {}).get(str(desktop / "gamma.txt")) == [0, 0],
+        wait(lambda: positions(screen_name).get(str(desktop / "gamma.txt")) == [0, 0],
             "saved on the other display")
         cell = status()["cell"]
         first_monitor = next(monitor for monitor in monitors if monitor["name"] == screen_name)
@@ -386,6 +401,35 @@ def main():
         ipc("toggle", "true")
         wait(lambda: status()["view"], "enabled in stacking")
         print("PASS: a disabled option keeps icons hidden in floating mode", flush=True)
+
+        # A display that goes away keeps its icons: they wait on the remaining
+        # display and return when it is back.
+        ipc("assign", second, str(desktop / "gamma.txt"), 0, 0)
+        wait(lambda: positions(second).get(str(desktop / "gamma.txt")) == [0, 0], "icon saved on the second display")
+        gamma = str(desktop / "gamma.txt")
+        def gammaScreens(): return json.loads(ipc("screenFor", gamma))
+        assert gammaScreens() == {"assigned": second, "saved": second}, gammaScreens()
+        try:
+            ctl("output", "remove", second)
+        except subprocess.CalledProcessError:
+            print("SKIP: this Hyprland cannot remove outputs", flush=True)
+        else:
+            wait(lambda: len(status()["screens"]) == 1, "second display removed")
+            # The icons wait on the remaining display and keep their file.
+            wait(lambda: gammaScreens()["assigned"] == screen_name, "icon waits on the remaining display")
+            assert gammaScreens()["saved"] == second
+            assert positions(second).get(gamma) == [0, 0]
+            ctl("output", "create", "headless")
+            monitors = wait(lambda: json.loads(ctl("-j", "monitors"))
+                if len(json.loads(ctl("-j", "monitors"))) == 2 else None, "second monitor again")
+            again = next(monitor["name"] for monitor in monitors if monitor["name"] != screen_name)
+            wait(lambda: status()["screens"] if len(status()["screens"]) == 2 else None, "second screen again")
+            if again == second:
+                wait(lambda: gammaScreens()["assigned"] == second, "icon returns to its display")
+                print("PASS: icons wait on the remaining display and come back", flush=True)
+            else:
+                print("SKIP: the recreated headless output is named", again, flush=True)
+
 
         assert not ctl("configerrors").strip()
         print("PASS: clean compositor config", flush=True)

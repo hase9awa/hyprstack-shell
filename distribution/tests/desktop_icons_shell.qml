@@ -58,6 +58,10 @@ ShellRoot {
         const parts = root.components();
         return parts?.background ? parts.find("menuPanel", parts.background.contentItem) : null;
     }
+    function sizeSlider(): var {
+        const parts = root.components();
+        return parts?.background ? parts.find("desktopIconSizeSlider", parts.background.contentItem) : null;
+    }
 
     IpcHandler {
         target: "desktopIconsTest"
@@ -77,14 +81,14 @@ ShellRoot {
                 clipboard: DesktopIcons.clipboard,
                 width: v?.width ?? 0, height: v?.height ?? 0,
                 columns: v?.columns ?? 0, rows: v?.rows ?? 0,
+                size: DesktopIcons.size, sizeSlider: !!root.sizeSlider(),
                 cell: {width: v?.cellWidth ?? 0, height: v?.cellHeight ?? 0,
                     left: v?.marginLeft ?? 0, top: v?.marginTop ?? 0},
                 primary: DesktopIcons.primaryScreen,
-                screens: Screens.screens.map((item, index) => ({name: item.name, view: !!root.viewFor(index),
+                screens: Screens.screens.map((item, index) => ({name: item?.name ?? "null", view: !!root.viewFor(index),
                     icons: root.iconsFor(index).filter(icon => icon.visible).length})),
                 icons: root.icons().map(i => ({name: i.objectName, path: i.path, label: i.displayName,
-                    icon: i.iconUrl.toString(), x: i.x, y: i.y})),
-                allIcons: root.iconsFor(0).map(i => ({path: i.path, visible: i.visible, cell: i.cell}))
+                    icon: i.iconUrl.toString(), x: i.x, y: i.y}))
             });
         }
         function rect(name: string): string {
@@ -128,6 +132,9 @@ ShellRoot {
             const editor = root.field();
             if (editor) editor.text = text;
         }
+        function setIconSize(value: int): void {
+            DesktopIcons.setSize(value);
+        }
         function commit(): void {
             root.view()?.commitEdit();
         }
@@ -140,6 +147,9 @@ ShellRoot {
         }
         function assign(screen: string, path: string, column: int, row: int): void {
             DesktopIcons.relocate(Screens.screens[0].name, screen, path, [column, row]);
+        }
+        function screenFor(path: string): string {
+            return JSON.stringify({assigned: DesktopIcons.assignedScreen(path), saved: DesktopIcons.savedScreen(path)});
         }
         function clearPositions(): void {
             DesktopIcons.positions = {};

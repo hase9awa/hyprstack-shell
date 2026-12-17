@@ -159,7 +159,7 @@ var catalogue = [
     "context": "",
     "target": "appearanceDesktopIcons",
     "match": "Desktop icons",
-    "keywords": "Files and folders on the desktop, in floating window mode"
+    "keywords": "Files and folders on the desktop, in floating window mode icon size размер значков"
   },
   {
     "page": 0,

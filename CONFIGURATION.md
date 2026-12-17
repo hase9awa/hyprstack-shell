@@ -588,10 +588,14 @@ Hyprland и через D-Bus. Уже запущенные Java-программ�
   если он не выбран или отключён, используется первый подключённый.
 - Скрытые файлы не показываются.
 
-Состояние хранится в `~/.config/hyprstack/shell.json`, раздел
-`preferences.desktopIcons`. Без интерфейса опцию переключает
-`qs ipc call desktopIcons toggle`, а проверить видимость можно командой
-`qs ipc call desktopIcons isVisible`.
+Размер значков меняется ползунком в меню рабочего стола (правая кнопка на пустом
+месте) или на странице «Обои и оформление». Включение и размер хранятся в
+`~/.config/hyprstack/shell.json`, раздел `background.desktopIcons`, а позиции
+значков — отдельным файлом в папке каждого монитора:
+`~/.config/hyprstack/monitors/<output>/desktop-icons.json`.
+Без интерфейса опцию переключает `qs ipc call desktopIcons toggle`, размер
+задаёт `qs ipc call desktopIcons setSize 120`, а проверить видимость можно
+командой `qs ipc call desktopIcons isVisible`.
 
 ### Цвета терминала и командная оболочка
 

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Hyprstack
@@ -26,8 +27,9 @@ Item {
     readonly property string screenName: screen?.name ?? ""
     readonly property bool editing: renamePanel.visible || appPicker.opened
 
-    readonly property real cellWidth: 96 * Tokens.scale
-    readonly property real cellHeight: 104 * Tokens.scale
+    readonly property real iconScale: DesktopIcons.size / 100
+    readonly property real cellWidth: 96 * Tokens.scale * iconScale
+    readonly property real cellHeight: 104 * Tokens.scale * iconScale
     readonly property real marginLeft: Tokens.padding.extraLargeIncreased
     readonly property real marginTop: Tokens.padding.extraLargeIncreased
     readonly property real marginRight: Tokens.padding.extraLargeIncreased
@@ -359,6 +361,8 @@ Item {
             add(Tr.tr("Paste"), "content_paste", "paste");
             add(Tr.tr("New folder"), "create_new_folder", "new-folder");
             add(Tr.tr("New file"), "note_add", "new-file");
+            items.push(menuItemComponent.createObject(contextMenu,
+                {text: Tr.tr("Icon size"), content: sizeSliderComponent}));
         }
         add(Tr.tr("Refresh"), "refresh", "refresh");
         menuItems = items;
@@ -628,6 +632,8 @@ Item {
 
     onWidthChanged: relayout()
     onHeightChanged: relayout()
+    onColumnsChanged: relayout()
+    onRowsChanged: relayout()
     Component.onCompleted: relayout()
     Component.onDestruction: {
         if (DesktopIcons.drag.from === screenName)
@@ -770,7 +776,7 @@ Item {
                     spacing: Tokens.spacing.extraSmall
 
                     Item {
-                        width: Math.round(52 * Tokens.scale)
+                        width: Math.round(52 * Tokens.scale * root.iconScale)
                         height: width
                         x: (parent.width - width) / 2
 
@@ -795,6 +801,7 @@ Item {
                         x: (parent.width - width) / 2
                         horizontalAlignment: Text.AlignHCenter
                         text: delegate.displayName
+                        font.pointSize: Math.max(6, Tokens.font.body.small.pointSize * root.iconScale)
                         color: "white"
                         style: Text.Outline
                         styleColor: Qt.alpha("black", 0.6)
@@ -873,8 +880,12 @@ Item {
                     const row = Math.max(0, Math.min(root.rows - 1,
                         Math.round((delegate.y + content.y - root.marginTop) / root.cellHeight)));
                     const displaced = root.pathAtCell(column, row);
+                    // An icon only temporarily drawn here from a display that
+                    // is away keeps its own place there.
+                    const saved = displaced ? DesktopIcons.savedScreen(displaced) : "";
+                    const swaps = displaced && (saved === "" || saved === root.screenName);
                     DesktopIcons.moveTo(root.screenName, delegate.path, [column, row],
-                        displaced, root.layout[displaced]);
+                        swaps ? displaced : "", swaps ? root.layout[displaced] : null);
                 }
             }
         }
@@ -947,6 +958,47 @@ Item {
     Component {
         id: menuItemComponent
         MenuItem {}
+    }
+
+    // The size row lives inside the desktop menu.
+    Component {
+        id: sizeSliderComponent
+
+        RowLayout {
+            spacing: Tokens.spacing.small
+
+            MaterialIcon {
+                Layout.alignment: Qt.AlignVCenter
+                text: "photo_size_select_large"
+                color: Colours.palette.m3onSurfaceVariant
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignVCenter
+                text: Tr.tr("Icon size")
+                color: Colours.palette.m3onSurface
+            }
+
+            StyledSlider {
+                objectName: "desktopIconSizeSlider"
+
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                from: 60
+                to: 160
+                stepSize: 5
+                value: DesktopIcons.size
+                onInteraction: position => DesktopIcons.setSize(from + (to - from) * position)
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 40 * Tokens.scale
+                horizontalAlignment: Text.AlignRight
+                text: `${DesktopIcons.size}%`
+                color: Colours.palette.m3onSurfaceVariant
+            }
+        }
     }
 
     AppPicker {

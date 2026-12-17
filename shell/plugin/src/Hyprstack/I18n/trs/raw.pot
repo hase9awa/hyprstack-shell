@@ -6808,3 +6808,11 @@ msgstr ""
 #: modules/background/AppPicker.qml
 msgid "Search applications"
 msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Icon size"
+msgstr ""
+
+#: modules/nexus/pages/WallpaperAndStyle.qml
+msgid "Desktop icon size"
+msgstr ""

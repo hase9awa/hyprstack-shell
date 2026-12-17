@@ -46,6 +46,14 @@ class BackgroundVisualiser : public settings::ObjectNode {
     CONFIG_PROPERTY(qreal, spacing, 1)
 };
 
+class DesktopIcons : public settings::ObjectNode {
+    CONFIG_NODE(DesktopIcons, settings::ObjectNode)
+
+    CONFIG_PROPERTY(bool, enabled, false)
+    // Percent of the base icon and cell size.
+    CONFIG_PROPERTY(int, size, 100)
+};
+
 class BackgroundConfig : public settings::ObjectNode {
     CONFIG_NODE(BackgroundConfig, settings::ObjectNode)
 
@@ -53,6 +61,7 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, wallpaperEnabled, true)
     CONFIG_SUBOBJECT(DesktopClock, desktopClock)
     CONFIG_SUBOBJECT(BackgroundVisualiser, visualiser)
+    CONFIG_SUBOBJECT(DesktopIcons, desktopIcons)
 };
 
 } // namespace hyprstack::config
