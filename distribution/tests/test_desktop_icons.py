@@ -50,6 +50,10 @@ def main():
         data = json.loads(profile.read_text())
         data.setdefault("preferences", {})["layouts"] = {"mode": mode}
         profile.write_text(json.dumps(data))
+    def set_primary(name):
+        data = json.loads(profile.read_text())
+        data.setdefault("display", {})["primaryMonitor"] = name
+        profile.write_text(json.dumps(data))
     write_profile({"layouts": {"mode": "stacking"},
         "desktopIcons": {"enabled": True, "positions": {}}})
     shell = base / "shell"
@@ -281,22 +285,26 @@ def main():
         screens = wait(lambda: status()["screens"] if len(status()["screens"]) == 2 else None, "second screen")
         wait(lambda: all(item["view"] for item in screens), "views on both screens")
         assert status()["primary"] == screen_name, (status()["primary"], screen_name)
-        first_count = next(item["icons"] for item in screens if item["name"] == screen_name)
-        second_count = next(item["icons"] for item in screens if item["name"] == second)
-        assert first_count > 0 and second_count == 0, screens
+        def counts(): return {item["name"]: item["icons"] for item in status()["screens"]}
+        wait(lambda: counts()[screen_name] > 0 and counts()[second] == 0, "icons on the primary display")
         print("PASS: icons stay on the primary display", flush=True)
 
-        ipc("assign", second, str(desktop / "gamma.txt"), 0, 0)
-        wait(lambda: next(item["icons"] for item in status()["screens"] if item["name"] == second) == 1,
-            "icon on the second display")
-        assert next(item["icons"] for item in status()["screens"] if item["name"] == screen_name) == first_count - 1
-        wait(lambda: positions().get(second, {}).get(str(desktop / "gamma.txt")) == [0, 0],
-            "saved on the second display")
+        set_primary(second)
+        wait(lambda: status()["primary"] == second, "primary from the display settings")
+        wait(lambda: counts()[second] > 0, "icons follow the primary display")
+        print("PASS: the primary display comes from the display settings", flush=True)
+
+        ipc("clearPositions")
+        wait(lambda: counts()[second] > 0 and counts()[screen_name] == 0, "all icons on the primary")
+        ipc("assign", screen_name, str(desktop / "gamma.txt"), 0, 0)
+        wait(lambda: counts()[screen_name] == 1, "icon on the other display")
+        wait(lambda: positions().get(screen_name, {}).get(str(desktop / "gamma.txt")) == [0, 0],
+            "saved on the other display")
         cell = status()["cell"]
-        second_monitor = next(monitor for monitor in monitors if monitor["name"] == second)
-        dropped = json.loads(ipc("dropCell", second, second_monitor["x"] + cell["left"] + 1.6 * cell["width"],
-            second_monitor["y"] + cell["top"] + 0.4 * cell["height"]))
-        assert dropped == [2, 0], (dropped, second_monitor, cell)
+        first_monitor = next(monitor for monitor in monitors if monitor["name"] == screen_name)
+        dropped = json.loads(ipc("dropCell", screen_name, first_monitor["x"] + cell["left"] + 1.6 * cell["width"],
+            first_monitor["y"] + cell["top"] + 0.4 * cell["height"]))
+        assert dropped == [2, 0], (dropped, first_monitor, cell)
         print("PASS: dragging an icon to another display moves it there", flush=True)
 
         ipc("toggle", "false")

@@ -21,9 +21,15 @@ Singleton {
 
     readonly property bool visible: enabled && Hypr.stacking
 
-    // Icons without a saved screen live on the primary display. A display
-    // that is gone keeps its saved cells until it comes back.
-    readonly property string primaryScreen: Screens.screens[0]?.name ?? ""
+    // Icons without a saved screen live on the primary display chosen in the
+    // display settings, or the first connected one when it is unset or gone.
+    // A display that is gone keeps its saved cells until it comes back.
+    readonly property string primaryScreen: {
+        const configured = Monitors.primaryName();
+        if (configured && Screens.screens.some(screen => screen.name === configured))
+            return configured;
+        return Screens.screens[0]?.name ?? "";
+    }
     // Live drag, shared so the other display can show where the icon lands.
     property var drag: ({active: false, path: "", from: "", x: 0, y: 0})
 

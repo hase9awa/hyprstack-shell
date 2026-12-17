@@ -115,6 +115,9 @@ ShellRoot {
         function assign(screen: string, path: string, column: int, row: int): void {
             DesktopIcons.relocate(Screens.screens[0].name, screen, path, [column, row]);
         }
+        function clearPositions(): void {
+            DesktopIcons.positions = {};
+        }
         function dropCell(screen: string, x: real, y: real): string {
             const monitor = Hypr.monitors.values.find(item => item.name === screen);
             const v = root.view();
