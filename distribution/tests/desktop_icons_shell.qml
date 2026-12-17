@@ -24,9 +24,16 @@ ShellRoot {
     function components(): var {
         return ShellState.componentsFor(Screens.screens[0]);
     }
-    function view(): var {
-        const parts = root.components();
+    function viewFor(index: int): var {
+        const parts = ShellState.componentsFor(Screens.screens[index]);
         return parts?.background ? parts.find("desktopIcons", parts.background.contentItem) : null;
+    }
+    function iconsFor(index: int): var {
+        const parts = ShellState.componentsFor(Screens.screens[index]);
+        return parts?.background ? parts.findMatching("^desktopIcon_", parts.background.contentItem) : [];
+    }
+    function view(): var {
+        return root.viewFor(0);
     }
     function menu(): var {
         const parts = root.components();
@@ -37,8 +44,7 @@ ShellRoot {
         return parts?.background ? parts.find("desktopIconsRenameField", parts.background.contentItem) : null;
     }
     function icons(): var {
-        const parts = root.components();
-        return parts?.background ? parts.findMatching("^desktopIcon_", parts.background.contentItem) : [];
+        return root.iconsFor(0);
     }
 
     IpcHandler {
@@ -56,6 +62,11 @@ ShellRoot {
                 clipboard: DesktopIcons.clipboard,
                 width: v?.width ?? 0, height: v?.height ?? 0,
                 columns: v?.columns ?? 0, rows: v?.rows ?? 0,
+                cell: {width: v?.cellWidth ?? 0, height: v?.cellHeight ?? 0,
+                    left: v?.marginLeft ?? 0, top: v?.marginTop ?? 0},
+                primary: DesktopIcons.primaryScreen,
+                screens: Screens.screens.map((item, index) => ({name: item.name, view: !!root.viewFor(index),
+                    icons: root.iconsFor(index).filter(icon => icon.visible).length})),
                 icons: root.icons().map(i => ({name: i.objectName, path: i.path, label: i.displayName,
                     icon: i.iconUrl.toString(), x: i.x, y: i.y}))
             });
@@ -100,6 +111,15 @@ ShellRoot {
         function select(paths: string): void {
             const v = root.view();
             if (v) v.selection = paths ? paths.split("\n") : [];
+        }
+        function assign(screen: string, path: string, column: int, row: int): void {
+            DesktopIcons.relocate(Screens.screens[0].name, screen, path, [column, row]);
+        }
+        function dropCell(screen: string, x: real, y: real): string {
+            const monitor = Hypr.monitors.values.find(item => item.name === screen);
+            const v = root.view();
+            if (!monitor || !v) return "null";
+            return JSON.stringify(v.cellOn(monitor, x, y));
         }
         function move(path: string, column: int, row: int): void {
             const v = root.view();

@@ -21,6 +21,46 @@ Singleton {
 
     readonly property bool visible: enabled && Hypr.stacking
 
+    // Icons without a saved screen live on the primary display. A display
+    // that is gone keeps its saved cells until it comes back.
+    readonly property string primaryScreen: Screens.screens[0]?.name ?? ""
+    // Live drag, shared so the other display can show where the icon lands.
+    property var drag: ({active: false, path: "", from: "", x: 0, y: 0})
+
+    // Where an icon belongs: the saved screen that has it, else the primary.
+    function assignedScreen(path: string): string {
+        for (const screen of Screens.screens)
+            if (positions[screen.name]?.[path])
+                return screen.name;
+        return primaryScreen;
+    }
+
+    // Moves an icon to another display, dropping any old copy of it.
+    function relocate(fromScreen: string, toScreen: string, path: string, cell: var): void {
+        const next = clone();
+        for (const screen in next)
+            if (screen !== toScreen)
+                delete next[screen][path];
+        const target = next[toScreen] ?? {};
+        target[path] = [cell[0], cell[1]];
+        next[toScreen] = target;
+        update(next);
+    }
+
+    function beginDrag(path: string, from: string, x: real, y: real): void {
+        drag = {active: true, path: path, from: from, x: x, y: y};
+    }
+
+    function moveDrag(x: real, y: real): void {
+        if (!drag.active)
+            return;
+        drag = {active: true, path: drag.path, from: drag.from, x: x, y: y};
+    }
+
+    function endDrag(): void {
+        drag = {active: false, path: "", from: "", x: 0, y: 0};
+    }
+
     function toggle(): void {
         setEnabled(!enabled);
     }

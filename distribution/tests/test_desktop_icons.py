@@ -163,6 +163,7 @@ def main():
         wait(lambda: layout()[str(desktop / "gamma.txt")] == project_cell, "dropped cell")
         assert layout()[str(desktop / "Project")] == gamma_cell, layout()
         screen = run(["hyprctl", "-j", "monitors"])
+        screen_name = json.loads(screen)[0]["name"]
         wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "gamma.txt")) == project_cell,
             "saved cells")
         print("PASS: moving an icon swaps cells and persists them", flush=True)
@@ -272,6 +273,31 @@ def main():
         wait(lambda: (desktop / "Project" / "steam (2).desktop").exists()
             and not (desktop / "steam (2).desktop").exists(), "moved from another app")
         print("PASS: a cut file from another application moves into a folder", flush=True)
+
+        ctl("output", "create", "headless")
+        monitors = wait(lambda: json.loads(ctl("-j", "monitors"))
+            if len(json.loads(ctl("-j", "monitors"))) == 2 else None, "second monitor")
+        second = next(monitor["name"] for monitor in monitors if monitor["name"] != screen_name)
+        screens = wait(lambda: status()["screens"] if len(status()["screens"]) == 2 else None, "second screen")
+        wait(lambda: all(item["view"] for item in screens), "views on both screens")
+        assert status()["primary"] == screen_name, (status()["primary"], screen_name)
+        first_count = next(item["icons"] for item in screens if item["name"] == screen_name)
+        second_count = next(item["icons"] for item in screens if item["name"] == second)
+        assert first_count > 0 and second_count == 0, screens
+        print("PASS: icons stay on the primary display", flush=True)
+
+        ipc("assign", second, str(desktop / "gamma.txt"), 0, 0)
+        wait(lambda: next(item["icons"] for item in status()["screens"] if item["name"] == second) == 1,
+            "icon on the second display")
+        assert next(item["icons"] for item in status()["screens"] if item["name"] == screen_name) == first_count - 1
+        wait(lambda: positions().get(second, {}).get(str(desktop / "gamma.txt")) == [0, 0],
+            "saved on the second display")
+        cell = status()["cell"]
+        second_monitor = next(monitor for monitor in monitors if monitor["name"] == second)
+        dropped = json.loads(ipc("dropCell", second, second_monitor["x"] + cell["left"] + 1.6 * cell["width"],
+            second_monitor["y"] + cell["top"] + 0.4 * cell["height"]))
+        assert dropped == [2, 0], (dropped, second_monitor, cell)
+        print("PASS: dragging an icon to another display moves it there", flush=True)
 
         ipc("toggle", "false")
         wait(lambda: not status()["view"], "icons disabled")

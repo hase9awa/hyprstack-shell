@@ -88,7 +88,8 @@ Item {
     function pathAt(x: real, y: real): string {
         for (let index = 0; index < icons.count; index++) {
             const item = icons.itemAt(index);
-            if (item?.path && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
+            if (item?.visible && item.path
+                && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
                 return item.path;
         }
         return "";
@@ -98,16 +99,53 @@ Item {
         for (let index = 0; index < icons.count; index++) {
             const item = icons.itemAt(index);
             const cell = item?.cell;
-            if (cell && cell[0] === column && cell[1] === row)
+            if (item?.visible && cell && cell[0] === column && cell[1] === row)
                 return item.path;
         }
         return "";
     }
 
+    // The display under a global point, and the cell a drop there lands on.
+    function monitorAt(x: real, y: real): var {
+        for (const monitor of Hypr.monitors.values)
+            if (x >= monitor.x && x < monitor.x + monitor.width
+                && y >= monitor.y && y < monitor.y + monitor.height)
+                return monitor;
+        return null;
+    }
+
+    function cellOn(monitor: var, x: real, y: real): var {
+        const columns = Math.max(1, Math.floor((monitor.width - marginLeft - marginRight) / cellWidth));
+        const rows = Math.max(1, Math.floor((monitor.height - marginTop - marginBottom) / cellHeight));
+        return [
+            Math.max(0, Math.min(columns - 1, Math.round((x - monitor.x - marginLeft) / cellWidth))),
+            Math.max(0, Math.min(rows - 1, Math.round((y - monitor.y - marginTop) / cellHeight)))
+        ];
+    }
+
+    // The cell this display would take the dragged icon on, for the highlight.
+    readonly property var dropCell: {
+        const drag = DesktopIcons.drag;
+        const monitor = Hypr.monitorFor(screen);
+        if (!drag.active || drag.from === screenName || !monitor)
+            return null;
+        const centerX = drag.x + cellWidth / 2;
+        const centerY = drag.y + cellHeight / 2;
+        if (centerX < monitor.x || centerX >= monitor.x + monitor.width
+            || centerY < monitor.y || centerY >= monitor.y + monitor.height)
+            return null;
+        return cellOn(monitor, drag.x, drag.y);
+    }
+
+    function onThisScreen(path: string): bool {
+        return DesktopIcons.assignedScreen(path) === screenName;
+    }
+
+    // Every icon belongs to one display: its saved one, or the primary.
     // Saved cells first, clamped to what the screen shows, then the first
     // free cells for everything else, filling columns from the top.
     function relayout(): void {
-        const list = entries();
+        const list = entries().filter(entry => onThisScreen(entry.path));
         const used = ({});
         const next = ({});
         for (const entry of list) {
@@ -148,7 +186,7 @@ Item {
     }
 
     function prune(): void {
-        const paths = entries().map(entry => entry.path);
+        const paths = entries().filter(entry => onThisScreen(entry.path)).map(entry => entry.path);
         selection = selection.filter(path => paths.includes(path));
         if (renamingPath && !paths.includes(renamingPath))
             cancelEdit();
@@ -305,7 +343,9 @@ Item {
     // Actions apply to the whole selection, falling back to the icon the
     // menu was opened on.
     function actionPaths(): var {
-        return selection.length ? selection : (menuPath ? [menuPath] : []);
+        const paths = (selection.length ? selection : (menuPath ? [menuPath] : []))
+            .filter(path => onThisScreen(path));
+        return paths;
     }
 
     function runAction(action: string): void {
@@ -526,6 +566,18 @@ Item {
     onWidthChanged: relayout()
     onHeightChanged: relayout()
     Component.onCompleted: relayout()
+    Component.onDestruction: {
+        if (DesktopIcons.drag.from === screenName)
+            DesktopIcons.endDrag();
+    }
+
+    Connections {
+        target: Screens
+        function onScreensChanged(): void {
+            root.relayout();
+            root.prune();
+        }
+    }
 
     FileSystemModel {
         id: files
@@ -542,7 +594,10 @@ Item {
 
     Connections {
         target: DesktopIcons
-        function onPositionsChanged(): void { root.relayout(); }
+        function onPositionsChanged(): void {
+            root.relayout();
+            root.prune();
+        }
     }
 
     // The empty desktop: click to deselect, drag for the rubber band,
@@ -606,6 +661,8 @@ Item {
             x: root.cellX(cell[0])
             y: root.cellY(cell[1])
             z: dragLayer.drag.active ? 10 : 0
+            // Every icon belongs to exactly one display.
+            visible: path.length > 0 && root.onThisScreen(path)
             // Cut entries wait for their paste dimmed.
             opacity: DesktopIcons.clipboard.cut && DesktopIcons.clipboard.paths.includes(path) ? 0.5 : 1
 
@@ -704,19 +761,44 @@ Item {
                     }
                 }
                 onDoubleClicked: root.openEntry(delegate.entry)
+                onPositionChanged: {
+                    if (!drag.active)
+                        return;
+                    const monitor = Hypr.monitorFor(root.screen);
+                    const x = (monitor?.x ?? 0) + delegate.x + content.x;
+                    const y = (monitor?.y ?? 0) + delegate.y + content.y;
+                    if (DesktopIcons.drag.active)
+                        DesktopIcons.moveDrag(x, y);
+                    else
+                        DesktopIcons.beginDrag(delegate.path, root.screenName, x, y);
+                }
+                onCanceled: DesktopIcons.endDrag()
                 onReleased: {
                     // The drag may already be finished by the time the release
                     // arrives; a moved content is the reliable sign of a drop.
-                    if (content.x === 0 && content.y === 0)
+                    if (content.x === 0 && content.y === 0) {
+                        DesktopIcons.endDrag();
                         return;
-                    const column = Math.max(0, Math.min(root.columns - 1,
-                        Math.round((delegate.x + content.x - root.marginLeft) / root.cellWidth)));
-                    const row = Math.max(0, Math.min(root.rows - 1,
-                        Math.round((delegate.y + content.y - root.marginTop) / root.cellHeight)));
+                    }
+                    const monitor = Hypr.monitorFor(root.screen);
+                    const globalX = (monitor?.x ?? 0) + delegate.x + content.x;
+                    const globalY = (monitor?.y ?? 0) + delegate.y + content.y;
+                    const target = root.monitorAt(globalX + root.cellWidth / 2, globalY + root.cellHeight / 2);
                     Qt.callLater(() => {
                         content.x = 0;
                         content.y = 0;
                     });
+                    DesktopIcons.endDrag();
+                    if (target && target.name !== root.screenName) {
+                        // Dropped on another display: the icon moves there.
+                        DesktopIcons.relocate(root.screenName, target.name, delegate.path,
+                            root.cellOn(target, globalX, globalY));
+                        return;
+                    }
+                    const column = Math.max(0, Math.min(root.columns - 1,
+                        Math.round((delegate.x + content.x - root.marginLeft) / root.cellWidth)));
+                    const row = Math.max(0, Math.min(root.rows - 1,
+                        Math.round((delegate.y + content.y - root.marginTop) / root.cellHeight)));
                     const displaced = root.pathAtCell(column, row);
                     DesktopIcons.moveTo(root.screenName, delegate.path, [column, row],
                         displaced, root.layout[displaced]);
@@ -735,6 +817,21 @@ Item {
         height: Math.abs(root.bandY - root.bandStartY)
         radius: Tokens.rounding.small
         color: Qt.alpha(Colours.palette.m3primary, 0.12)
+        border.width: 1
+        border.color: Colours.palette.m3primary
+    }
+
+    // Shows where an icon dragged from another display will land.
+    StyledRect {
+        objectName: "desktopIconsDropCell"
+        visible: root.dropCell !== null
+        z: 60
+        x: root.dropCell ? root.cellX(root.dropCell[0]) : 0
+        y: root.dropCell ? root.cellY(root.dropCell[1]) : 0
+        width: root.cellWidth
+        height: root.cellHeight
+        radius: Tokens.rounding.medium
+        color: Qt.alpha(Colours.palette.m3primary, 0.18)
         border.width: 1
         border.color: Colours.palette.m3primary
     }
