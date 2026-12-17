@@ -61,6 +61,8 @@ Item {
     property var pasteTargets: []
     property bool pasteCut: false
     property string pasteDirectory: ""
+    // Entries still to move into a folder.
+    property var moveQueue: []
 
     function entries(): var {
         return [...(files.entries ?? [])];
@@ -105,9 +107,20 @@ Item {
         return "";
     }
 
+    // Folder under a point of this desktop, for dropping icons into it.
+    function folderAt(x: real, y: real): var {
+        for (let index = 0; index < icons.count; index++) {
+            const item = icons.itemAt(index);
+            if (!item?.visible || !item.entry?.isDir)
+                continue;
+            if (x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height)
+                return item.entry;
+        }
+        return null;
+    }
+
     // The display under a global point, and the cell a drop there lands on.
-    function monitorAt(x: real, y: real): var {
-        for (const monitor of Hypr.monitors.values)
+    function monitorAt(x: real, y: real): var {        for (const monitor of Hypr.monitors.values)
             if (x >= monitor.x && x < monitor.x + monitor.width
                 && y >= monitor.y && y < monitor.y + monitor.height)
                 return monitor;
@@ -135,6 +148,16 @@ Item {
             || centerY < monitor.y || centerY >= monitor.y + monitor.height)
             return null;
         return cellOn(monitor, drag.x, drag.y);
+    }
+
+    // Folder under the dragged icon, highlighted as its drop target.
+    readonly property var dropFolder: {
+        const drag = DesktopIcons.drag;
+        const monitor = Hypr.monitorFor(screen);
+        if (!drag.active || drag.from !== screenName || !monitor)
+            return null;
+        const folder = folderAt(drag.x - monitor.x + cellWidth / 2, drag.y - monitor.y + cellHeight / 2);
+        return folder && folder.path !== drag.path ? folder : null;
     }
 
     function onThisScreen(path: string): bool {
@@ -462,6 +485,25 @@ Item {
         trashProcess.running = true;
     }
 
+    // Moves entries into a folder, one at a time so each gets a free name.
+    function moveInto(folder: string, paths: var): void {
+        const list = (paths ?? []).filter(path => path && path !== folder);
+        if (!list.length)
+            return;
+        const reserved = new Set();
+        moveQueue = list.map(path => ({from: path,
+            to: `${folder}/${freeName(folder, path.substring(path.lastIndexOf("/") + 1), reserved)}`}));
+        moveNext();
+    }
+
+    function moveNext(): void {
+        if (!moveQueue.length)
+            return;
+        const item = moveQueue[0];
+        moveProcess.command = ["mv", "--", item.from, item.to];
+        moveProcess.running = true;
+    }
+
     // The system clipboard carries file lists (text/uri-list or the GNOME
     // cut/copy format), so files move between the desktop and other apps.
     function copyToClipboard(paths: var, cut: bool): void {
@@ -514,6 +556,21 @@ Item {
         queuePaste(paths, cut, pasteDirectory);
     }
 
+    // First name in a folder that is free, keeping the extension, and
+    // reserving it so a batch of entries never collides with itself.
+    function freeName(directory: string, base: string, reserved: var): string {
+        const dot = base.lastIndexOf(".");
+        const stem = dot > 0 ? base.slice(0, dot) : base;
+        const suffix = dot > 0 ? base.slice(dot) : "";
+        let name = base;
+        const taken = candidate => reserved.has(candidate)
+            || CUtils.fileInfo(`${directory}/${candidate}`).exists;
+        for (let index = 2; taken(name); index++)
+            name = `${stem} (${index})${suffix}`;
+        reserved.add(name);
+        return name;
+    }
+
     // Copies or moves clipboard entries into a desktop folder one at a time
     // so each one can get its own free name.
     function queuePaste(paths: var, cut: bool, directory: string): void {
@@ -525,16 +582,7 @@ Item {
             if (cut && path === `${targetDir}/${path.substring(path.lastIndexOf("/") + 1)}`)
                 continue; // Cutting back into the same folder changes nothing.
             const base = path.substring(path.lastIndexOf("/") + 1);
-            const dot = base.lastIndexOf(".");
-            const stem = dot > 0 ? base.slice(0, dot) : base;
-            const suffix = dot > 0 ? base.slice(dot) : "";
-            let name = base;
-            const taken = candidate => reserved.has(candidate)
-                || CUtils.fileInfo(`${targetDir}/${candidate}`).exists;
-            for (let index = 2; taken(name); index++)
-                name = `${stem} (${index})${suffix}`;
-            reserved.add(name);
-            pasteQueue.push({from: path, to: `${targetDir}/${name}`});
+            pasteQueue.push({from: path, to: `${targetDir}/${freeName(targetDir, base, reserved)}`});
         }
         if (!pasteQueue.length) {
             if (cut) {
@@ -789,6 +837,14 @@ Item {
                         content.y = 0;
                     });
                     DesktopIcons.endDrag();
+                    const folder = root.folderAt(delegate.x + content.x + root.cellWidth / 2,
+                        delegate.y + content.y + root.cellHeight / 2);
+                    if (folder && folder.path !== delegate.path) {
+                        // Dropped on a folder: the icon goes inside it.
+                        root.moveInto(folder.path, root.selection.includes(delegate.path)
+                            ? root.selection : [delegate.path]);
+                        return;
+                    }
                     if (target && target.name !== root.screenName) {
                         // Dropped on another display: the icon moves there.
                         DesktopIcons.relocate(root.screenName, target.name, delegate.path,
@@ -833,6 +889,21 @@ Item {
         radius: Tokens.rounding.medium
         color: Qt.alpha(Colours.palette.m3primary, 0.18)
         border.width: 1
+        border.color: Colours.palette.m3primary
+    }
+
+    // Shows the folder an icon dragged over it will go into.
+    StyledRect {
+        objectName: "desktopIconsDropFolder"
+        visible: root.dropFolder !== null
+        z: 55
+        x: root.dropFolder ? root.iconRect(root.dropFolder.path).x : 0
+        y: root.dropFolder ? root.iconRect(root.dropFolder.path).y : 0
+        width: root.cellWidth
+        height: root.cellHeight
+        radius: Tokens.rounding.medium
+        color: Qt.alpha(Colours.palette.m3primary, 0.24)
+        border.width: 2
         border.color: Colours.palette.m3primary
     }
 
@@ -994,6 +1065,24 @@ Item {
                 Toaster.toast(Tr.tr("Delete failed"), Tr.tr("Unable to move %1 to Trash").arg(paths.join(", ")),
                     "error", Toast.Error);
             }
+        }
+    }
+
+    Process {
+        id: moveProcess
+
+        onExited: (exitCode, exitStatus) => {
+            const item = root.moveQueue[0];
+            if (exitCode !== 0) {
+                Toaster.toast(Tr.tr("Move failed"), Tr.tr("Unable to move %1").arg(item?.from ?? ""),
+                    "error", Toast.Error);
+                root.moveQueue = [];
+                return;
+            }
+            if (item)
+                DesktopIcons.forget(item.from);
+            root.moveQueue = root.moveQueue.slice(1);
+            root.moveNext();
         }
     }
 }

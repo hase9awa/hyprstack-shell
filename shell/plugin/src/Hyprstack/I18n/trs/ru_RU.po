@@ -7943,3 +7943,12 @@ msgstr "В буфере обмена нет файлов"
 #, qt-format
 msgid "Unable to paste %1"
 msgstr "Не удалось вставить %1"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Move failed"
+msgstr "Не удалось переместить"
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to move %1"
+msgstr "Не удалось переместить %1"

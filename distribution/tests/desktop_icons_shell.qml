@@ -118,6 +118,9 @@ ShellRoot {
         function clearPositions(): void {
             DesktopIcons.positions = {};
         }
+        function moveInto(folder: string, paths: string): void {
+            root.view()?.moveInto(folder, paths.split("\n"));
+        }
         function dropCell(screen: string, x: real, y: real): string {
             const monitor = Hypr.monitors.values.find(item => item.name === screen);
             const v = root.view();

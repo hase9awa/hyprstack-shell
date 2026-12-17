@@ -200,6 +200,17 @@ def main():
         assert all("folder-music" not in icon["icon"] for icon in status()["icons"])
         print("PASS: shortcuts use their Name and Icon", flush=True)
 
+        (desktop / "nested.txt").write_text("nested")
+        wait(lambda: "nested.txt" in names(), "nested source icon")
+        ipc("moveInto", str(desktop / "Project"), str(desktop / "nested.txt"))
+        wait(lambda: (desktop / "Project" / "nested.txt").is_file(), "moved into folder")
+        wait(lambda: "nested.txt" not in names(), "moved icon leaves the desktop")
+        (desktop / "nested.txt").write_text("nested again")
+        wait(lambda: "nested.txt" in names(), "nested source icon again")
+        ipc("moveInto", str(desktop / "Project"), str(desktop / "nested.txt"))
+        wait(lambda: (desktop / "Project" / "nested (2).txt").is_file(), "free name in folder")
+        print("PASS: dropping entries on a folder moves them inside", flush=True)
+
         ipc("emptyMenu")
         wait(lambda: status()["menu"], "empty menu")
         assert "new-folder" in status()["menuActions"] and "new-file" in status()["menuActions"], status()["menuActions"]

@@ -6795,3 +6795,12 @@ msgstr ""
 #, qt-format
 msgid "Unable to paste %1"
 msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Move failed"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to move %1"
+msgstr ""
