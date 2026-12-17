@@ -29,6 +29,7 @@ case "$*" in
     'device show wlan0') echo 'IP4.ADDRESS[1]: 192.0.2.1/24' ;;
     *'NAME,TYPE,AUTOCONNECT connection show') printf '%s\n' 'Profile\:1:802-11-wireless:yes' 'Ethernet:802-3-ethernet:yes' 'PPPoE Profile:pppoe:yes' 'Backup PPPoE:pppoe:yes' ;;
     *'connection show Profile:1') printf '%s\n' '802-11-wireless.ssid:Lab\:A\\B' '802-11-wireless-security.key-mgmt:sae' ;;
+    *'connection show Ethernet') printf '%s\n' 'connection.interface-name:eth0' ;;
     '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,ppp.mtu,connection.autoconnect,connection.interface-name connection show PPPoE Profile')
         printf '%s\n' 'pppoe.username:ispuser' 'pppoe.password:secret' 'pppoe.service:' 'pppoe.parent:eth0' 'ppp.mtu:1400' 'connection.autoconnect:yes' 'connection.interface-name:ppp0' ;;
     '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,pppoe.parent,ppp.mtu,connection.autoconnect,connection.interface-name connection show Old PPPoE')
@@ -45,6 +46,7 @@ case "$*" in
         echo "Connection 'PPPoE Profile' modified." ;;
     'connection modify PPPoE Profile connection.autoconnect no') echo "Connection 'PPPoE Profile' modified." ;;
     'connection modify Backup PPPoE connection.autoconnect no') echo "Connection 'Backup PPPoE' modified." ;;
+    'connection up Ethernet') echo 'Connection successfully activated' ;;
     'connection up PPPoE Profile') echo 'Connection successfully activated' ;;
     'connection down PPPoE Profile') echo "Connection 'PPPoE Profile' successfully deactivated" ;;
     'connection up Broken') echo 'Error: Connection activation failed: (4) No carrier.' >&2; exit 4 ;;
@@ -307,6 +309,42 @@ ShellRoot {
         self.assertTrue(any(toast[2] == "success" and toast[1] == "PPPoE Profile" for toast in state["toasts"]))
         self.assertTrue(any(toast[2] == "info" and toast[1] == "PPPoE Profile" for toast in state["toasts"]))
         self.assertTrue(any(toast[2] == "error" and "4" in toast[1] for toast in state["toasts"]))
+
+    def test_ethernet_actions_skip_pppoe(self):
+        state, calls = self.run_service('''import QtQuick
+import Quickshell
+import Hyprstack
+import qs.services
+ShellRoot {
+    id: root
+    property var replies: []
+    property int step: 0
+    Timer {
+        interval: 50
+        running: true
+        repeat: true
+        onTriggered: {
+            if (root.step === 0) {
+                root.step++;
+                Nmcli.loadSavedConnections(() => {});
+            } else if (root.step === 1 && Nmcli.pppoeConnections.length > 0 && Nmcli.ethernetProfiles.length > 0) {
+                root.step++;
+                Nmcli.connectEthernet("PPPoE Profile", "eth0", r => root.replies.push(["connect", r.success]));
+                Nmcli.disconnectEthernet("PPPoE Profile", r => root.replies.push(["disconnect", r.success]));
+            } else if (root.step === 2 && root.replies.length >= 2) {
+                console.log("NETWORK_RESULT", JSON.stringify({replies: root.replies,
+                    ethernetProfiles: Nmcli.ethernetProfiles}));
+                Qt.quit();
+            }
+        }
+    }
+}''')
+        self.assertEqual(state["replies"], [["connect", True], ["disconnect", True]])
+        self.assertEqual(state["ethernetProfiles"], [{"name": "Ethernet", "ifname": "eth0"}])
+        # The wired controls activate the Ethernet profile, never the PPPoE one.
+        self.assertIn("connection up Ethernet", calls)
+        self.assertNotIn("connection up PPPoE Profile", calls)
+        self.assertIn("connection down PPPoE Profile", calls)
 
 
 if __name__ == "__main__":

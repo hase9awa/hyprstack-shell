@@ -23,6 +23,9 @@ Singleton {
     readonly property list<AccessPoint> networks: []
     readonly property AccessPoint active: networks.find(n => n.active) ?? null
     property list<string> savedConnections: []
+    // Saved wired profiles as {name, ifname}, used to keep Ethernet actions
+    // off PPPoE profiles that NetworkManager may associate with the device.
+    property var ethernetProfiles: []
     property list<string> savedConnectionSsids: []
     // Map of saved Wi-Fi SSID (lowercased) -> security type
     property var savedConnectionSecurity: ({})
@@ -106,6 +109,7 @@ Singleton {
     readonly property string deviceTypePpp: "ppp"
     readonly property string connectionTypeWireless: "802-11-wireless"
     readonly property string connectionTypePppoe: "pppoe"
+    readonly property string connectionTypeEthernet: "802-3-ethernet"
     readonly property string nmcliCommandDevice: "device"
     readonly property string nmcliCommandConnection: "connection"
     readonly property string nmcliCommandWifi: "wifi"
@@ -395,7 +399,26 @@ Singleton {
         }
     }
 
+    // The wired profile for an interface, ignoring PPPoE profiles that
+    // NetworkManager may associate with the device.
+    function ethernetProfileFor(interfaceName: string): string {
+        const profiles = root.ethernetProfiles;
+        const exact = profiles.find(p => p.ifname === interfaceName);
+        if (exact)
+            return exact.name;
+        const generic = profiles.find(p => p.ifname.length === 0);
+        if (generic)
+            return generic.name;
+        return "";
+    }
+
     function connectEthernet(connectionName: string, interfaceName: string, callback: var): void {
+        // A manual wired connect wins over a pending PPPoE retry series.
+        root.cancelPppoeReconnect();
+        // A PPPoE profile can be the device's associated connection; the
+        // Ethernet controls must bring up a wired profile instead.
+        if (!connectionName || root.pppoeConnections.indexOf(connectionName) >= 0)
+            connectionName = root.ethernetProfileFor(interfaceName);
         if (connectionName && connectionName.length > 0) {
             root.wiredBusy = connectionName;
             showConnectionProgress(Tr.tr("Connecting"), connectionName);
@@ -448,6 +471,12 @@ Singleton {
     }
 
     function disconnectEthernet(connectionName: string, callback: var): void {
+        // The wired row can be showing an active PPPoE session; disconnect
+        // that through its own path.
+        if (connectionName && root.pppoeConnections.indexOf(connectionName) >= 0) {
+            root.disconnectPppoe(connectionName, callback);
+            return;
+        }
         if (!connectionName || connectionName.length === 0) {
             if (callback)
                 callback({
@@ -1066,8 +1095,11 @@ Singleton {
         const ssids = [];
         const pppoe = [];
         const pppoeAutoconnect = [];
+        const ethernet = [];
+        const ethernetProfiles = [];
         const security = Object.create(null);
         let index = 0;
+        let ethernetIndex = 0;
 
         function finish() {
             if (!root.savedRefreshPending) {
@@ -1076,6 +1108,7 @@ Singleton {
                 root.savedConnectionSsids = ssids;
                 root.pppoeConnections = pppoe;
                 root.pppoeAutoconnectConnections = pppoeAutoconnect;
+                root.ethernetProfiles = ethernetProfiles;
                 root.savedConnectionsLoaded = true;
             }
             if (root.savedRefreshPending) {
@@ -1093,7 +1126,7 @@ Singleton {
 
         function readNext() {
             if (index === wireless.length) {
-                finish();
+                readNextEthernet();
                 return;
             }
             root.executeCommand(["-t", "-f", `${root.wirelessSsidField},${root.securityKeyMgmt}`,
@@ -1118,6 +1151,28 @@ Singleton {
             });
         }
 
+        // Wired profiles need their interface name so the Ethernet controls
+        // can activate the right one instead of a PPPoE profile.
+        function readNextEthernet() {
+            if (ethernetIndex === ethernet.length) {
+                finish();
+                return;
+            }
+            const name = ethernet[ethernetIndex++];
+            root.executeCommand(["-t", "-f", "connection.interface-name", root.nmcliCommandConnection, "show", name], result => {
+                let ifname = "";
+                if (result.success) {
+                    for (const line of result.output.split("\n")) {
+                        const [key, value] = root.terseFields(line);
+                        if (key === "connection.interface-name")
+                            ifname = value;
+                    }
+                }
+                ethernetProfiles.push({name: name, ifname: ifname});
+                readNextEthernet();
+            });
+        }
+
         executeCommand(["-t", "-f", root.connectionListFields, root.nmcliCommandConnection, "show"], result => {
             if (result.success) {
                 for (const line of result.output.split("\n")) {
@@ -1131,7 +1186,8 @@ Singleton {
                         pppoe.push(name);
                         if (autoconnect !== "no")
                             pppoeAutoconnect.push(name);
-                    }
+                    } else if (type === root.connectionTypeEthernet)
+                        ethernet.push(name);
                 }
             }
             readNext();
