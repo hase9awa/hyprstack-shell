@@ -115,6 +115,9 @@ def main():
     def click_point(x, y):
         time.sleep(.3)
         run([pointer, str(round(x)), str(round(y)), str(round(status()["width"])), str(round(status()["height"]))])
+    def wl_copy(contents, mime="text/uri-list"):
+        subprocess.run(["wl-copy", "--type", mime], input=contents, text=True, env=env, check=True)
+        time.sleep(.3)
 
     focused = json.loads(subprocess.check_output(["hyprctl", "-j", "activewindow"], text=True))
     try:
@@ -214,6 +217,61 @@ def main():
         wait(lambda: (desktop / "created file.txt").is_file(), "created file")
         wait(lambda: "created file.txt" in names(), "created file icon")
         print("PASS: the desktop menu creates folders and files with free names", flush=True)
+
+        ipc("select", "\n".join([str(desktop / "renamed.txt"), str(desktop / "created file.txt")]))
+        ipc("menuAt", str(desktop / "renamed.txt"))
+        wait(lambda: status()["menu"], "multi selection menu")
+        assert "rename" not in status()["menuActions"], status()["menuActions"]
+        ipc("action", "trash")
+        wait(lambda: not (desktop / "renamed.txt").exists() and not (desktop / "created file.txt").exists(),
+            "multi trash")
+        wait(lambda: "renamed.txt" not in names() and "created file.txt" not in names(), "multi trash icons")
+        print("PASS: menu actions apply to the whole selection", flush=True)
+
+        ipc("select", str(desktop / "gamma.txt"))
+        ipc("menuAt", str(desktop / "gamma.txt"))
+        wait(lambda: status()["menu"], "copy menu")
+        ipc("action", "copy")
+        wait(lambda: status()["clipboard"]["paths"] == [str(desktop / "gamma.txt")]
+            and not status()["clipboard"]["cut"], "copied")
+        time.sleep(.5)
+        ipc("emptyMenu")
+        wait(lambda: "paste" in status()["menuActions"], "paste entry")
+        ipc("action", "paste")
+        wait(lambda: (desktop / "gamma (2).txt").exists(), "pasted copy")
+        wait(lambda: "gamma (2).txt" in names(), "pasted icon")
+        assert (desktop / "gamma.txt").exists()
+        print("PASS: copying and pasting duplicates a file", flush=True)
+
+        ipc("select", str(desktop / "gamma (2).txt"))
+        ipc("menuAt", str(desktop / "gamma (2).txt"))
+        ipc("action", "cut")
+        wait(lambda: status()["clipboard"]["cut"], "cut")
+        time.sleep(.5)
+        ipc("menuAt", str(desktop / "Project"))
+        wait(lambda: "paste-into" in status()["menuActions"], "paste into folder")
+        ipc("action", "paste-into")
+        wait(lambda: (desktop / "Project" / "gamma (2).txt").exists()
+            and not (desktop / "gamma (2).txt").exists(), "moved into folder")
+        print("PASS: cutting and pasting into a folder moves the file", flush=True)
+
+        ipc("select", "\n".join([str(desktop / "gamma.txt"), str(desktop / "Project")]))
+        ipc("menuAt", str(desktop / "steam.desktop"))
+        wait(lambda: status()["selection"] == [str(desktop / "steam.desktop")], "right click selects")
+        print("PASS: right clicking outside the selection selects that icon", flush=True)
+
+        wl_copy((desktop / "steam.desktop").as_uri() + "\n")
+        ipc("emptyMenu")
+        ipc("action", "paste")
+        wait(lambda: (desktop / "steam (2).desktop").exists(), "pasted from another app")
+        print("PASS: files copied in another application paste onto the desktop", flush=True)
+
+        wl_copy("cut\n" + (desktop / "steam (2).desktop").as_uri() + "\n", "x-special/gnome-copied-files")
+        ipc("menuAt", str(desktop / "Project"))
+        ipc("action", "paste-into")
+        wait(lambda: (desktop / "Project" / "steam (2).desktop").exists()
+            and not (desktop / "steam (2).desktop").exists(), "moved from another app")
+        print("PASS: a cut file from another application moves into a folder", flush=True)
 
         ipc("toggle", "false")
         wait(lambda: not status()["view"], "icons disabled")

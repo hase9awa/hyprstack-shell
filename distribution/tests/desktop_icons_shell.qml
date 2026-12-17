@@ -53,6 +53,7 @@ ShellRoot {
                 layout: v?.layout ?? {}, menu: m?.expanded ?? false, menuPath: v?.menuPath ?? "",
                 menuActions: (v?.menuItems ?? []).map(i => i.value),
                 editing: v?.editing ?? false, editText: root.field()?.text ?? "",
+                clipboard: DesktopIcons.clipboard,
                 width: v?.width ?? 0, height: v?.height ?? 0,
                 columns: v?.columns ?? 0, rows: v?.rows ?? 0,
                 icons: root.icons().map(i => ({name: i.objectName, path: i.path, label: i.displayName,
@@ -96,6 +97,10 @@ ShellRoot {
         function cancel(): void {
             root.view()?.cancelEdit();
         }
+        function select(paths: string): void {
+            const v = root.view();
+            if (v) v.selection = paths ? paths.split("\n") : [];
+        }
         function move(path: string, column: int, row: int): void {
             const v = root.view();
             const displaced = Object.keys(v?.layout ?? {}).find(p => p !== path
@@ -103,8 +108,8 @@ ShellRoot {
             DesktopIcons.moveTo(Screens.screens[0].name, path, [column, row],
                 displaced, v?.layout[path]);
         }
-        function trash(path: string): void {
-            root.view()?.trash(path);
+        function trash(paths: string): void {
+            root.view()?.trash(paths ? paths.split("\n") : []);
         }
         function toggle(value: bool): void {
             DesktopIcons.setEnabled(value);

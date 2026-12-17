@@ -7922,3 +7922,24 @@ msgstr "Не удалось создать"
 #, qt-format
 msgid "Unable to create %1"
 msgstr "Не удалось создать %1"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Cut"
+msgstr "Вырезать"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Paste into folder"
+msgstr "Вставить в папку"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Paste failed"
+msgstr "Не удалось вставить"
+
+#: modules/background/DesktopIconsView.qml
+msgid "The clipboard has no files"
+msgstr "В буфере обмена нет файлов"
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to paste %1"
+msgstr "Не удалось вставить %1"

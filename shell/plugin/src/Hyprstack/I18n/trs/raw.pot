@@ -6774,3 +6774,24 @@ msgstr ""
 #, qt-format
 msgid "Unable to create %1"
 msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Cut"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Paste into folder"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Paste failed"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "The clipboard has no files"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to paste %1"
+msgstr ""

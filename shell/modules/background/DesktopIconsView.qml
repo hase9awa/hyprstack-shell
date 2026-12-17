@@ -56,6 +56,11 @@ Item {
     property bool creating: false
     property bool creatingFolder: true
     property var pendingRename: null
+    // Entries still to paste, and where they will land.
+    property var pasteQueue: []
+    property var pasteTargets: []
+    property bool pasteCut: false
+    property string pasteDirectory: ""
 
     function entries(): var {
         return [...(files.entries ?? [])];
@@ -259,6 +264,10 @@ Item {
     // Context menu.
 
     function openMenu(x: real, y: real, path: string): void {
+        // Right clicking an icon outside the selection starts a new one;
+        // inside it, the menu acts on everything selected.
+        if (path && !selection.includes(path))
+            selection = [path];
         menuAnchor.x = Math.min(x, width - 1);
         menuAnchor.y = Math.min(y, height - 1);
         menuPath = path;
@@ -274,9 +283,15 @@ Item {
         if (path) {
             add(Tr.tr("Open"), "open_in_new", "open");
             add(Tr.tr("Open in file manager"), "folder_open", "reveal");
-            add(Tr.tr("Rename"), "edit", "rename");
+            add(Tr.tr("Copy"), "content_copy", "copy");
+            add(Tr.tr("Cut"), "content_cut", "cut");
+            if (entryFor(path)?.isDir)
+                add(Tr.tr("Paste into folder"), "content_paste", "paste-into");
+            if (selection.length <= 1)
+                add(Tr.tr("Rename"), "edit", "rename");
             add(Tr.tr("Move to Trash"), "delete", "trash");
         } else {
+            add(Tr.tr("Paste"), "content_paste", "paste");
             add(Tr.tr("New folder"), "create_new_folder", "new-folder");
             add(Tr.tr("New file"), "note_add", "new-file");
         }
@@ -287,22 +302,41 @@ Item {
         contextMenu.expanded = true;
     }
 
+    // Actions apply to the whole selection, falling back to the icon the
+    // menu was opened on.
+    function actionPaths(): var {
+        return selection.length ? selection : (menuPath ? [menuPath] : []);
+    }
+
     function runAction(action: string): void {
-        const path = menuPath;
-        if (action === "open")
-            openEntry(entryFor(path));
-        else if (action === "reveal")
-            Quickshell.execDetached([...GlobalConfig.general.apps.explorer, path]);
-        else if (action === "rename")
-            startRename(path);
-        else if (action === "trash")
-            trash(path);
-        else if (action === "refresh")
+        const paths = actionPaths();
+        if (action === "open") {
+            for (const path of paths)
+                openEntry(entryFor(path));
+        } else if (action === "reveal") {
+            const folders = [...new Set(paths.map(path => entryFor(path)?.isDir ? path
+                : path.substring(0, path.lastIndexOf("/"))))];
+            for (const folder of folders)
+                Quickshell.execDetached([...GlobalConfig.general.apps.explorer, folder]);
+        } else if (action === "copy") {
+            copyToClipboard(paths, false);
+        } else if (action === "cut") {
+            copyToClipboard(paths, true);
+        } else if (action === "paste") {
+            pasteFromClipboard(Paths.desktop);
+        } else if (action === "paste-into") {
+            pasteFromClipboard(menuPath);
+        } else if (action === "rename") {
+            startRename(paths[0] ?? "");
+        } else if (action === "trash") {
+            trash(paths);
+        } else if (action === "refresh") {
             files.refresh();
-        else if (action === "new-folder")
+        } else if (action === "new-folder") {
             startCreate(true, menuAnchor.x, menuAnchor.y);
-        else if (action === "new-file")
+        } else if (action === "new-file") {
             startCreate(false, menuAnchor.x, menuAnchor.y);
+        }
     }
 
     // Name editor, shared by renaming and creating.
@@ -379,12 +413,114 @@ Item {
         renameProcess.running = true;
     }
 
-    function trash(path: string): void {
-        if (!path)
+    function trash(paths: var): void {
+        const list = (paths ?? []).filter(path => path);
+        if (!list.length)
             return;
-        trashProcess.path = path;
-        trashProcess.command = ["gio", "trash", path];
+        trashProcess.paths = list;
+        trashProcess.command = ["gio", "trash", ...list];
         trashProcess.running = true;
+    }
+
+    // The system clipboard carries file lists (text/uri-list or the GNOME
+    // cut/copy format), so files move between the desktop and other apps.
+    function copyToClipboard(paths: var, cut: bool): void {
+        const list = (paths ?? []).filter(path => path);
+        if (!list.length)
+            return;
+        DesktopIcons.setClipboard(list, cut);
+        clipboardWrite.type = cut ? "x-special/gnome-copied-files" : "text/uri-list";
+        clipboardWrite.payload = (cut ? "cut\n" : "") + list.map(path => Paths.fileUrl(path)).join("\n") + "\n";
+        clipboardWrite.command = ["wl-copy", "--type", clipboardWrite.type];
+        clipboardWrite.stdinEnabled = true;
+        clipboardWrite.running = true;
+    }
+
+    function pasteFromClipboard(directory: string): void {
+        pasteDirectory = directory || Paths.desktop;
+        clipboardTypes.running = true;
+    }
+
+    function readClipboardTypes(types: string): void {
+        const list = types.split("\n").map(type => type.trim());
+        if (list.includes("x-special/gnome-copied-files"))
+            readClipboardType("x-special/gnome-copied-files");
+        else if (list.includes("text/uri-list"))
+            readClipboardType("text/uri-list");
+        else
+            reportEmptyClipboard();
+    }
+
+    function readClipboardType(type: string): void {
+        clipboardRead.command = ["wl-paste", "--type", type];
+        clipboardRead.running = true;
+    }
+
+    function reportEmptyClipboard(): void {
+        Toaster.toast(Tr.tr("Paste failed"), Tr.tr("The clipboard has no files"), "error", Toast.Warning);
+    }
+
+    function parseClipboard(contents: string): void {
+        const lines = contents.split("\n").map(line => line.trim())
+            .filter(line => line && !line.startsWith("#"));
+        let cut = false;
+        if (lines[0] === "copy" || lines[0] === "cut")
+            cut = lines.shift() === "cut";
+        const paths = lines.filter(line => line.startsWith("file://")).map(line => Paths.toLocalFile(line));
+        if (!paths.length) {
+            reportEmptyClipboard();
+            return;
+        }
+        queuePaste(paths, cut, pasteDirectory);
+    }
+
+    // Copies or moves clipboard entries into a desktop folder one at a time
+    // so each one can get its own free name.
+    function queuePaste(paths: var, cut: bool, directory: string): void {
+        const targetDir = directory || Paths.desktop;
+        const reserved = new Set();
+        pasteQueue = [];
+        pasteCut = cut;
+        for (const path of paths) {
+            if (cut && path === `${targetDir}/${path.substring(path.lastIndexOf("/") + 1)}`)
+                continue; // Cutting back into the same folder changes nothing.
+            const base = path.substring(path.lastIndexOf("/") + 1);
+            const dot = base.lastIndexOf(".");
+            const stem = dot > 0 ? base.slice(0, dot) : base;
+            const suffix = dot > 0 ? base.slice(dot) : "";
+            let name = base;
+            const taken = candidate => reserved.has(candidate)
+                || CUtils.fileInfo(`${targetDir}/${candidate}`).exists;
+            for (let index = 2; taken(name); index++)
+                name = `${stem} (${index})${suffix}`;
+            reserved.add(name);
+            pasteQueue.push({from: path, to: `${targetDir}/${name}`});
+        }
+        if (!pasteQueue.length) {
+            if (cut) {
+                DesktopIcons.clearCutClipboard();
+                clipboardClear.running = true;
+            }
+            return;
+        }
+        pasteTargets = targetDir === Paths.desktop ? pasteQueue.map(item => item.to) : [];
+        pasteNext();
+    }
+
+    function pasteNext(): void {
+        if (!pasteQueue.length) {
+            selection = pasteTargets;
+            pasteTargets = [];
+            if (pasteCut) {
+                DesktopIcons.clearCutClipboard();
+                clipboardClear.running = true;
+            }
+            pasteCut = false;
+            return;
+        }
+        const item = pasteQueue[0];
+        pasteProcess.command = pasteCut ? ["mv", "--", item.from, item.to] : ["cp", "-r", "--", item.from, item.to];
+        pasteProcess.running = true;
     }
 
     onWidthChanged: relayout()
@@ -470,6 +606,12 @@ Item {
             x: root.cellX(cell[0])
             y: root.cellY(cell[1])
             z: dragLayer.drag.active ? 10 : 0
+            // Cut entries wait for their paste dimmed.
+            opacity: DesktopIcons.clipboard.cut && DesktopIcons.clipboard.paths.includes(path) ? 0.5 : 1
+
+            Behavior on opacity {
+                Anim {}
+            }
 
             Item {
                 id: content
@@ -689,16 +831,72 @@ Item {
     }
 
     Process {
-        id: trashProcess
-
-        property string path: ""
+        id: pasteProcess
 
         onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0)
-                DesktopIcons.forget(path);
-            else
-                Toaster.toast(Tr.tr("Delete failed"), Tr.tr("Unable to move %1 to Trash").arg(path),
+            const item = root.pasteQueue[0];
+            if (exitCode !== 0) {
+                Toaster.toast(Tr.tr("Paste failed"), Tr.tr("Unable to paste %1").arg(item?.from ?? ""),
                     "error", Toast.Error);
+                root.pasteQueue = [];
+                root.pasteTargets = [];
+                root.pasteCut = false;
+                return;
+            }
+            root.pasteQueue = root.pasteQueue.slice(1);
+            root.pasteNext();
+        }
+    }
+
+    Process {
+        id: clipboardWrite
+
+        property string type: "text/uri-list"
+        property string payload: ""
+
+        stdinEnabled: true
+        onStarted: {
+            write(payload);
+            stdinEnabled = false;
+        }
+    }
+
+    Process {
+        id: clipboardTypes
+
+        command: ["wl-paste", "--list-types"]
+        stdout: StdioCollector {
+            onStreamFinished: root.readClipboardTypes(text)
+        }
+    }
+
+    Process {
+        id: clipboardRead
+
+        stdout: StdioCollector {
+            onStreamFinished: root.parseClipboard(text)
+        }
+    }
+
+    Process {
+        id: clipboardClear
+
+        command: ["wl-copy", "--clear"]
+    }
+
+    Process {
+        id: trashProcess
+
+        property var paths: []
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) {
+                for (const path of paths)
+                    DesktopIcons.forget(path);
+            } else {
+                Toaster.toast(Tr.tr("Delete failed"), Tr.tr("Unable to move %1 to Trash").arg(paths.join(", ")),
+                    "error", Toast.Error);
+            }
         }
     }
 }

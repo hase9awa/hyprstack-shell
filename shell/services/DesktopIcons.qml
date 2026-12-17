@@ -15,6 +15,8 @@ Singleton {
     property bool enabled: false
     // Saved grid cell for each entry, per screen: {screen: {path: [column, row]}}.
     property var positions: ({})
+    // Paths copied or cut on a desktop, shared by every screen: {paths, cut}.
+    property var clipboard: ({paths: [], cut: false})
     property bool loaded: false
 
     readonly property bool visible: enabled && Hypr.stacking
@@ -33,6 +35,15 @@ Singleton {
     function cellFor(screen: string, path: string): var {
         const cell = positions[screen]?.[path];
         return Array.isArray(cell) && cell.length === 2 ? cell : null;
+    }
+
+    function setClipboard(paths: var, cut: bool): void {
+        clipboard = {paths: (paths ?? []).filter(path => path), cut: !!cut};
+    }
+
+    function clearCutClipboard(): void {
+        if (clipboard.cut)
+            clipboard = {paths: [], cut: false};
     }
 
     // Drops the icon on a cell. The icon already there takes its place:
