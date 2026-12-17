@@ -393,7 +393,7 @@ PageBase {
             last: true
             text: Tr.tr("Connect automatically")
             subtext: Tr.tr("Dial whenever the wired interface is available")
-            checked: true
+            checked: false
         }
 
         ToggleRow {

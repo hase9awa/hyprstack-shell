@@ -663,6 +663,9 @@ Singleton {
                 cmd.push("pppoe.service", service);
             if (mtu && mtu.length > 0)
                 cmd.push("ppp.mtu", mtu);
+            // The shell owns PPPoE retries; keep NetworkManager from looping a
+            // failing profile and starving the plain wired connection.
+            cmd.push("connection.autoconnect-retries", "1");
             cmd.push("connection.autoconnect", autoconnect ? "yes" : "no");
             return cmd;
         }
@@ -699,6 +702,9 @@ Singleton {
                 cmd.push("ppp.mtu", config.mtu.length > 0 ? config.mtu : "0");
             if (withParent && config.parent && config.parent.length > 0)
                 cmd.push("pppoe.parent", config.parent);
+            // The shell owns PPPoE retries; keep NetworkManager from looping a
+            // failing profile and starving the plain wired connection.
+            cmd.push("connection.autoconnect-retries", "1");
             cmd.push("connection.autoconnect", config.autoconnect ? "yes" : "no");
             return cmd;
         }
@@ -741,7 +747,7 @@ Singleton {
             service: "",
             parent: "",
             mtu: "",
-            autoconnect: true,
+            autoconnect: false,
             ifname: ""
         };
         for (const line of (output ?? "").split("\n")) {

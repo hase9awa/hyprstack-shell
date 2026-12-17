@@ -91,6 +91,12 @@ ColumnLayout {
             required property Nmcli.EthernetDevice modelData
 
             readonly property bool isConnected: modelData.connected
+            // The device row describes the NIC; PPPoE profiles activating on
+            // it are listed in their own section.
+            readonly property string connectionName: {
+                const name = ethRow.modelData.connection;
+                return name && Nmcli.pppoeConnections.indexOf(name) < 0 ? name : "";
+            }
             // IP/MAC/DNS come from the parsed device details, not the basic
             // device list (which leaves those fields blank).
             readonly property var details: ethRow.isConnected ? Nmcli.ethernetDeviceDetails : null
@@ -141,7 +147,7 @@ ColumnLayout {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: ethRow.modelData.connection || ethRow.modelData.iface || Tr.tr("Wired connection")
+                        text: ethRow.connectionName || ethRow.modelData.iface || Tr.tr("Wired connection")
                         font: Tokens.font.body.medium
                         elide: Text.ElideRight
                         animate: true

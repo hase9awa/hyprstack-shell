@@ -35,13 +35,13 @@ case "$*" in
         echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
     '--show-secrets -t -f pppoe.username,pppoe.password,pppoe.service,ppp.mtu,connection.autoconnect,connection.interface-name connection show Old PPPoE')
         printf '%s\n' 'pppoe.username:olduser' 'pppoe.password:oldsecret' 'pppoe.service:' 'ppp.mtu:auto' 'connection.autoconnect:no' 'connection.interface-name:ppp0' ;;
-    'connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect yes')
+    'connection add type pppoe con-name New PPPoE ifname eth0 pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect-retries 1 connection.autoconnect yes')
         echo "Connection 'New PPPoE' added." ;;
     *'con-name Old PPPoE'*'pppoe.parent'*)
         echo "Error: invalid property 'pppoe.parent'" >&2; exit 2 ;;
-    'connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes')
+    'connection add type pppoe con-name Old PPPoE ifname eth0 pppoe.username user pppoe.password pass connection.autoconnect-retries 1 connection.autoconnect yes')
         echo "Connection 'Old PPPoE' added." ;;
-    'connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 ppp.mtu 1300 pppoe.parent eth1 connection.autoconnect no')
+    'connection modify PPPoE Profile connection.interface-name eth1 pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 ppp.mtu 1300 pppoe.parent eth1 connection.autoconnect-retries 1 connection.autoconnect no')
         echo "Connection 'PPPoE Profile' modified." ;;
     'connection modify PPPoE Profile connection.autoconnect no') echo "Connection 'PPPoE Profile' modified." ;;
     'connection modify Backup PPPoE connection.autoconnect no') echo "Connection 'Backup PPPoE' modified." ;;
@@ -290,12 +290,13 @@ ShellRoot {
         self.assertEqual(state["autoconnectProfiles"], ["PPPoE Profile", "Backup PPPoE"])
         self.assertEqual((state["active"], state["device"]), ("PPPoE Profile", "ppp0"))
         self.assertEqual(state["config"], {"username": "ispuser", "password": "secret", "service": "", "parent": "eth0", "mtu": "1400", "autoconnect": True, "ifname": "ppp0"})
-        # Old NetworkManager has no pppoe.parent: the retry drops it.
-        self.assertEqual(state["oldConfig"], {"username": "olduser", "password": "oldsecret", "service": "", "parent": "", "mtu": "", "autoconnect": False, "ifname": "ppp0"})
-        self.assertIn("connection add type pppoe con-name New PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect yes", calls)
-        self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass pppoe.parent eth0 connection.autoconnect yes", calls)
-        self.assertIn("connection add type pppoe con-name Old PPPoE pppoe.username user pppoe.password pass connection.autoconnect yes", calls)
-        self.assertIn("connection modify PPPoE Profile pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 ppp.mtu 1300 pppoe.parent eth1 connection.autoconnect no", calls)
+        # Old NetworkManager has no pppoe.parent: the retry drops it, but the
+        # parent still comes from connection.interface-name.
+        self.assertEqual(state["oldConfig"], {"username": "olduser", "password": "oldsecret", "service": "", "parent": "ppp0", "mtu": "", "autoconnect": False, "ifname": "ppp0"})
+        self.assertIn("connection add type pppoe con-name New PPPoE ifname eth0 pppoe.username user pppoe.password pass pppoe.parent eth0 pppoe.service svc ppp.mtu 1400 connection.autoconnect-retries 1 connection.autoconnect yes", calls)
+        self.assertIn("connection add type pppoe con-name Old PPPoE ifname eth0 pppoe.username user pppoe.password pass pppoe.parent eth0 connection.autoconnect-retries 1 connection.autoconnect yes", calls)
+        self.assertIn("connection add type pppoe con-name Old PPPoE ifname eth0 pppoe.username user pppoe.password pass connection.autoconnect-retries 1 connection.autoconnect yes", calls)
+        self.assertIn("connection modify PPPoE Profile connection.interface-name eth1 pppoe.username ispuser2 pppoe.password newpass pppoe.service svc2 ppp.mtu 1300 pppoe.parent eth1 connection.autoconnect-retries 1 connection.autoconnect no", calls)
         self.assertIn("connection up PPPoE Profile", calls)
         self.assertIn("connection down PPPoE Profile", calls)
         # Enabling autoconnect on a PPPoE profile turns it off on the others.
