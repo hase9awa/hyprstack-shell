@@ -60,6 +60,8 @@ in settings.
   using sing-box/Xray, profile and subscription imports, TUN and local proxies.
   Connect from quick actions or the taskbar; open VPN settings under Network.
 - **Dashboard.** Calendar, media controls, system status and weather.
+- **Desktop icons.** Files and folders from `~/Desktop`, shown in floating
+  window mode and toggled in settings.
 - **Appearance.** 18 built-in colour themes, light and dark modes, accents,
   colour synchronization for GTK, Qt, Java Swing and popular terminals,
   interface scaling, gaps, corners, transparency and animations.

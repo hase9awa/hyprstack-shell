@@ -155,6 +155,18 @@ var catalogue = [
     "path": [
       "Wallpaper & style"
     ],
+    "label": "Desktop icons",
+    "context": "",
+    "target": "appearanceDesktopIcons",
+    "match": "Desktop icons",
+    "keywords": "Files and folders on the desktop, in floating window mode"
+  },
+  {
+    "page": 0,
+    "subpages": [],
+    "path": [
+      "Wallpaper & style"
+    ],
     "label": "Gaps in tiling mode",
     "context": "",
     "target": "appearanceTilingGaps",

@@ -6707,3 +6707,49 @@ msgstr ""
 msgctxt "display orientation"
 msgid "Portrait (270°)"
 msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Open in file manager"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Rename"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Move to Trash"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "New name"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "A name cannot contain /"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Rename failed"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to rename %1"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+msgid "Delete failed"
+msgstr ""
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to move %1 to Trash"
+msgstr ""
+
+#: modules/nexus/pages/WallpaperAndStyle.qml
+msgid "Desktop icons"
+msgstr ""
+
+#: modules/nexus/pages/WallpaperAndStyle.qml
+msgid "Files and folders on the desktop, in floating window mode"
+msgstr ""

@@ -7855,3 +7855,49 @@ msgstr "Альбомная (180°)"
 msgctxt "display orientation"
 msgid "Portrait (270°)"
 msgstr "Портретная (270°)"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Open in file manager"
+msgstr "Открыть в файловом менеджере"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Rename"
+msgstr "Переименовать"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Move to Trash"
+msgstr "Удалить в корзину"
+
+#: modules/background/DesktopIconsView.qml
+msgid "New name"
+msgstr "Новое имя"
+
+#: modules/background/DesktopIconsView.qml
+msgid "A name cannot contain /"
+msgstr "Имя не может содержать /"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Rename failed"
+msgstr "Не удалось переименовать"
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to rename %1"
+msgstr "Не удалось переименовать %1"
+
+#: modules/background/DesktopIconsView.qml
+msgid "Delete failed"
+msgstr "Не удалось удалить"
+
+#: modules/background/DesktopIconsView.qml
+#, qt-format
+msgid "Unable to move %1 to Trash"
+msgstr "Не удалось переместить %1 в корзину"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml
+msgid "Desktop icons"
+msgstr "Значки рабочего стола"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml
+msgid "Files and folders on the desktop, in floating window mode"
+msgstr "Файлы и папки на рабочем столе, в режиме плавающих окон"

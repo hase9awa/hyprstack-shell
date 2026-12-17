@@ -75,6 +75,8 @@
 !/distribution/tests/virtual-pointer.xml
 !/distribution/tests/goop-physics.test.cjs
 !/distribution/tests/media_viewer_client.c
+!/distribution/tests/test_desktop_icons.py
+!/distribution/tests/desktop_icons_shell.qml
 
 !/native/
 /native/*

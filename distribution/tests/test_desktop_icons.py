@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Exercise desktop icons on a disposable Wayland display and private D-Bus.
+
+Uses the same HYPRSTACK_TEST_PREFIX, _QS and _POINTER as test_filedialog.py.
+No pointer events reach the user's session.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parents[1] / "shell"
+
+
+def main():
+    if "--private-bus" not in sys.argv:
+        subprocess.run(["dbus-run-session", "--", sys.executable, __file__, "--private-bus"], check=True)
+        return
+    prefix = Path(os.environ["HYPRSTACK_TEST_PREFIX"])
+    pointer = os.environ["HYPRSTACK_TEST_POINTER"]
+    qs = os.environ["HYPRSTACK_TEST_QS"]
+    parent = dict(os.environ)
+    base = Path(tempfile.mkdtemp(prefix="hs-icons-"))
+    print("Artifacts:", base, flush=True)
+    runtime, home = base / "r", base / "home"
+    runtime.mkdir(mode=0o700)
+    desktop = home / "Desktop"
+    desktop.mkdir(parents=True)
+    for name in ["alpha.txt", "beta.txt", "gamma.txt"]:
+        (desktop / name).write_text("test contents")
+    (desktop / "Project").mkdir()
+    config = base / "config"
+    prefs = config / "hyprstack"
+    prefs.mkdir(parents=True)
+    shutil.copytree(SOURCE / "assets/hyprland/config", config / "hypr")
+    (prefs / "hypr-user.lua").write_text(
+        'dofile(' + json.dumps(str(SOURCE / "assets/hyprland/layouts.lua")) + ')\n'
+        'hl.monitor({output="",mode="1280x800@60",position="0x0",scale=1})\n'
+        'hl.config({input={follow_mouse=0,resolve_binds_by_sym=true},cursor={no_warps=true}})\n')
+    profile = prefs / "shell.json"
+    def write_profile(preferences):
+        profile.write_text(json.dumps({"schemaVersion": 1, "preferences": preferences}))
+    def set_layout(mode):
+        data = json.loads(profile.read_text())
+        data.setdefault("preferences", {})["layouts"] = {"mode": mode}
+        profile.write_text(json.dumps(data))
+    write_profile({"layouts": {"mode": "stacking"},
+        "desktopIcons": {"enabled": True, "positions": {}}})
+    shell = base / "shell"
+    shell.mkdir()
+    for name in ["services", "components", "modules", "assets", "utils"]:
+        (shell / name).symlink_to(SOURCE / name)
+    shutil.copy(HERE / "desktop_icons_shell.qml", shell / "shell.qml")
+    entry = base / "hyprland.lua"
+    entry.write_text('local on=hl.on; hl.on=function(name,callback) '
+        'if name~="hyprland.start" then return on(name,callback) end end\n'
+        'dofile(' + json.dumps(str(config / "hypr/hyprland.lua")) + ')\nhl.on=on\n')
+    display = Path(parent["WAYLAND_DISPLAY"])
+    if not display.is_absolute(): display = Path(parent["XDG_RUNTIME_DIR"]) / display
+    env = dict(parent, HOME=str(home), XDG_RUNTIME_DIR=str(runtime),
+        XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(base / "data"),
+        XDG_CACHE_HOME=str(base / "cache"), XDG_STATE_HOME=str(base / "state"),
+        HYPRSTACK_TITLEBAR_PLUGIN=str(prefix / "share/hyprstack/native/hyprstack-bars.so"),
+        HYPRSTACK_LIB_DIR=str(prefix / "share/hyprstack/lib"),
+        HYPRSTACK_DATA_DIR=str(prefix / "share/hyprstack"),
+        QML_IMPORT_PATH=str(prefix / "share/hyprstack/qml"),
+        QML2_IMPORT_PATH=str(prefix / "share/hyprstack/qml"),
+        WAYLAND_DISPLAY=str(display), AQ_DRM_DEVICES="/dev/null", HYPRSTACK_NESTED="1",
+        QT_QPA_PLATFORM="wayland", DBUS_SYSTEM_BUS_ADDRESS=parent["DBUS_SESSION_BUS_ADDRESS"])
+    env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
+    children = []
+
+    def launch(command, name):
+        with (base / (name + ".log")).open("w") as log:
+            proc = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
+        children.append(proc)
+        return proc
+
+    def run(command):
+        return subprocess.check_output(command, env=env, text=True, timeout=10).strip()
+
+    def wait(check, label, timeout=20):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                value = check()
+            except (OSError, subprocess.SubprocessError, KeyError, ValueError):
+                value = None
+            if value: return value
+            time.sleep(.08)
+        raise AssertionError("Timed out: " + label)
+
+    def ipc(method, *args):
+        return run([qs, "ipc", "-p", str(shell), "call", "--", "desktopIconsTest", method, *map(str, args)])
+    def status(): return json.loads(ipc("status"))
+    def ctl(*args): return run(["hyprctl", *args])
+    def names(): return sorted(Path(icon["path"]).name for icon in status()["icons"])
+    def layout(): return status()["layout"]
+    def positions():
+        return json.loads(profile.read_text()).get("preferences", {}).get("desktopIcons", {}).get("positions", {})
+    def click(name):
+        time.sleep(.3)
+        pos = wait(lambda: json.loads(ipc("rect", name)), name)
+        layers = [layer for monitor in json.loads(ctl("-j", "layers")).values()
+            for level in monitor["levels"].values() for layer in level]
+        layer = next(layer for layer in layers if layer["namespace"] == "hyprstack-background")
+        run([pointer, str(round(pos["x"] + layer["x"])), str(round(pos["y"] + layer["y"])),
+            str(round(status()["width"])), str(round(status()["height"]))])
+    def click_point(x, y):
+        time.sleep(.3)
+        run([pointer, str(round(x)), str(round(y)), str(round(status()["width"])), str(round(status()["height"]))])
+
+    focused = json.loads(subprocess.check_output(["hyprctl", "-j", "activewindow"], text=True))
+    try:
+        launch(["Hyprland", "-c", str(entry)], "compositor")
+        sock = wait(lambda: next((runtime / "hypr").glob("*/.socket.sock"), None), "compositor")
+        env["HYPRLAND_INSTANCE_SIGNATURE"] = sock.parent.name
+        env["WAYLAND_DISPLAY"] = str(wait(lambda: next((p for p in runtime.glob("wayland-*") if p.is_socket()), None), "display"))
+        # Keep Qt's pointer seat across separate synthetic clicks on headless displays.
+        launch([pointer, "--keep-pointer"], "seat")
+        wait(lambda: (base / "seat.log").read_text().strip() == "ready", "virtual pointer seat")
+        subprocess.run(["dbus-update-activation-environment", *[k for k in env
+            if k.startswith("XDG_") or k in ["HOME", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+                "DBUS_SYSTEM_BUS_ADDRESS"]]], env=env, check=True)
+        shell_proc = launch([qs, "--path", str(shell), "--no-duplicate", "--no-color"], "shell")
+        wait(lambda: status()["view"], "desktop icons view")
+        wait(lambda: names() == ["Project", "alpha.txt", "beta.txt", "gamma.txt"], "icon grid")
+        assert status()["stacking"] and status()["visible"]
+        rows = status()["rows"]
+        for index, name in enumerate(["Project", "alpha.txt", "beta.txt", "gamma.txt"]):
+            assert layout()["/".join([str(desktop), name])] == [index // rows, index % rows], \
+                (layout(), status()["width"], status()["height"], status()["columns"], rows)
+        print("PASS: icons from ~/Desktop fill the first column in order", flush=True)
+
+        def empty_click():
+            click_point(status()["width"] - 20, status()["height"] - 20)
+
+        click("desktopIcon_alpha.txt")
+        wait(lambda: status()["selection"] == [str(desktop / "alpha.txt")], "pointer selection")
+        empty_click()
+        wait(lambda: status()["selection"] == [], "empty area clears selection")
+        print("PASS: pointer selection and deselection on the background layer", flush=True)
+
+        ipc("menuAt", str(desktop / "alpha.txt"))
+        wait(lambda: status()["menu"] and status()["menuPath"] == str(desktop / "alpha.txt"), "context menu")
+        empty_click()
+        wait(lambda: not status()["menu"], "context menu closes")
+        print("PASS: context menu for the right-clicked icon", flush=True)
+
+        project_cell = layout()[str(desktop / "Project")]
+        gamma_cell = layout()[str(desktop / "gamma.txt")]
+        ipc("move", str(desktop / "gamma.txt"), project_cell[0], project_cell[1])
+        wait(lambda: layout()[str(desktop / "gamma.txt")] == project_cell, "dropped cell")
+        assert layout()[str(desktop / "Project")] == gamma_cell, layout()
+        screen = run(["hyprctl", "-j", "monitors"])
+        wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "gamma.txt")) == project_cell,
+            "saved cells")
+        print("PASS: moving an icon swaps cells and persists them", flush=True)
+
+        ipc("move", str(desktop / "alpha.txt"), 1, 0)
+        wait(lambda: layout()[str(desktop / "alpha.txt")] == [1, 0], "renamed source cell")
+        ipc("rename", str(desktop / "alpha.txt"), "renamed.txt")
+        wait(lambda: (desktop / "renamed.txt").exists(), "renamed file")
+        wait(lambda: "renamed.txt" in names() and "alpha.txt" not in names(), "renamed icon")
+        wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "renamed.txt")) == [1, 0],
+            "renamed cell")
+        assert str(desktop / "alpha.txt") not in positions().get(json.loads(screen)[0]["name"], {})
+        print("PASS: renaming updates the icon and its saved cell", flush=True)
+
+        ipc("move", str(desktop / "beta.txt"), 1, 1)
+        wait(lambda: positions().get(json.loads(screen)[0]["name"], {}).get(str(desktop / "beta.txt")) == [1, 1],
+            "trash source cell")
+        ipc("trash", str(desktop / "beta.txt"))
+        wait(lambda: not (desktop / "beta.txt").exists(), "trashed file")
+        wait(lambda: "beta.txt" not in names(), "trashed icon")
+        wait(lambda: str(desktop / "beta.txt") not in positions().get(json.loads(screen)[0]["name"], {}), "trashed cell")
+        print("PASS: moving an icon to Trash forgets it", flush=True)
+
+        ipc("toggle", "false")
+        wait(lambda: not status()["view"], "icons disabled")
+        assert not status()["visible"]
+        ipc("toggle", "true")
+        wait(lambda: status()["view"], "icons enabled again")
+        print("PASS: the option loads and unloads the desktop icons", flush=True)
+
+        set_layout("scrolling")
+        wait(lambda: not status()["visible"], "hidden in scrolling mode")
+        wait(lambda: not status()["view"], "unloaded in scrolling mode")
+        set_layout("stacking")
+        wait(lambda: status()["view"], "back in stacking mode")
+        print("PASS: the mode switch shows or hides icons according to the option", flush=True)
+
+        ipc("toggle", "false")
+        time.sleep(.3)
+        set_layout("scrolling")
+        wait(lambda: not status()["visible"], "disabled stays hidden")
+        time.sleep(.3)
+        set_layout("stacking")
+        time.sleep(.5)
+        assert not status()["view"]
+        ipc("toggle", "true")
+        wait(lambda: status()["view"], "enabled in stacking")
+        print("PASS: a disabled option keeps icons hidden in floating mode", flush=True)
+
+        assert not ctl("configerrors").strip()
+        print("PASS: clean compositor config", flush=True)
+        shell_proc.terminate()
+    finally:
+        try: run(["grim", str(base / "last-frame.png")])
+        except (OSError, subprocess.SubprocessError): pass
+        for child in reversed(children):
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+                try: child.wait(timeout=5)
+                except subprocess.TimeoutExpired: os.killpg(child.pid, signal.SIGKILL)
+        if focused.get("address"):
+            subprocess.run(["hyprctl", "eval", 'hl.dispatch(hl.dsp.focus({window='
+                + json.dumps("address:" + focused["address"]) + '}))'], env=parent,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    main()

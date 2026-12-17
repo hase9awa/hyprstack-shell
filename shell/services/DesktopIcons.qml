@@ -1,0 +1,122 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.services
+import qs.utils
+
+Singleton {
+    id: root
+
+    // Whether the desktop icons are wanted at all. The layout mode decides
+    // whether they are shown: they belong to the floating desktop, not to the
+    // scrolling tape that covers it.
+    property bool enabled: false
+    // Saved grid cell for each entry, per screen: {screen: {path: [column, row]}}.
+    property var positions: ({})
+    property bool loaded: false
+
+    readonly property bool visible: enabled && Hypr.stacking
+
+    function toggle(): void {
+        setEnabled(!enabled);
+    }
+
+    function setEnabled(value: bool): void {
+        if (!loaded || enabled === !!value)
+            return;
+        enabled = !!value;
+        save();
+    }
+
+    function cellFor(screen: string, path: string): var {
+        const cell = positions[screen]?.[path];
+        return Array.isArray(cell) && cell.length === 2 ? cell : null;
+    }
+
+    // Drops the icon on a cell. The icon already there takes its place:
+    // swappedPath is that icon and swappedCell the cell it moves to (the
+    // dragged icon's old one), so a drag swaps two icons instead of
+    // silently losing one.
+    function moveTo(screen: string, path: string, cell: var, swappedPath: string, swappedCell: var): void {
+        const next = clone();
+        const screenPositions = next[screen] ?? {};
+        if (swappedPath && swappedPath !== path && swappedCell)
+            screenPositions[swappedPath] = [swappedCell[0], swappedCell[1]];
+        screenPositions[path] = [cell[0], cell[1]];
+        next[screen] = screenPositions;
+        update(next);
+    }
+
+    function rename(oldPath: string, newPath: string): void {
+        const next = {};
+        for (const screen in positions) {
+            next[screen] = {};
+            for (const path in positions[screen])
+                next[screen][path === oldPath ? newPath : path] = positions[screen][path];
+        }
+        update(next);
+    }
+
+    function forget(path: string): void {
+        const next = {};
+        for (const screen in positions) {
+            next[screen] = {};
+            for (const key in positions[screen])
+                if (key !== path)
+                    next[screen][key] = positions[screen][key];
+        }
+        update(next);
+    }
+
+    function clone(): var {
+        return JSON.parse(JSON.stringify(positions));
+    }
+
+    function update(next: var): void {
+        positions = next;
+        save();
+    }
+
+    function save(): void {
+        if (!loaded)
+            return;
+        storage.setText(JSON.stringify({enabled: enabled, positions: positions}));
+    }
+
+    PreferenceFile {
+        id: storage
+        section: "desktopIcons"
+        onLoaded: {
+            try {
+                const data = JSON.parse(text());
+                root.enabled = data.enabled === true;
+                root.positions = data.positions && typeof data.positions === "object" ? data.positions : {};
+            } catch (error) {
+                console.warn(`Unable to load desktop icon preferences: ${error}`);
+            }
+            root.loaded = true;
+        }
+    }
+
+    IpcHandler {
+        target: "desktopIcons"
+
+        function toggle(): void {
+            root.toggle();
+        }
+
+        function setEnabled(value: string): void {
+            root.setEnabled(value === "true" || value === "1");
+        }
+
+        function isEnabled(): string {
+            return root.enabled ? "1" : "0";
+        }
+
+        function isVisible(): string {
+            return root.visible ? "1" : "0";
+        }
+    }
+}
