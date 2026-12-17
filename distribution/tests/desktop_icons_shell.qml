@@ -46,6 +46,18 @@ ShellRoot {
     function icons(): var {
         return root.iconsFor(0);
     }
+    function picker(): var {
+        const parts = root.components();
+        return parts?.background ? parts.find("desktopIconsAppPicker", parts.background.contentItem) : null;
+    }
+    function appSearchField(): var {
+        const parts = root.components();
+        return parts?.background ? parts.find("desktopIconsAppSearch", parts.background.contentItem) : null;
+    }
+    function menuPanel(): var {
+        const parts = root.components();
+        return parts?.background ? parts.find("menuPanel", parts.background.contentItem) : null;
+    }
 
     IpcHandler {
         target: "desktopIconsTest"
@@ -59,6 +71,9 @@ ShellRoot {
                 layout: v?.layout ?? {}, menu: m?.expanded ?? false, menuPath: v?.menuPath ?? "",
                 menuActions: (v?.menuItems ?? []).map(i => i.value),
                 editing: v?.editing ?? false, editText: root.field()?.text ?? "",
+                picker: root.picker()?.opened ?? false,
+                appSearch: root.appSearchField()?.text ?? "",
+                appChoices: (root.picker()?.choices ?? []).map(entry => entry.id),
                 clipboard: DesktopIcons.clipboard,
                 width: v?.width ?? 0, height: v?.height ?? 0,
                 columns: v?.columns ?? 0, rows: v?.rows ?? 0,
@@ -68,7 +83,8 @@ ShellRoot {
                 screens: Screens.screens.map((item, index) => ({name: item.name, view: !!root.viewFor(index),
                     icons: root.iconsFor(index).filter(icon => icon.visible).length})),
                 icons: root.icons().map(i => ({name: i.objectName, path: i.path, label: i.displayName,
-                    icon: i.iconUrl.toString(), x: i.x, y: i.y}))
+                    icon: i.iconUrl.toString(), x: i.x, y: i.y})),
+                allIcons: root.iconsFor(0).map(i => ({path: i.path, visible: i.visible, cell: i.cell}))
             });
         }
         function rect(name: string): string {
@@ -76,6 +92,12 @@ ShellRoot {
             if (!item) return "null";
             const pos = item.mapToItem(null, item.width / 2, item.height / 2);
             return JSON.stringify({x: pos.x, y: pos.y});
+        }
+        function menuRect(): string {
+            const panel = root.menuPanel();
+            if (!panel) return "null";
+            const pos = panel.mapToItem(null, 0, 0);
+            return JSON.stringify({x: pos.x, y: pos.y, w: panel.width, h: panel.height});
         }
         function rename(path: string, name: string): void {
             const v = root.view();
@@ -90,6 +112,10 @@ ShellRoot {
             const item = root.icons().find(i => i.path === path);
             if (!v || !item) return;
             v.openMenu(item.x + item.width / 2, item.y + item.height / 2, path);
+        }
+        function closeMenu(): void {
+            const menu = root.menu();
+            if (menu) menu.expanded = false;
         }
         function emptyMenu(): void {
             const v = root.view();
@@ -120,6 +146,19 @@ ShellRoot {
         }
         function moveInto(folder: string, paths: string): void {
             root.view()?.moveInto(folder, paths.split("\n"));
+        }
+        function openWith(path: string): void {
+            root.view()?.startOpenWith(path, 120, 120);
+        }
+        function setAppSearch(text: string): void {
+            const field = root.appSearchField();
+            if (field) field.text = text;
+        }
+        function chooseApp(id: string): void {
+            const picker = root.picker();
+            if (!picker) return;
+            const index = picker.choices.findIndex(entry => entry.id === id);
+            if (index >= 0) picker.choose(index);
         }
         function dropCell(screen: string, x: real, y: real): string {
             const monitor = Hypr.monitors.values.find(item => item.name === screen);

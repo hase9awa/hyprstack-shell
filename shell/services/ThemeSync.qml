@@ -49,11 +49,11 @@ Singleton {
             environment: root.launchEnvironment});
     }
 
-    function launchEntry(entry: DesktopEntry): void {
+    function launchEntry(entry: DesktopEntry, argument: string): void {
         const command = entry.runInTerminal
             ? [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...entry.command]
             : entry.command;
-        exec(command, entry.workingDirectory);
+        exec(argument ? [...command, argument] : command, entry.workingDirectory);
     }
 
     onOptionsChanged: requestSync()

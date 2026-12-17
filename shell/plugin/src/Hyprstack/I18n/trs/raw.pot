@@ -6804,3 +6804,7 @@ msgstr ""
 #, qt-format
 msgid "Unable to move %1"
 msgstr ""
+
+#: modules/background/AppPicker.qml
+msgid "Search applications"
+msgstr ""

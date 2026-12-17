@@ -24,7 +24,7 @@ Item {
     required property ShellScreen screen
 
     readonly property string screenName: screen?.name ?? ""
-    readonly property bool editing: renamePanel.visible
+    readonly property bool editing: renamePanel.visible || appPicker.opened
 
     readonly property real cellWidth: 96 * Tokens.scale
     readonly property real cellHeight: 104 * Tokens.scale
@@ -329,6 +329,7 @@ Item {
         // inside it, the menu acts on everything selected.
         if (path && !selection.includes(path))
             selection = [path];
+        appPicker.close();
         menuAnchor.x = Math.min(x, width - 1);
         menuAnchor.y = Math.min(y, height - 1);
         menuPath = path;
@@ -343,6 +344,9 @@ Item {
         };
         if (path) {
             add(Tr.tr("Open"), "open_in_new", "open");
+            const entry = entryFor(path);
+            if (entry && !entry.isDir && (entry.suffix ?? "").toLowerCase() !== "desktop")
+                add(Tr.tr("Open with"), "apps", "open-with");
             add(Tr.tr("Open in file manager"), "folder_open", "reveal");
             add(Tr.tr("Copy"), "content_copy", "copy");
             add(Tr.tr("Cut"), "content_cut", "cut");
@@ -381,6 +385,8 @@ Item {
                 : path.substring(0, path.lastIndexOf("/"))))];
             for (const folder of folders)
                 Quickshell.execDetached([...GlobalConfig.general.apps.explorer, folder]);
+        } else if (action === "open-with") {
+            startOpenWith(paths[0] ?? "", menuAnchor.x, menuAnchor.y);
         } else if (action === "copy") {
             copyToClipboard(paths, false);
         } else if (action === "cut") {
@@ -474,6 +480,15 @@ Item {
         pendingRename = {from: renamingPath, to: target};
         renameProcess.command = ["mv", "--", renamingPath, target];
         renameProcess.running = true;
+    }
+
+    // Open-with picker.
+
+    function startOpenWith(path: string, x: real, y: real): void {
+        if (!path)
+            return;
+        contextMenu.expanded = false;
+        appPicker.open(path, x, y);
     }
 
     function trash(paths: var): void {
@@ -661,6 +676,7 @@ Item {
                 return;
             }
             root.cancelEdit();
+            appPicker.close();
             const append = (mouse.modifiers & Qt.ControlModifier) !== 0;
             root.bandBase = append ? root.selection : [];
             if (!append)
@@ -800,6 +816,7 @@ Item {
 
                 onClicked: mouse => {
                     root.cancelEdit();
+                    appPicker.close();
                     if ((mouse.modifiers & Qt.ControlModifier) !== 0) {
                         root.selection = root.selection.includes(delegate.path)
                             ? root.selection.filter(path => path !== delegate.path)
@@ -932,9 +949,14 @@ Item {
         MenuItem {}
     }
 
+    AppPicker {
+        id: appPicker
+
+        onPicked: entry => ThemeSync.launchEntry(entry, appPicker.targetPath)
+    }
+
     // Rename editor.
-    Elevation {
-        id: renamePanel
+    Elevation {        id: renamePanel
 
         objectName: "desktopIconsRename"
         visible: false

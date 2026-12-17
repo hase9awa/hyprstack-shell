@@ -61,6 +61,8 @@ MouseArea {
     Elevation {
         id: menu
 
+        objectName: "menuPanel"
+
         x: {
             watcher.transform; // mapToItem is not reactive so this forces updates
             const item = root.attachTo;

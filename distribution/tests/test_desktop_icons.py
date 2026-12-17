@@ -35,6 +35,15 @@ def main():
     for name in ["alpha.txt", "beta.txt", "gamma.txt"]:
         (desktop / name).write_text("test contents")
     (desktop / "Project").mkdir()
+    # A fake installed application that records the file it was opened with.
+    apps = base / "data" / "applications"
+    apps.mkdir(parents=True)
+    marker = base / "launched.txt"
+    launcher = base / "marker.sh"
+    launcher.write_text(f'#!/bin/sh\nprintf %s "$1" > {marker}\n')
+    launcher.chmod(0o755)
+    (apps / "marker.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Marker App\nExec=" + str(launcher) + "\n")
     config = base / "config"
     prefs = config / "hyprstack"
     prefs.mkdir(parents=True)
@@ -47,10 +56,12 @@ def main():
     def write_profile(preferences):
         profile.write_text(json.dumps({"schemaVersion": 1, "preferences": preferences}))
     def set_layout(mode):
+        time.sleep(.8)  # Let the shell's debounced save land before editing its file.
         data = json.loads(profile.read_text())
         data.setdefault("preferences", {})["layouts"] = {"mode": mode}
         profile.write_text(json.dumps(data))
     def set_primary(name):
+        time.sleep(.8)
         data = json.loads(profile.read_text())
         data.setdefault("display", {})["primaryMonitor"] = name
         profile.write_text(json.dumps(data))
@@ -119,6 +130,22 @@ def main():
     def click_point(x, y):
         time.sleep(.3)
         run([pointer, str(round(x)), str(round(y)), str(round(status()["width"])), str(round(status()["height"]))])
+    def close_menu():
+        # A click outside the menu panel closes it; the panel can cover most
+        # of a small screen, so its real bounds decide the point.
+        rect = wait(lambda: json.loads(ipc("menuRect")) if ipc("menuRect") != "null" else None, "menu panel")
+        width, height = status()["width"], status()["height"]
+        def inside(point):
+            return rect["x"] <= point[0] <= rect["x"] + rect["w"] \
+                and rect["y"] <= point[1] <= rect["y"] + rect["h"]
+        outside = [point for point in [(4, height - 4), (width - 4, height - 4), (4, 4), (width - 4, 4)]
+            if not inside(point)]
+        # On a tiny display the menu can cover everything, with no outside
+        # point left to click.
+        if outside:
+            click_point(*outside[0])
+        else:
+            ipc("closeMenu")
     def wl_copy(contents, mime="text/uri-list"):
         subprocess.run(["wl-copy", "--type", mime], input=contents, text=True, env=env, check=True)
         time.sleep(.3)
@@ -157,7 +184,7 @@ def main():
 
         ipc("menuAt", str(desktop / "alpha.txt"))
         wait(lambda: status()["menu"] and status()["menuPath"] == str(desktop / "alpha.txt"), "context menu")
-        empty_click()
+        close_menu()
         wait(lambda: not status()["menu"], "context menu closes")
         print("PASS: context menu for the right-clicked icon", flush=True)
 
@@ -199,6 +226,22 @@ def main():
         wait(lambda: any("folder-download" in icon["icon"] for icon in status()["icons"]), "shortcut icon")
         assert all("folder-music" not in icon["icon"] for icon in status()["icons"])
         print("PASS: shortcuts use their Name and Icon", flush=True)
+
+        ipc("menuAt", str(desktop / "steam.desktop"))
+        wait(lambda: status()["menu"], "shortcut menu")
+        assert "open-with" not in status()["menuActions"], status()["menuActions"]
+        ipc("menuAt", str(desktop / "Project"))
+        assert "open-with" not in status()["menuActions"], status()["menuActions"]
+        ipc("menuAt", str(desktop / "gamma.txt"))
+        wait(lambda: "open-with" in status()["menuActions"], "open with entry")
+        ipc("action", "open-with")
+        wait(lambda: status()["picker"], "app picker")
+        wait(lambda: "marker" in status()["appChoices"], "installed applications")
+        ipc("setAppSearch", "Marker")
+        wait(lambda: status()["appChoices"] == ["marker"], "filtered applications")
+        ipc("chooseApp", "marker")
+        wait(lambda: marker.exists() and marker.read_text() == str(desktop / "gamma.txt"), "application launched")
+        print("PASS: Open with launches the chosen application on the file", flush=True)
 
         (desktop / "nested.txt").write_text("nested")
         wait(lambda: "nested.txt" in names(), "nested source icon")

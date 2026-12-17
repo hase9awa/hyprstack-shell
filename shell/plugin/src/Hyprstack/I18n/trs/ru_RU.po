@@ -7952,3 +7952,7 @@ msgstr "Не удалось переместить"
 #, qt-format
 msgid "Unable to move %1"
 msgstr "Не удалось переместить %1"
+
+#: modules/background/AppPicker.qml
+msgid "Search applications"
+msgstr "Поиск приложений"
