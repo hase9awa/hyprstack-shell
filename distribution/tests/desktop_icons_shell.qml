@@ -189,6 +189,10 @@ ShellRoot {
             const index = picker.choices.findIndex(entry => entry.id === id);
             if (index >= 0) picker.choose(index);
         }
+        function launchApp(id: string): void {
+            const entry = DesktopEntries.applications.values.find(item => item.id === id);
+            if (entry) ThemeSync.launchEntry(entry);
+        }
         function dropCell(screen: string, x: real, y: real): string {
             const monitor = Hypr.monitors.values.find(item => item.name === screen);
             const v = root.view();

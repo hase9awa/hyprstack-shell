@@ -285,6 +285,15 @@ def main():
         wait(lambda: marker.exists() and marker.read_text() == str(desktop / "gamma.txt"), "application launched")
         print("PASS: Open with launches the chosen application on the file", flush=True)
 
+        # A plain launcher run carries no file argument, not the word
+        # "undefined" that a typed optional parameter would produce.
+        marker.unlink()
+        ipc("launchApp", "marker")
+        wait(lambda: marker.exists(), "launcher started the application")
+        time.sleep(.5)
+        assert marker.read_text() == "", marker.read_text()
+        print("PASS: launching an application passes no argument", flush=True)
+
         (desktop / "nested.txt").write_text("nested")
         wait(lambda: "nested.txt" in names(), "nested source icon")
         ipc("moveInto", str(desktop / "Project"), str(desktop / "nested.txt"))
