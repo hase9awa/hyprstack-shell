@@ -20,7 +20,9 @@ Variants {
         name: "background"
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: contentItem.Config.background.wallpaperEnabled ? WlrLayer.Background : WlrLayer.Bottom
-        WlrLayershell.keyboardFocus: iconsLoader.item?.wantsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Keys on the desktop itself come through the keyboard bridge; only
+        // the name editor asks this surface for focus.
+        WlrLayershell.keyboardFocus: iconsLoader.item?.editing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: contentItem.Config.background.wallpaperEnabled ? "black" : "transparent"
         surfaceFormat.opaque: false
 

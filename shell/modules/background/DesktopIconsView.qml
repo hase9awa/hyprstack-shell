@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Hyprstack
 import Hyprstack.Config
 import Hyprstack.I18n
@@ -73,13 +74,30 @@ Item {
     property point cursor: Qt.point(-1, -1)
     property string createScreen: ""
     property var createCell: [0, 0]
-    property string pasteScreen: ""
+    property var pasteScreen: ""
     property var pasteCell: [0, 0]
 
-    // Keys belong to the desktop while the pointer is on the canvas or a
-    // field is open; a window above takes the pointer, and the keys with it.
+    // Keys belong to the desktop once it was clicked and while the pointer
+    // stays on it; a window above takes the pointer, and the keys with it.
     readonly property bool hovered: canvasHover.hovered
-    readonly property bool wantsKeyboard: editing || hovered
+    property bool desktopActive: false
+    readonly property bool wantsDesktopKeys: hovered && desktopActive && !editing
+    readonly property bool wantsKeyboard: editing || wantsDesktopKeys
+
+    onHoveredChanged: {
+        if (hovered)
+            deactivate.stop();
+        else
+            deactivate.restart();
+    }
+
+    // The pointer briefly reports a leave while a synthetic click is torn
+    // down, so only a lasting leave gives the keys up.
+    Timer {
+        id: deactivate
+        interval: 300
+        onTriggered: root.desktopActive = false
+    }
 
     HoverHandler {
         id: canvasHover
@@ -747,49 +765,71 @@ Item {
         selection = [];
     }
 
-    Shortcut {
-        sequence: "Ctrl+C"
-        enabled: !root.editing
-        onActivated: root.copySelection(false)
+    function dismiss(): void {
+        if (contextMenu.expanded)
+            contextMenu.expanded = false;
+        else
+            clearSelection();
     }
-    Shortcut {
-        sequence: "Ctrl+X"
-        enabled: !root.editing
-        onActivated: root.copySelection(true)
-    }
-    Shortcut {
-        sequence: "Ctrl+V"
-        enabled: !root.editing
-        onActivated: root.pasteSelection()
-    }
-    Shortcut {
-        sequence: "Ctrl+A"
-        enabled: !root.editing
-        onActivated: root.selectAll()
-    }
-    Shortcut {
-        sequence: "Delete"
-        enabled: !root.editing && root.selection.length > 0
-        onActivated: root.trash(root.selection)
-    }
-    Shortcut {
-        sequence: "F2"
-        enabled: !root.editing && root.selection.length === 1
-        onActivated: root.startRename(root.selection[0])
-    }
-    Shortcut {
-        sequence: "Return"
-        enabled: !root.editing && root.selection.length > 0
-        onActivated: root.openEntry(root.entryFor(root.selection[0]))
-    }
-    Shortcut {
-        sequence: "Escape"
-        enabled: !root.editing
-        onActivated: {
-            if (contextMenu.expanded)
-                contextMenu.expanded = false;
-            else
-                root.clearSelection();
+
+    // Hyprland gives keyboard focus only to top layer surfaces, so desktop
+    // keys come through this input-transparent bridge. It takes them with
+    // exclusive focus while the desktop was clicked and the pointer is on it.
+    PanelWindow {
+        id: keyboardBridge
+
+        visible: root.visible
+        anchors.top: true
+        anchors.left: true
+        anchors.right: true
+        implicitHeight: 1
+        color: "transparent"
+        WlrLayershell.namespace: "hyprstack-desktop-keys"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: root.wantsDesktopKeys
+            ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        mask: Region {}
+
+        Item {
+            anchors.fill: parent
+
+            Shortcut {
+                sequence: "Ctrl+C"
+                enabled: root.selection.length > 0
+                onActivated: root.copySelection(false)
+            }
+            Shortcut {
+                sequence: "Ctrl+X"
+                enabled: root.selection.length > 0
+                onActivated: root.copySelection(true)
+            }
+            Shortcut {
+                sequence: "Ctrl+V"
+                onActivated: root.pasteSelection()
+            }
+            Shortcut {
+                sequence: "Ctrl+A"
+                onActivated: root.selectAll()
+            }
+            Shortcut {
+                sequence: "Delete"
+                enabled: root.selection.length > 0
+                onActivated: root.trash(root.selection)
+            }
+            Shortcut {
+                sequence: "F2"
+                enabled: root.selection.length === 1
+                onActivated: root.startRename(root.selection[0])
+            }
+            Shortcut {
+                sequence: "Return"
+                enabled: root.selection.length > 0
+                onActivated: root.openEntry(root.entryFor(root.selection[0]))
+            }
+            Shortcut {
+                sequence: "Escape"
+                onActivated: root.dismiss()
+            }
         }
     }
 
@@ -800,6 +840,7 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onPressed: mouse => {
+            root.desktopActive = true;
             if (mouse.button === Qt.RightButton) {
                 root.cancelEdit();
                 root.openMenu(mouse.x, mouse.y, root.pathAt(mouse.x, mouse.y));
@@ -946,6 +987,7 @@ Item {
                 drag.target: content
 
                 onClicked: mouse => {
+                    root.desktopActive = true;
                     root.cancelEdit();
                     appPicker.close();
                     if ((mouse.modifiers & Qt.ControlModifier) !== 0) {

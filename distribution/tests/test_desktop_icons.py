@@ -2,6 +2,9 @@
 """Exercise desktop icons on a disposable Wayland display and private D-Bus.
 
 Uses the same HYPRSTACK_TEST_PREFIX, _QS and _POINTER as test_filedialog.py.
+HYPRSTACK_TEST_KEYBOARD may point at a built wayland_test_keyboard helper
+(wayland-client, xkbcommon and the scanner-generated header for
+virtual-keyboard.xml); the keyboard checks are skipped without it.
 No pointer events reach the user's session.
 """
 import json
@@ -24,6 +27,7 @@ def main():
         return
     prefix = Path(os.environ["HYPRSTACK_TEST_PREFIX"])
     pointer = os.environ["HYPRSTACK_TEST_POINTER"]
+    keyboard = os.environ.get("HYPRSTACK_TEST_KEYBOARD", "")
     qs = os.environ["HYPRSTACK_TEST_QS"]
     parent = dict(os.environ)
     base = Path(tempfile.mkdtemp(prefix="hs-icons-"))
@@ -152,6 +156,9 @@ def main():
     def wl_copy(contents, mime="text/uri-list"):
         subprocess.run(["wl-copy", "--type", mime], input=contents, text=True, env=env, check=True)
         time.sleep(.3)
+    def key(combo):
+        run([keyboard, combo])
+        time.sleep(.3)
 
     focused = json.loads(subprocess.check_output(["hyprctl", "-j", "activewindow"], text=True))
     try:
@@ -199,6 +206,23 @@ def main():
         empty_click()
         wait(lambda: status()["selection"] == [], "empty area clears selection")
         print("PASS: pointer selection and deselection on the background layer", flush=True)
+
+        if keyboard:
+            # The desktop takes keys after a click and while the pointer stays
+            # on it, through the top layer bridge.
+            click("desktopIcon_alpha.txt")
+            wait(lambda: status()["selection"] == [str(desktop / "alpha.txt")], "pointer back on the icon")
+            key("ctrl+c")
+            wait(lambda: status()["clipboard"]["paths"] == [str(desktop / "alpha.txt")], "Ctrl+C copies")
+            key("ctrl+v")
+            wait(lambda: (desktop / "alpha (2).txt").exists(), "Ctrl+V pastes")
+            wait(lambda: "alpha (2).txt" in names(), "pasted shortcut icon")
+            key("ctrl+a")
+            wait(lambda: len(status()["selection"]) == status()["screens"][0]["icons"],
+                "Ctrl+A selects everything")
+            key("escape")
+            wait(lambda: status()["selection"] == [], "Escape clears the selection")
+            print("PASS: Ctrl+C, Ctrl+V, Ctrl+A and Escape reach the desktop", flush=True)
 
         ipc("menuAt", str(desktop / "alpha.txt"))
         wait(lambda: status()["menu"] and status()["menuPath"] == str(desktop / "alpha.txt"), "context menu")
