@@ -29,7 +29,7 @@ Variants {
         anchors.right: true
 
         ShellState.ComponentRef {
-            screen: win.screen
+            screen: win.modelData
             slot: "background"
             component: win
         }

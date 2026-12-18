@@ -48,7 +48,7 @@ PageBase {
 
         Loader {
             Layout.fillWidth: true
-            active: Nmcli.hasAvailableEthernet
+            active: Nmcli.hasWiredContent
             visible: active
             asynchronous: true
 
@@ -59,7 +59,7 @@ PageBase {
         }
 
         ToggleRow {
-            Layout.topMargin: Nmcli.hasAvailableEthernet ? Tokens.spacing.large : 0
+            Layout.topMargin: Nmcli.hasWiredContent ? Tokens.spacing.large : 0
             first: true
             text: Tr.tr("Wi-Fi")
             font: Tokens.font.body.medium

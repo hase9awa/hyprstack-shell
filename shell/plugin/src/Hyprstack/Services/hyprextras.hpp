@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qjsvalue.h>
 #include <qlocalsocket.h>
 #include <qobject.h>
 #include <qqmlintegration.h>
@@ -30,6 +31,7 @@ public:
     [[nodiscard]] bool clientsReady() const;
 
     Q_INVOKABLE void message(const QString& message);
+    Q_INVOKABLE void request(const QString& message, const QJSValue& callback);
     Q_INVOKABLE void batchMessage(const QStringList& messages);
     Q_INVOKABLE void applyOptions(const QVariantHash& options);
 

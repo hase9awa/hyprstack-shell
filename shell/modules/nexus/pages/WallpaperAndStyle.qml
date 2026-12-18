@@ -245,6 +245,15 @@ PageBase {
 
         ToggleRow {
             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+            objectName: "appearanceLayoutSwitching"
+            text: Tr.tr("Allow stacking mode")
+            subtext: Tr.tr("Turn off to return all windows to tiling and disable the layout shortcut.")
+            checked: Hypr.layoutSwitching
+            onToggled: Hypr.setLayoutSwitching(checked)
+        }
+
+        ToggleRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             objectName: "appearanceDesktopFrame"
             text: Tr.tr("Desktop frame in tiling mode")
             checked: Tiling.desktopFrame

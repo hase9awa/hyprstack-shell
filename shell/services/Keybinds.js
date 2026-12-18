@@ -16,16 +16,32 @@ function keyName(value) {
     return names[value] || value;
 }
 
-function fromHyprland(values, catalog = []) {
+// Keep user-defined commands separate from built-in actions with the same label.
+// Match app_identity() in config/utils/shortcuts.lua.
+function appDescription(app) {
+    return "AppShortcut: " + (app.id ? "id:" + app.id : "name:" + app.name);
+}
+
+function fromHyprland(values, catalog = [], apps = []) {
     if (!Array.isArray(values)) throw new Error("Expected a list of bindings");
     var groups = new Map();
+    const appIndexes = new Map();
+    apps.forEach((app, index) => {
+        if (app && app.name)
+            appIndexes.set(appDescription(app), index);
+    });
     function group(raw, submap, mouse) {
         var split = raw.indexOf(": ");
         var category = split >= 0 ? raw.slice(0, split) : "Custom";
         var action = split >= 0 ? raw.slice(split + 2) : raw;
-        var identity = category + "\n" + action + "\n" + submap + "\n" + mouse;
+        const appIndex = appIndexes.get(raw);
+        const identity = JSON.stringify([raw, submap, mouse]);
+        if (appIndex !== undefined) {
+            category = "Applications";
+            action = apps[appIndex].name;
+        }
         if (!groups.has(identity))
-            groups.set(identity, {category, action, submap, mouse, shortcuts: [], editable: []});
+            groups.set(identity, {category, action, appIndex, submap, mouse, shortcuts: [], editable: []});
         return groups.get(identity);
     }
     for (var bind of values) {
@@ -42,7 +58,7 @@ function fromHyprland(values, catalog = []) {
     }
     for (const binding of catalog)
         group(binding.description, "", false).editable.push(binding);
-    var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Session","Custom"];
+    var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Wallpaper","Session","Custom"];
     return Array.from(groups.values()).sort((a,b) => {
         var ai = order.indexOf(a.category), bi = order.indexOf(b.category);
         return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi)

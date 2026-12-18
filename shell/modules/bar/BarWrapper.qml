@@ -17,7 +17,7 @@ Item {
     required property bool fullscreen
     readonly property alias content: content
 
-    readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen.name)
+    readonly property bool disabled: !screen || Strings.testRegexList(Config.bar.excludedScreens, screen.name)
 
     readonly property bool atBottom: Hypr.stacking
     readonly property var activeWorkspace: Hypr.monitorFor(screen)?.activeWorkspace

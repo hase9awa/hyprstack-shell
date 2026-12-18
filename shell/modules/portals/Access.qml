@@ -26,7 +26,7 @@ Scope {
             // A prompt that has to be answered deserves a clear screen.
             Component.onCompleted: {
                 Overview.close(false);
-                WindowSwitcher.close();
+                ShellState.dismissWindowSwitcher();
                 ShellState.closeDrawers();
             }
         }

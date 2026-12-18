@@ -45,6 +45,7 @@ int main(int argc, char** argv) {
         const auto stale = '[' + mainWindow + ',' + viewer + ']';
         QByteArray current = '[' + mainWindow + ']';
         QLocalSocket* delayed = nullptr;
+        QLocalSocket* monitorQuery = nullptr;
         int requests = 0;
         const auto reply = [](QLocalSocket* socket, const QByteArray& data) {
             socket->write(data);
@@ -58,6 +59,10 @@ int main(int argc, char** argv) {
                     if (command == "j/clients") {
                         if (++requests == 1) delayed = socket;
                         else reply(socket, current);
+                    } else if (command == "j/monitors all") {
+                        monitorQuery = socket;
+                        socket->write("[{\"name\":");
+                        socket->flush();
                     } else reply(socket, command == "j/descriptions" ? "[]" : "{}");
                 });
             }
@@ -108,6 +113,22 @@ int main(int argc, char** argv) {
         js.globalObject().setProperty("clients", js.toScriptValue(extras.clients()));
         check("wrappers.filter(w => clientData(w, clients, true)).length === 0");
         check("!hasFullscreen(2, clients, true, wrappers)");
+
+        // The socket closes at the end of each response. A partial response
+        // must not finish the callback or block another request.
+        js.evaluate("var replies = [];");
+        const auto receive = js.evaluate("text => replies.push(text)");
+        extras.request("j/monitors all", receive);
+        extras.request("/repl return '{}'", receive);
+        until([&] { return monitorQuery && js.evaluate("replies.length").toInt() > 0; });
+        check("replies.length === 1 && replies[0] === '{}'");
+        reply(monitorQuery, "\"Дисплей\"}]");
+        until([&] { return js.evaluate("replies.length").toInt() > 1; });
+        check("JSON.parse(replies[1])[0].name === 'Дисплей'");
+        commands.close();
+        extras.request("j/monitors all", receive);
+        until([&] { return js.evaluate("replies.length").toInt() > 2; });
+        check("replies.length === 3 && replies[2] === ''");
         std::cout << "PASS: delayed replies, coalescing, closed viewers, fullscreen, address reuse, invalid and empty snapshots\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

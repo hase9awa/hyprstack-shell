@@ -3,7 +3,7 @@
 
 Set HYPRSTACK_TEST_PREFIX to a staged installation and HYPRSTACK_TEST_POINTER
 to the virtual-pointer helper accepting
-X Y WIDTH HEIGHT [up|down] (wayland_test_pointer.c, generated wlr protocol).
+X Y WIDTH HEIGHT [up|down|move] (wayland_test_pointer.c, generated wlr protocol).
 Requires a running Wayland session. No input is sent to the real desktop.
 """
 import json
@@ -44,6 +44,10 @@ def main():
         'hl.config({input={follow_mouse=0,resolve_binds_by_sym=true},cursor={no_warps=true}})\n')
     (prefs / "workspaces.json").write_text('{"per_monitor":true,"initialized":true,"count":10,"monitor_bases":{"WAYLAND-1":0,"PANEL-2":20}}\n')
     (prefs / "tiling.json").write_text('{"focusOnHover":false,"edgeScroll":false}\n')
+    toggle_description = "Windows: Toggle scrolling or stacking"
+    (prefs / "shell.json").write_text(json.dumps({
+        "keybinds": {toggle_description: {"SUPER + CTRL + SHIFT + M": "SUPER + CTRL + F11"}}
+    }))
     shell = base / "shell"
     shell.mkdir()
     for name in ["services", "components", "modules", "assets", "utils"]:
@@ -105,6 +109,20 @@ def main():
         wait(lambda: "Workspace test client" in ctl("-j", "clients"), "shell startup")
         wait(lambda: len(status()) and len(status()[0].get("entries") or []) == 10, "workspace delegates")
         time.sleep(1)
+        def title_state(): return json.loads(ipc("titleState"))
+        original = "Workspace test client"
+        wait(lambda: title_state().get("snapshot") == original, "initial window title")
+        initial = title_state()["count"]
+        for i in range(10):
+            title = f"{original} {i}"
+            ipc("rename", title)
+            wait(lambda: title_state().get("live") == title, "live title during rapid updates")
+        wait(lambda: title_state().get("snapshot") == title, "final window metadata")
+        assert 0 < title_state()["count"] - initial < 10, "Each title change refreshed the entire window list"
+        ipc("rename", original)
+        wait(lambda: title_state().get("live") == original, "restored window title")
+        print("PASS: live titles and coalesced window metadata during repeated renames", flush=True)
+
         def choose(number):
             target = next(w for w in status()[0]["entries"] if w["id"] == number)
             run([pointer,str(round(target["x"])),str(round(target["y"])),"1280","800"])
@@ -155,6 +173,66 @@ def main():
         wait(lambda: on_monitor("PANEL-2")["active"] == 21, "secondary wheel up")
         assert on_monitor("WAYLAND-1")["active"] == 2
         print("PASS: clicks and wheel target the panel's monitor, including empty workspaces",flush=True)
+        ctl("output", "remove", "PANEL-2")
+        wait(lambda: len(status()) == 1 and len(status()[0].get("entries") or []) == 10,
+             "primary panel survives output removal")
+        choose(3)
+        wait(lambda: status()[0]["active"] == 3, "primary panel after output removal")
+        ctl("output", "create", "headless", "PANEL-2")
+        wait(lambda: len(status()) == 2 and all(len(m.get("entries") or []) == 10 for m in status()),
+             "panels restored after reconnect")
+        assert on_monitor("WAYLAND-1")["active"] == 3
+        print("PASS: disconnecting and reconnecting an output preserves the primary panel", flush=True)
+
+        def layout_state(): return json.loads(ipc("layoutState"))
+        def layout_binds():
+            return sorted((entry["submap"], entry["key"], entry["modmask"])
+                          for entry in json.loads(ctl("-j", "binds"))
+                          if entry["description"] == toggle_description
+                          or entry["submap"] == "hyprstack-switcher")
+
+        def client_workspace():
+            return next(w["workspace"]["name"] for w in json.loads(ctl("-j", "clients")) if w["title"] == original)
+
+        bindings = layout_binds()
+        assert ("", "F11", 68) in bindings
+        assert any(submap for submap, _, _ in bindings)
+        # Named workspaces can lack a numeric ID. Switching must still gather
+        # their windows and disabling stacking must restore their origin.
+        ctl("eval", 'hl.dispatch(hl.dsp.window.move({window="title:^Workspace test client$",'
+            'workspace="name:panel-test",follow=false}))')
+        wait(lambda: client_workspace() == "panel-test", "place client on a named workspace")
+        ctl("eval", "hyprstack_layouts.toggle()")
+        wait(lambda: layout_state()["mode"] == "stacking" and layout_state()["tasks"], "stacking taskbar")
+        assert client_workspace() != "panel-test"
+
+        def preview(): return json.loads(ipc("previewState"))
+        def hover(point):
+            run([pointer, str(round(point["x"])), str(round(point["y"])), "2080", "1280", "move"])
+        wait(lambda: preview().get("task"), "task button")
+        time.sleep(.5)
+        hover(preview()["task"])
+        wait(lambda: preview().get("controls"), "hover preview")
+        time.sleep(.5)
+        card = preview()
+        assert card["above"] and card["count"] == 3, card
+        hover(card["controls"])
+        time.sleep(.5)
+        assert preview()["open"] and preview()["hovered"], preview()
+        print("PASS: three controls above the preview are reachable from the stacking taskbar", flush=True)
+        ipc("allowStacking", "false")
+        tiled = dict(mode="scrolling", switching=False, switcher=False, tasks=False, states=0)
+        wait(lambda: layout_state() == tiled and not layout_binds(), "release stacking UI and shortcuts")
+        wait(lambda: client_workspace() == "panel-test", "restore client to named workspace")
+        ctl("eval", "hyprstack_layouts.toggle()")
+        run([qs, "ipc", "-p", str(shell), "call", "--", "hypr", "toggleLayoutAll"])
+        time.sleep(.3)
+        assert ctl("repl", "return hyprstack_layouts.mode()") == "scrolling"
+        assert layout_state() == tiled
+        ipc("allowStacking", "true")
+        wait(lambda: layout_state()["switcher"] and layout_binds() == bindings, "restore original bindings")
+        assert layout_state()["mode"] == "scrolling"
+        print("PASS: tiling-only mode releases the switcher and restores shortcuts on demand", flush=True)
     finally:
         for name, command in [("status",None),("layers",["hyprctl","-j","layers"]),("monitors",["hyprctl","-j","monitors"]),("errors",["hyprctl","configerrors"])]:
             try: (base/(name+".json")).write_text(ipc("status") if command is None else run(command))

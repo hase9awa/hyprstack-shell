@@ -29,8 +29,13 @@ local function quote(value)
 end
 
 function settings.write(writer, section, values)
-    local ok = os.execute(quote(writer) .. " " .. quote(section) .. " " .. quote(json.encode(values)))
-    if not ok then
+    -- Hyprland can reap the child before Lua gets its exit status (ECHILD).
+    -- Have the child shell acknowledge the write only if the writer succeeded.
+    local command = quote(writer) .. " " .. quote(section) .. " " .. quote(json.encode(values))
+    local child = io.popen(command .. " && printf ok", "r")
+    local saved = child and child:read("*a") == "ok"
+    if child then child:close() end
+    if not saved then
         hl.exec_cmd("hyprstack shell toaster error 'Unable to save settings' error")
     end
 end

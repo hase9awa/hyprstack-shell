@@ -9,6 +9,7 @@ Item {
 
     required property Props props
     required property ScreenState screenState
+    readonly property alias scrolled: dock.scrolled
 
     ColumnLayout {
         id: layout
@@ -24,6 +25,7 @@ Item {
             color: Colours.tPalette.m3surfaceContainerLow
 
             NotifDock {
+                id: dock
                 objectName: "sidebarNotifications"
 
                 props: root.props

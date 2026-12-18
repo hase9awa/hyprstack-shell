@@ -85,6 +85,9 @@ QtObject {
                 Component {
                     SavedNetworksPage {}
                 }
+                Component {
+                    PppoeDetailPage {}
+                }
             }
         },
         Component {

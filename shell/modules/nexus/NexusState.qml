@@ -21,6 +21,7 @@ QtObject {
     property string selectedNetworkSsid
     property string selectedMonitor
     property string selectedEthernetInterface
+    property string selectedPppoeConnection
     property bool networkDetailsFromSaved
 
     signal close

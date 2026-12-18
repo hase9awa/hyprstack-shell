@@ -4,6 +4,7 @@
 
 #include "settings/objectnode.hpp"
 #include "common.hpp"
+#include "enums.hpp"
 
 namespace hyprstack::config {
 
@@ -46,6 +47,17 @@ class BackgroundVisualiser : public settings::ObjectNode {
     CONFIG_PROPERTY(qreal, spacing, 1)
 };
 
+// Global because there is one wallpaper for the whole session, whichever
+// screen the user changes it from.
+class WallpaperAutoChange : public settings::ObjectNode {
+    CONFIG_NODE(WallpaperAutoChange, settings::ObjectNode)
+
+    CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
+    CONFIG_GLOBAL_ENUM_PROPERTY(WallpaperOrder, order, WallpaperOrder::Random)
+    // Milliseconds between changes, shared by both orders.
+    CONFIG_GLOBAL_PROPERTY(int, interval, 900000)
+};
+
 class BackgroundConfig : public settings::ObjectNode {
     CONFIG_NODE(BackgroundConfig, settings::ObjectNode)
 
@@ -53,6 +65,7 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, wallpaperEnabled, true)
     CONFIG_SUBOBJECT(DesktopClock, desktopClock)
     CONFIG_SUBOBJECT(BackgroundVisualiser, visualiser)
+    CONFIG_SUBOBJECT(WallpaperAutoChange, autoChange)
 };
 
 } // namespace hyprstack::config

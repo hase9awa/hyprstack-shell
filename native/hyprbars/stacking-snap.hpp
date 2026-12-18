@@ -33,7 +33,14 @@ static CHyprColor parseColour(const std::string& text) {
 
 class Preview {
   public:
-    Preview() {
+    void setEnabled(bool enabled) {
+        if (enabled == bool(m_render)) return;
+        if (!enabled) {
+            m_render.reset();
+            clear();
+            m_choices.shrink_to_fit();
+            return;
+        }
         m_render = Event::bus()->m_events.render.stage.listen([this](Event::SRenderStageEvent event) {
             const auto stage = event.stage;
             if (stage == RENDER_POST_WINDOWS) render();

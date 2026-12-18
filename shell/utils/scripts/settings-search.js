@@ -502,6 +502,16 @@ var catalogue = [
   },
   {
     "page": 0,
+    "subpages": [1],
+    "path": ["Wallpaper & style", "Wallpapers"],
+    "label": "Change wallpaper automatically",
+    "context": "",
+    "target": "wallpaperAutoChange",
+    "match": "Change wallpaper automatically",
+    "keywords": "random sequential interval автоматическая смена обоев обои интервал случайно по порядку"
+  },
+  {
+    "page": 0,
     "subpages": [
       3
     ],
@@ -583,6 +593,16 @@ var catalogue = [
     "target": "",
     "match": "",
     "keywords": ""
+  },
+  {
+    "page": 2,
+    "subpages": [],
+    "path": ["Network"],
+    "label": "Add PPPoE connection",
+    "context": "",
+    "target": "addPppoeConnection",
+    "match": "Add PPPoE connection",
+    "keywords": "ethernet dsl pppoe mtu проводное подключение провайдер"
   },
   {
     "page": 2,
@@ -2923,6 +2943,18 @@ var catalogue = [
     "keywords": ""
   },
   {
+    "page": 9,
+    "subpages": [],
+    "path": [
+      "Keyboard shortcuts"
+    ],
+    "label": "Add application",
+    "context": "",
+    "target": "",
+    "match": "Add application",
+    "keywords": "shortcut keybind launch command arguments приложение сочетание клавиш запуска команда аргументы добавить"
+  },
+  {
     "page": 10,
     "subpages": [],
     "path": [
@@ -3290,6 +3322,18 @@ var catalogue = [
     "target": "",
     "match": "Motion blur",
     "keywords": "motion blur размытие движения"
+  },
+  {
+    "page": 11,
+    "subpages": [],
+    "path": [
+      "Game mode"
+    ],
+    "label": "Wallpaper change",
+    "context": "",
+    "target": "",
+    "match": "Wallpaper change",
+    "keywords": "wallpaper change обои смена автосмена"
   },
   {
     "page": 11,

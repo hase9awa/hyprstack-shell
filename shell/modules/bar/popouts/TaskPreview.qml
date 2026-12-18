@@ -48,7 +48,47 @@ Item {
                     width: 250 * Tokens.scale
                     spacing: Tokens.spacing.small
 
+                    Item {
+                        width: card.width
+                        height: Math.max(title.implicitHeight, controls.implicitHeight)
+
+                        StyledText {
+                            id: title
+                            anchors.left: parent.left
+                            anchors.right: controls.left
+                            anchors.rightMargin: Tokens.spacing.small
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: card.modelData?.title ?? ""
+                            textFormat: Text.PlainText
+                            maximumLineCount: 1
+                            elide: Text.ElideRight
+                            font: Tokens.font.body.small
+                        }
+
+                        Row {
+                            id: controls
+                            objectName: "taskPreviewControls"
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4 * Tokens.scale
+                            WindowButton {
+                                icon: card.minimized ? "open_in_full" : "minimize"
+                                onClicked: root.act(card.minimized ? "restore" : "minimize", card.modelData)
+                            }
+                            WindowButton {
+                                icon: Hypr.isMaximized(card.modelData) ? "filter_none" : "crop_square"
+                                onClicked: root.act("maximize", card.modelData)
+                            }
+                            WindowButton {
+                                icon: "close"
+                                danger: true
+                                onClicked: root.act("close", card.modelData)
+                            }
+                        }
+                    }
+
                     StyledClippingRect {
+                        objectName: "taskPreviewImage"
                         width: 250 * Tokens.scale
                         height: 140 * Tokens.scale
                         radius: Tokens.rounding.medium
@@ -78,30 +118,6 @@ Item {
                             onClicked: root.act("activate", card.modelData)
                         }
                     }
-
-                    StyledText {
-                        width: parent.width
-                        text: card.modelData?.title ?? ""
-                        elide: Text.ElideRight
-                        font: Tokens.font.body.small
-                    }
-
-                    Row {
-                        spacing: 4 * Tokens.scale
-                        WindowButton {
-                            icon: card.minimized ? "open_in_full" : "minimize"
-                            onClicked: root.act(card.minimized ? "restore" : "minimize", card.modelData)
-                        }
-                        WindowButton {
-                            icon: Hypr.isMaximized(card.modelData) ? "filter_none" : "crop_square"
-                            onClicked: root.act("maximize", card.modelData)
-                        }
-                        WindowButton {
-                            icon: "close"
-                            danger: true
-                            onClicked: root.act("close", card.modelData)
-                        }
-                    }
                 }
             }
         }
@@ -109,12 +125,13 @@ Item {
 
     component WindowButton: Rectangle {
         required property string icon
+        readonly property bool hovered: mouse.containsMouse
         property bool danger
         signal clicked
         width: 38 * Tokens.scale
         height: 30 * Tokens.scale
         radius: Tokens.rounding.small
-        color: mouse.containsMouse ? Colours.palette.m3surfaceContainerHighest : "transparent"
+        color: hovered ? Colours.palette.m3surfaceContainerHighest : "transparent"
         Behavior on color { CAnim {} }
 
         MaterialIcon {

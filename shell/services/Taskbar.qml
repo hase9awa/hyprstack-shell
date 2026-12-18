@@ -1,10 +1,8 @@
-pragma Singleton
-
 import QtQuick
 import Quickshell
 import qs.utils
 
-Singleton {
+Scope {
     id: root
 
     property var pinned: []

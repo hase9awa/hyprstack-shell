@@ -16,7 +16,7 @@
     ]
   },
   "services": { "smartScheme": false, "weatherEnabled": false, "weatherLocation": "", "weatherProvider": "open-meteo" },
-  "background": { "wallpaperEnabled": true, "visualiser": { "enabled": false } },
+  "background": { "wallpaperEnabled": true, "autoChange": { "enabled": false, "order": "Random", "interval": 900000 }, "visualiser": { "enabled": false } },
   "dashboard": { "resourceUpdateInterval": 2000, "showWeather": false },
   "preferences": {
     "layouts": { "mode": "scrolling" },

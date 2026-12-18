@@ -22,6 +22,17 @@ test("the live catalogue keeps disabled actions editable and personal binds read
     assert.equal(personal.shortcuts[0], "Super + Ctrl + Y");
 });
 
+test("application shortcuts carry the settings index of their group", () => {
+    const apps = [{name: "Firefox"}, {name: "Notes"}];
+    const groups = bindings.fromHyprland([
+        {description: "AppShortcut: name:Firefox", key: "B", modmask: 64},
+        {description: "Applications: Open terminal", key: "Return", modmask: 64},
+    ], [], apps);
+    assert.equal(groups.find(g => g.action === "Firefox").appIndex, 0);
+    assert.equal(groups.find(g => g.action === "Notes"), undefined);
+    assert.equal(groups.find(g => g.action === "Open terminal").appIndex, undefined);
+});
+
 test("capture distinguishes sided modifiers and preserves non-Latin physical keys", () => {
     const Qt = bindings.Qt = { Key_Meta: 1000, MetaModifier: 64, Key_Alt: 1001, AltModifier: 8,
         Key_A: 65, Key_Z: 90, Key_0: 48, Key_9: 57, Key_F1: 2000, Key_F35: 2034 };
@@ -43,4 +54,15 @@ test("conflicts respect owned handles, scan codes and active submaps", () => {
     assert.equal(bindings.conflict("SUPER + CTRL + Y", 29, launcher, [shared]), shared);
     const switcher = {...custom, submap: "hyprstack-switcher", key: "Escape"};
     assert.equal(bindings.conflict("Escape", 0, {description: "Windows: Next window"}, [switcher]), switcher);
+});
+
+test("an app named Open terminal cannot own the built-in shortcut", () => {
+    const app = {id: "kitty.desktop", name: "Open terminal"};
+    const builtin = {description: "Applications: Open terminal", default: "SUPER + Return"};
+    const added = {description: "AppShortcut: id:kitty.desktop", default: "SUPER + T"};
+    const groups = bindings.fromHyprland([], [builtin, added], [app]);
+    assert.equal(groups.length, 2);
+    assert.equal(groups.find(g => g.editable[0] === builtin).appIndex, undefined);
+    assert.equal(groups.find(g => g.editable[0] === added).appIndex, 0);
+    assert.equal(bindings.appDescription({...app, name: "Renamed"}), added.description);
 });

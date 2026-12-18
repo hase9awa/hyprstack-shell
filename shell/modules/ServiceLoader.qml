@@ -19,7 +19,6 @@ Scope {
         Notifs;
         Updates;
         Players;
-        WindowSwitcher;
         Brightness;
         Weather;
         ThemeSync.requestSync();

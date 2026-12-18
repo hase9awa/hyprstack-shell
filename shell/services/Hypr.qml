@@ -47,10 +47,11 @@ Singleton {
     readonly property alias devices: extras.devices
 
     property string lastSpecialWorkspace: ""
+    property bool layoutSwitching: false
     property string layoutMode: "scrolling"
     readonly property bool stacking: layoutMode === "stacking"
     property real stackingProgress: stacking ? 1 : 0
-    property var windowStates: ({})
+    readonly property var windowStates: stackingState.item?.windows ?? ({})
     property bool perMonitorWorkspaces: false
     property int workspaceCount: 10
     property var workspaceBases: ({})
@@ -230,6 +231,7 @@ Singleton {
     }
 
     function refreshToplevels(): void {
+        titleMetadataRefresh.stop();
         extras.refreshClients();
         Hyprland.refreshToplevels();
         // Quickshell drops refresh requests while its previous query is in flight.
@@ -244,16 +246,45 @@ Singleton {
         onTriggered: Hyprland.refreshToplevels()
     }
 
-    onUsingLuaChanged: reloadDynamicConfs()
+    // Quickshell updates .title directly from windowtitlev2. Reconcile the
+    // remaining metadata at most once per second during a stream of titles.
+    // Don't restart this timer on every title or a continuous stream starves it.
+    Timer {
+        id: titleMetadataRefresh
+        interval: 1000
+        onTriggered: {
+            extras.refreshClients();
+            Hyprland.refreshToplevels();
+        }
+    }
+
+    property string lastFocusAddress: ""
+
+    onUsingLuaChanged: {
+        reloadDynamicConfs();
+        applyLayoutSwitching();
+    }
     Component.onCompleted: reloadDynamicConfs()
 
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
             const n = event.name;
+            // A title change on the focused window also emits activewindow.
+            // Keep real focus changes immediate, including a change to no focus.
+            if (n === "activewindowv2") {
+                if (root.lastFocusAddress !== event.data) {
+                    root.lastFocusAddress = event.data;
+                    root.refreshToplevels();
+                }
+                return;
+            }
             if (n.endsWith("v2"))
                 return;
 
-            if (n === "configreloaded") {
+            if (n === "windowtitle" || n === "activewindow") {
+                if (!titleMetadataRefresh.running)
+                    titleMetadataRefresh.start();
+            } else if (n === "configreloaded") {
                 root.configReloaded();
                 root.reloadDynamicConfs();
                 Hyprland.refreshWorkspaces();
@@ -289,19 +320,42 @@ Singleton {
         target: root.focusedMonitor
     }
 
-    FileView {
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hyprstack-layouts-${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}.json`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.windowStates = JSON.parse(text()).windows ?? {}
+    Loader {
+        id: stackingState
+        active: root.stacking
+        sourceComponent: FileView {
+            property var windows: ({})
+            path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hyprstack-layouts-${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}.json`
+            watchChanges: true
+            printErrors: false
+            onFileChanged: reload()
+            onLoaded: windows = JSON.parse(text()).windows ?? {}
+        }
+    }
+
+    function setLayoutSwitching(enabled: bool): void {
+        if (!layoutPrefs.completed || enabled === layoutSwitching)
+            return;
+        const state = JSON.parse(layoutPrefs.text());
+        state.switching = enabled;
+        state.mode = "scrolling";
+        layoutPrefs.setText(JSON.stringify(state));
+    }
+
+    function applyLayoutSwitching(): void {
+        if (usingLua && layoutPrefs?.content)
+            extras.message(`eval if hyprstack_layouts and hyprstack_layouts.set_switching then hyprstack_layouts.set_switching(${layoutSwitching}) end`);
     }
 
     PreferenceFile {
+        id: layoutPrefs
         section: "layouts"
         onLoaded: {
             const state = JSON.parse(text());
-            root.layoutMode = (state.mode ?? state.default_mode) === "stacking" ? "stacking" : "scrolling";
+            const enabled = state.switching !== false;
+            root.layoutMode = enabled && (state.mode ?? state.default_mode) === "stacking" ? "stacking" : "scrolling";
+            root.layoutSwitching = enabled;
+            root.applyLayoutSwitching();
         }
     }
 
@@ -337,7 +391,8 @@ Singleton {
         }
 
         function toggleLayoutAll(): void {
-            extras.message("eval hyprstack_layouts.toggle()");
+            if (root.layoutSwitching)
+                extras.message("eval hyprstack_layouts.toggle()");
         }
 
         target: "hypr"

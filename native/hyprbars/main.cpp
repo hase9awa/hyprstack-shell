@@ -354,6 +354,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "motion_preset", ::motionPresetLua);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "clear_focus", ::clearFocusLua);
         HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "task_focused", ::taskFocusedLua);
+        HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "sync_layout", ::syncLayoutLua);
     static auto superKey = Event::bus()->m_events.input.keyboard.key.listen([](IKeyboard::SKeyEvent event, Event::SCallbackInfo&) {
         if (event.state == WL_KEYBOARD_KEY_STATE_PRESSED) {
             if (event.keycode == 125 || event.keycode == 126) superUsed = !superPressedKeys.empty();
@@ -372,6 +373,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     stackingInput = makeUnique<CStackingInput>();
     HyprstackSnap::install(PHANDLE); // HYPRSTACK_SNAP_ZONES
+    stackingInput->syncMode();
     HyprstackAutoscroll::install(PHANDLE);
     HyprstackTilingHover::install(PHANDLE);
     HyprstackHoverFocus::install(PHANDLE);

@@ -77,7 +77,8 @@ Item {
 
     function checkPopout(x: real): void {
         trayGap.stop();
-        if (tasks.visible && tasks.contains(mapToItem(tasks, x, height / 2))) {
+        const tasks = taskList.itemAt(0);
+        if (tasks?.visible && tasks.contains(mapToItem(tasks, x, height / 2))) {
             closeTray();
             return;
         }
@@ -284,17 +285,21 @@ Item {
         }
     }
 
-    Tasks {
-        id: tasks
-        objectName: "taskbarTasks"
-        // Centred while it fits; on narrow screens it moves into the free space
-        // instead of reserving the wider side on both sides.
-        anchors.verticalCenter: parent.verticalCenter
-        x: root.centeredX(width)
-        screen: root.screen
-        popouts: root.popouts
-        maxWidth: root.taskbarWidth
-        visible: showTasks && maxWidth >= 40 * Tokens.scale + Tokens.padding.extraSmall * 2 && groups.length > 0
+    Repeater {
+        id: taskList
+        model: Hypr.stacking && root.Config.bar.showTasks ? 1 : 0
+
+        delegate: Tasks {
+            objectName: "taskbarTasks"
+            // Centred while it fits; on narrow screens it moves into the free space
+            // instead of reserving the wider side on both sides.
+            anchors.verticalCenter: root.verticalCenter
+            x: root.centeredX(width)
+            screen: root.screen
+            popouts: root.popouts
+            maxWidth: root.taskbarWidth
+            visible: showTasks && maxWidth >= 40 * Tokens.scale + Tokens.padding.extraSmall * 2 && groups.length > 0
+        }
     }
 
     component EntryWrapper: Item {

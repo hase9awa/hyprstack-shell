@@ -8,6 +8,7 @@ import Hyprstack.Config
 import Hyprstack.I18n
 import qs.modules.nexus.common
 import qs.components.controls
+import qs.services
 
 PageBase {
     id: root
@@ -136,6 +137,7 @@ PageBase {
             last: true
             objectName: "taskbarElement_tasks"
             text: Tr.tr("Applications in stacking mode")
+            disabled: !Hypr.layoutSwitching
             checked: root.targetConfig.bar.showTasks
             onToggled: root.targetConfig.bar.showTasks = checked
         }

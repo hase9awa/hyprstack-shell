@@ -85,10 +85,10 @@ def image_seed(path):
         return tuple(quantized.getpalette()[dominant * 3:dominant * 3 + 3])
 
 
-def dynamic_scheme(path, mode=None, variant="tonalspot"):
+def dynamic_scheme(path, mode=None, variant="tonalspot", seed=None):
     if path is None:
         raise ValueError(_("Wallpaper does not exist"))
-    seed = image_seed(path)
+    seed = image_seed(path) if seed is None else seed
     hue, lightness, saturation = colorsys.rgb_to_hls(*(c / 255 for c in seed))
     mode = mode or ("light" if lightness > .6 else "dark")
     if mode not in themes.MODES or variant not in VARIANTS:
@@ -170,12 +170,12 @@ def wallpaper_command(args):
         return
     if not path.is_file():
         raise ValueError(_("Wallpaper does not exist"))
-    # Decode first so a bad file cannot replace the last working wallpaper.
+    # Decode first so a bad file cannot replace the last working wallpaper,
+    # and hand the seed to the dynamic scheme instead of decoding twice.
     seed = image_seed(path)
-    del seed
     if current.get("name") == "dynamic":
         themes.save_current(dynamic_scheme(path, current.get("mode", "dark") if args.no_smart else None,
-                                           current.get("variant", "tonalspot")))
+                                           current.get("variant", "tonalspot"), seed))
     directory = STATE / "wallpaper"
     directory.mkdir(parents=True, exist_ok=True)
     themes.atomic_json(directory / "metadata.json", {"path": str(path)})

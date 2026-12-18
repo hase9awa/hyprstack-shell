@@ -19,6 +19,7 @@ StyledClippingRect {
     required property ShellScreen screen
     required property real maxWidth
     required property BarPopouts.Wrapper popouts
+    Taskbar { id: taskbar }
     readonly property alias buttons: taskRepeater
     readonly property bool showTasks: Hypr.stacking && Config.bar.showTasks
     readonly property var entriesByClass: {
@@ -78,7 +79,7 @@ StyledClippingRect {
     function finishDrag(): void {
         const key = draggedKey, target = dropKey, after = dropAfter;
         draggedKey = dropKey = "";
-        Qt.callLater(() => Taskbar.move(key, target, after, groups.map(g => g.key)));
+        Qt.callLater(() => taskbar.move(key, target, after, groups.map(g => g.key)));
     }
 
     // The bar and its ancestors slide using x/y. Track their positions so a
@@ -140,6 +141,12 @@ StyledClippingRect {
             Hypr.setTaskTargets(screen.name, []);
         }
     }
+    Component.onDestruction: {
+        if (popupTask)
+            closePopup();
+        if (lastTargets && screen)
+            Hypr.setTaskTargets(screen.name, []);
+    }
     onGroupsChanged: scheduleReport()
     onTargetOriginChanged: scheduleReport()
     onButtonHeightChanged: scheduleReport()
@@ -159,13 +166,13 @@ StyledClippingRect {
                 groups.set(key, { app: app, key: key, entry: entry, windows: [] });
             groups.get(key).windows.push(window);
         }
-        for (const key of Taskbar.pinned) {
+        for (const key of taskbar.pinned) {
             if (groups.has(key)) continue;
             const entry = DesktopEntries.byId(key) ?? lookup(key);
             if (entry) groups.set(key, { app: key, key: key, entry: entry, windows: [] });
         }
         return Array.from(groups.values()).sort((a, b) => {
-            const ai = Taskbar.order.indexOf(a.key), bi = Taskbar.order.indexOf(b.key);
+            const ai = taskbar.order.indexOf(a.key), bi = taskbar.order.indexOf(b.key);
             return (ai < 0 ? 100000 : ai) - (bi < 0 ? 100000 : bi);
         });
     }
@@ -256,6 +263,7 @@ StyledClippingRect {
 
                 delegate: Item {
                     id: task
+                    objectName: windows.length ? "taskWithWindows" : ""
 
                     required property string modelData
                     onXChanged: root.scheduleReport()
@@ -266,7 +274,7 @@ StyledClippingRect {
                     readonly property bool minimizing: windows.some(w => Hypr.windowState(w).minimized?.animating)
                     readonly property bool emphasized: root.selectionButton === task
                     readonly property bool allMinimized: windows.length > 0 && windows.every(w => Hypr.isMinimized(w))
-                    readonly property bool pinned: !!group && Taskbar.pinned.includes(group.key)
+                    readonly property bool pinned: !!group && taskbar.pinned.includes(group.key)
                     readonly property var entry: group?.entry
                     readonly property string iconSource: entry?.icon ? Quickshell.iconPath(entry.icon, true) : ""
                     property bool popupOpen
@@ -551,7 +559,7 @@ StyledClippingRect {
                                     text: task.pinned ? Tr.tr("Unpin from taskbar") : Tr.tr("Pin to taskbar")
                                     onClicked: {
                                         root.closePopup();
-                                        Taskbar.togglePin(task.group.key);
+                                        taskbar.togglePin(task.group.key);
                                     }
                                 }
 

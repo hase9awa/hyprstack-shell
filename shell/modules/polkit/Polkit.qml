@@ -39,7 +39,7 @@ Scope {
                     agentScope.requestScreen = Quickshell.screens.find(s => s.name === Hypr.focusedMonitor?.name)
                         ?? Quickshell.screens[0];
                     Overview.close(false);
-                    WindowSwitcher.close();
+                    ShellState.dismissWindowSwitcher();
                     ShellState.closeDrawers();
                 }
             }

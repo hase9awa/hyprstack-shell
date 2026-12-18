@@ -90,6 +90,30 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
     PMONITOR->m_scheduledRecalc = true;
 
     syncNativePolicy();
+    syncTitlebar();
+}
+
+void CHyprBar::syncTitlebar() {
+    // Keep the tiled maximize policy, but no per-window titlebar events,
+    // textures or colour animation while only the scrolling layout is in use.
+    if (!g_pGlobalState->config.enabled->value()) {
+        m_pBackendStateCallback.reset();
+        m_pMouseButtonCallback.reset();
+        m_pTouchDownCallback.reset();
+        m_pTouchUpCallback.reset();
+        m_pTouchMoveCallback.reset();
+        m_pMouseMoveCallback.reset();
+        m_cRealBarColor.reset();
+        m_pTextTex.reset();
+        m_szLastTitle.clear();
+        m_hoveredButton.reset();
+        m_bDraggingThis = m_bTouchEv = m_bDragPending = m_bCancelledDown = false;
+        m_touchId = 0;
+        return;
+    }
+
+    const auto pWindow = m_pWindow.lock();
+    if (!pWindow || m_pBackendStateCallback) return;
 
     m_pBackendStateCallback = pWindow->backend().m_events.stateRequest.listen([this](const Desktop::View::SBackendStateRequest& request) {
         const auto window = m_pWindow.lock();
@@ -521,6 +545,7 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const floa
 
     if (m_bLastEnabledState != ENABLED) {
         m_bLastEnabledState = ENABLED;
+        syncTitlebar();
         g_pDecorationPositioner->repositionDeco(this);
     }
 
@@ -539,6 +564,7 @@ void CHyprBar::draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, const floa
 extern bool hyprstackOverviewRendering();
 
 void CHyprBar::renderPass(PHLMONITOR pMonitor, const float& a) {
+    if (!m_cRealBarColor) return;
     const auto  PWINDOW = m_pWindow.lock();
 
     static auto PENABLEBLURGLOBAL = CConfigValue<Config::BOOL>("decoration:blur:enabled");
@@ -711,6 +737,7 @@ void CHyprBar::syncNativePolicy() {
 
 void CHyprBar::onConfigReloaded() {
     syncNativePolicy();
+    syncTitlebar();
     m_bLastEnabledState = g_pGlobalState->config.enabled->value();
     m_iLastHeight = g_pGlobalState->config.barHeight->value();
     m_bTitleColorChanged = true;

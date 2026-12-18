@@ -313,7 +313,10 @@ Singleton {
     Timer {
         id: cacheCleanup
         interval: 10000
-        onTriggered: if (!prune.running) prune.running = true
+        onTriggered: {
+            if (!prune.running && CUtils.isDirectory(Paths.notifimagecache))
+                prune.running = true;
+        }
     }
 
     Process {

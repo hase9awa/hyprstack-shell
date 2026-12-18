@@ -9,6 +9,7 @@ local descriptions = {
     kbShowSidebar = "Shell: Open notification centre",
     kbClearNotifs = "Shell: Clear notifications",
     kbShowPanels = "Shell: Show or hide panels",
+    kbWallpaperNext = "Wallpaper: Next wallpaper",
     kbLock = "Session: Lock screen",
     kbRestoreLock = "Session: Restore lock screen",
     kbPrevWs = "Workspaces: Previous workspace",
@@ -133,6 +134,7 @@ bind_variable("kbSession", hl.dsp.global("hyprstack:session"))
 bind_variable("kbShowSidebar", hl.dsp.global("hyprstack:sidebar"))
 bind_variable("kbClearNotifs", hl.dsp.global("hyprstack:clearNotifs"), locked)
 bind_variable("kbShowPanels", hl.dsp.global("hyprstack:showall"))
+bind_variable("kbWallpaperNext", hl.dsp.global("hyprstack:wallpaperNext"))
 bind_variable("kbLock", hl.dsp.global("hyprstack:lock"))
 
 -- Restore lock

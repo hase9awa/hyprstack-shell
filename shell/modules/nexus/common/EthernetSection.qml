@@ -32,6 +32,8 @@ ColumnLayout {
                 Nmcli.getEthernetDataUsage(Nmcli.activeEthernet.iface, () => {});
                 Nmcli.getEthernetSpeed(Nmcli.activeEthernet.iface);
             }
+            if (Nmcli.activePppoeTunnelInterface.length > 0)
+                Nmcli.getPppoeDeviceDetails(Nmcli.activePppoeTunnelInterface, () => {});
         }
     }
 
@@ -79,8 +81,6 @@ ColumnLayout {
     }
 
     Repeater {
-        id: ethRepeater
-
         model: ScriptModel {
             values: Nmcli.ethernetDevices.filter(d => d.state !== "unavailable")
         }
@@ -89,15 +89,20 @@ ColumnLayout {
             id: ethRow
 
             required property Nmcli.EthernetDevice modelData
-            required property int index
 
             readonly property bool isConnected: modelData.connected
+            // The device row describes the NIC; PPPoE profiles activating on
+            // it are listed in their own section.
+            readonly property string connectionName: {
+                const name = ethRow.modelData.connection;
+                return name && Nmcli.pppoeConnections.indexOf(name) < 0 ? name : "";
+            }
             // IP/MAC/DNS come from the parsed device details, not the basic
             // device list (which leaves those fields blank).
             readonly property var details: ethRow.isConnected ? Nmcli.ethernetDeviceDetails : null
 
             Layout.fillWidth: true
-            last: index === ethRepeater.count - 1
+            last: false
             implicitHeight: ethLayout.implicitHeight + Tokens.padding.medium * 2
 
             // Tap opens the detail page for this interface.
@@ -142,7 +147,7 @@ ColumnLayout {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: ethRow.modelData.connection || ethRow.modelData.iface || Tr.tr("Wired connection")
+                        text: ethRow.connectionName || ethRow.modelData.iface || Tr.tr("Wired connection")
                         font: Tokens.font.body.medium
                         elide: Text.ElideRight
                         animate: true
@@ -166,19 +171,6 @@ ColumnLayout {
                     implicitWidth: ethRow.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowEthDetailWidth ? ethDetailRow.implicitWidth : 0
                     implicitHeight: ethDetailRow.implicitHeight
 
-                    onVisibleChanged: {
-                        if (visible) {
-                            ethIpAddr.value = ethRow.details?.ipAddress ?? "";
-                            ethDns.value = ethRow.details?.dns[0] ?? "";
-                        }
-                    }
-                    Component.onCompleted: {
-                        if (visible) {
-                            ethIpAddr.value = ethRow.details?.ipAddress ?? "";
-                            ethDns.value = ethRow.details?.dns[0] ?? "";
-                        }
-                    }
-
                     Behavior on opacity {
                         Anim {
                             type: Anim.DefaultEffects
@@ -192,15 +184,13 @@ ColumnLayout {
                         spacing: Tokens.spacing.large
 
                         EthDetail {
-                            id: ethIpAddr
-
                             label: Tr.tr("Local IP Address")
+                            value: ethRow.details?.ipAddress ?? ""
                         }
 
                         EthDetail {
-                            id: ethDns
-
                             label: Tr.tr("Primary DNS")
+                            value: ethRow.details?.dns[0] ?? ""
                         }
                     }
                 }
@@ -209,6 +199,7 @@ ColumnLayout {
                 IconButton {
                     type: IconButton.Tonal
                     isToggle: true
+                    optimisticToggle: false
                     isRound: true
                     checked: ethRow.isConnected
                     icon: ethRow.isConnected ? "link_off" : "link"
@@ -226,6 +217,144 @@ ColumnLayout {
                     fontStyle: Tokens.font.icon.small
                 }
             }
+        }
+    }
+
+    // ---- PPPoE profiles --------------------------------------------------
+    Repeater {
+        model: ScriptModel {
+            values: [...Nmcli.pppoeConnections]
+        }
+
+        delegate: ConnectedRect {
+            id: pppoeRow
+
+            required property string modelData
+
+            readonly property bool isConnected: Nmcli.pppoeConnected(modelData)
+
+            Layout.fillWidth: true
+            last: false
+            implicitHeight: pppoeLayout.implicitHeight + Tokens.padding.medium * 2
+
+            // Tap opens the editor for this profile.
+            StateLayer {
+                onClicked: {
+                    root.nState.selectedPppoeConnection = pppoeRow.modelData;
+                    root.nState.openSubPage(7);
+                }
+            }
+
+            RowLayout {
+                id: pppoeLayout
+
+                anchors.fill: parent
+                anchors.margins: Tokens.padding.medium
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.medium
+                spacing: Tokens.spacing.medium
+
+                StyledRect {
+                    implicitWidth: implicitHeight
+                    implicitHeight: pppoeIcon.implicitHeight + Tokens.padding.small * 2
+                    radius: Tokens.rounding.full
+                    color: pppoeRow.isConnected ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHighest
+
+                    MaterialIcon {
+                        id: pppoeIcon
+
+                        anchors.centerIn: parent
+                        text: "router"
+                        fill: pppoeRow.isConnected ? 1 : 0
+                        color: pppoeRow.isConnected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                        fontStyle: Tokens.font.icon.medium
+                        animate: true
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: pppoeRow.modelData
+                        font: Tokens.font.body.medium
+                        elide: Text.ElideRight
+                        animate: true
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: pppoeRow.isConnected ? (Nmcli.activePppoeInterface || Tr.trCtx("Connected", "ethernet link state")) : "PPPoE"
+                        color: pppoeRow.isConnected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.label.small
+                        elide: Text.ElideRight
+                        animate: true
+                    }
+                }
+
+                Item {
+                    Layout.rightMargin: Tokens.spacing.small
+                    readonly property bool showDetails: pppoeRow.isConnected && root?.cappedWidth > Tokens.sizes.nexus.networkShowEthDetailWidth
+                    opacity: showDetails ? 1 : 0
+                    visible: opacity > 0
+
+                    implicitWidth: showDetails ? pppoeDetailRow.implicitWidth : 0
+                    implicitHeight: pppoeDetailRow.implicitHeight
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+
+                    RowLayout {
+                        id: pppoeDetailRow
+
+                        anchors.right: parent.right
+                        spacing: Tokens.spacing.large
+
+                        EthDetail {
+                            label: Tr.tr("MTU")
+                            value: Nmcli.pppoeDeviceDetails?.mtu ?? ""
+                        }
+                    }
+                }
+
+                IconButton {
+                    type: IconButton.Tonal
+                    isToggle: true
+                    optimisticToggle: false
+                    isRound: true
+                    checked: pppoeRow.isConnected
+                    icon: pppoeRow.isConnected ? "link_off" : "link"
+                    onClicked: {
+                        if (pppoeRow.isConnected)
+                            Nmcli.disconnectPppoe(pppoeRow.modelData);
+                        else
+                            Nmcli.connectPppoe(pppoeRow.modelData);
+                    }
+                }
+
+                MaterialIcon {
+                    text: "chevron_right"
+                    color: Colours.palette.m3onSurfaceVariant
+                    fontStyle: Tokens.font.icon.small
+                }
+            }
+        }
+    }
+
+    RowButton {
+        last: true
+        icon: "add"
+        objectName: "addPppoeConnection"
+        text: Tr.tr("Add PPPoE connection")
+        disabled: Nmcli.ethernetDevices.length === 0
+        onClicked: {
+            root.nState.selectedPppoeConnection = "";
+            root.nState.openSubPage(7);
         }
     }
 

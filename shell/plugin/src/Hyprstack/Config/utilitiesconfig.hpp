@@ -25,6 +25,8 @@ class UtilitiesToasts : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, kbLayoutChanged, true)
     CONFIG_PROPERTY(bool, kbLimit, true)
     CONFIG_PROPERTY(bool, vpnChanged, true)
+    CONFIG_PROPERTY(bool, networkChanged, true)
+    CONFIG_PROPERTY(bool, networkProgress, true)
     CONFIG_PROPERTY(bool, nowPlaying, false)
 };
 
@@ -74,12 +76,30 @@ class UtilitiesGameMode : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, rounding, true)
     CONFIG_PROPERTY(bool, wobble, true)
     CONFIG_PROPERTY(bool, motionBlur, true)
+    CONFIG_PROPERTY(bool, wallpaper, true)
     CONFIG_PROPERTY(bool, tearing, true)
 
     // Auto-enable rules
     CONFIG_PROPERTY(bool, autoFullscreen, false)
     CONFIG_PROPERTY(bool, autoToast, false)
     CONFIG_LIST(UtilitiesGameModeRuleList, rules, {})
+};
+
+class UtilitiesPppoeProfile : public settings::ObjectNode {
+    CONFIG_NODE(UtilitiesPppoeProfile, settings::ObjectNode)
+
+    CONFIG_PROPERTY(QString, name, {})
+    CONFIG_PROPERTY(bool, reconnect, true)
+    CONFIG_PROPERTY(int, reconnectAttempts, 3)
+    CONFIG_PROPERTY(int, reconnectInterval, 15)
+};
+CONFIG_LIST_TYPE(UtilitiesPppoeProfile, UtilitiesPppoeProfileList)
+
+class UtilitiesNetwork : public settings::ObjectNode {
+    CONFIG_NODE(UtilitiesNetwork, settings::ObjectNode)
+
+    // Per-PPPoE-profile behaviour, keyed by the NetworkManager connection name.
+    CONFIG_LIST(UtilitiesPppoeProfileList, pppoeProfile, {})
 };
 
 class UtilitiesConfig : public settings::ObjectNode {
@@ -91,6 +111,7 @@ class UtilitiesConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(UtilitiesGameMode, gameMode)
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesToasts, toasts)
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesVpn, vpn)
+    CONFIG_GLOBAL_SUBOBJECT(UtilitiesNetwork, network)
     CONFIG_LIST(EntryList, quickToggles,
         DEFAULT_ARG({
             LIST_ENTRY(wifi, true),

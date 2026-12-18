@@ -87,6 +87,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void renderBarButtonsText(CBox* barBox, const float scale, const float a);
     void damageOnButtonHover();
 
+    void syncTitlebar();
     bool inputIsValid();
     void onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e);
     void onTouchDown(Event::SCallbackInfo& info, ITouch::SDownEvent e);

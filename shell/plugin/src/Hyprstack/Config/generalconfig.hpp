@@ -14,6 +14,22 @@ using Qt::StringLiterals::operator""_s;
 using settings::vmap;
 using util::i18n::mark;
 
+class GeneralAppShortcut : public settings::ObjectNode {
+    CONFIG_NODE(GeneralAppShortcut, settings::ObjectNode)
+
+    // A desktop entry id when the shortcut was made from an installed app,
+    // empty for a command typed by hand.
+    CONFIG_PROPERTY(QString, id, {})
+    CONFIG_PROPERTY(QString, name, {})
+    // The command is a shell line: picked apps are quoted when saved, a
+    // hand-typed command is kept exactly as written.
+    CONFIG_PROPERTY(QString, command, {})
+    CONFIG_PROPERTY(QString, arguments, {})
+    CONFIG_PROPERTY(QString, workingDirectory, {})
+    CONFIG_PROPERTY(QString, shortcut, {})
+};
+CONFIG_LIST_TYPE(GeneralAppShortcut, GeneralAppShortcutList)
+
 class GeneralApps : public settings::ObjectNode {
     CONFIG_NODE(GeneralApps, settings::ObjectNode)
 
@@ -23,6 +39,7 @@ class GeneralApps : public settings::ObjectNode {
     // and the desktop's own answer is the one default that is always there.
     CONFIG_PROPERTY(QStringList, playback, { u"xdg-open"_s })
     CONFIG_PROPERTY(QStringList, explorer, { u"xdg-open"_s })
+    CONFIG_LIST(GeneralAppShortcutList, shortcuts, {})
 };
 
 class GeneralIdleTimeout : public settings::ObjectNode {

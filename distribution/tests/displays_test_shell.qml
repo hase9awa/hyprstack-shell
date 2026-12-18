@@ -61,6 +61,10 @@ ShellRoot {
             Monitors.apply(name, JSON.parse(change));
         }
 
+        function refresh(): void {
+            Monitors.refresh();
+        }
+
         function setPrimary(name: string): void {
             Monitors.setPrimary(name);
         }

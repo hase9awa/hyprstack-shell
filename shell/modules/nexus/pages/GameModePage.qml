@@ -76,6 +76,13 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Wallpaper change")
+            subtext: Tr.tr("Pause automatic wallpaper changes and the next action")
+            checked: root.gameConf.wallpaper
+            onToggled: root.gameConf.wallpaper = checked
+        }
+
+        ToggleRow {
             last: true
             text: Tr.tr("Tearing")
             subtext: Tr.tr("Allow tearing for lower latency")

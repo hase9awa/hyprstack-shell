@@ -12,7 +12,7 @@ Item {
 
     required property var bar
 
-    readonly property var client: Hypr.activeToplevelFor(bar.screen)
+    readonly property var client: visible ? Hypr.activeToplevelFor(bar.screen) : null
     readonly property bool opensOnHover: Config.bar.activeWindow.showOnHover && Config.bar.popouts.activeWindow
     readonly property bool opened: bar.popouts.hasCurrent && bar.popouts.currentName === "workspacewindows"
     readonly property string windowTitle: {

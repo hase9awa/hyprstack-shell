@@ -1219,6 +1219,12 @@ msgstr "Эта страница появится в будущем обновл�
 msgid "Wallpaper & style"
 msgstr "Обои и оформление"
 
+msgid "Allow stacking mode"
+msgstr "Разрешить стакинг"
+
+msgid "Turn off to return all windows to tiling and disable the layout shortcut."
+msgstr "При отключении окна вернутся в тайлинг, а сочетание клавиш для смены режима перестанет действовать."
+
 #: modules/nexus/PageRegistry.qml
 msgid "Wallpaper, fonts, colours"
 msgstr "Обои, шрифты и цвета"
@@ -1280,6 +1286,14 @@ msgstr "Язык интерфейса, город для погоды и еди�
 #: modules/nexus/PageRegistry.qml modules/nexus/pages/KeybindsPage.qml
 msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Wallpaper"
+msgstr "Обои"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Next wallpaper"
+msgstr "Следующие обои"
 
 #: modules/nexus/PageRegistry.qml
 msgid "Current key bindings and mouse gestures"
@@ -1670,6 +1684,54 @@ msgstr "Удалить сочетание"
 #: modules/nexus/pages/KeybindsPage.qml
 msgid "Restore default shortcut"
 msgstr "Восстановить сочетание"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Edit application"
+msgstr "Изменить приложение"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Remove application"
+msgstr "Удалить приложение"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Add application"
+msgstr "Добавить приложение"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Edit application shortcut"
+msgstr "Изменить сочетание приложения"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Add application shortcut"
+msgstr "Добавить сочетание приложения"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Application"
+msgstr "Приложение"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Change"
+msgstr "Сменить"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Search applications"
+msgstr "Поиск приложений"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "No matching applications"
+msgstr "Подходящие приложения не найдены"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Name"
+msgstr "Имя"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Launch arguments"
+msgstr "Аргументы запуска"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "An application with this name already exists"
+msgstr "Приложение с таким именем уже добавлено"
 
 #: services/Keybinds.qml
 msgid "Unable to apply keyboard shortcut"
@@ -3270,6 +3332,54 @@ msgstr "Локальные обои не найдены"
 #: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
 msgid "Select a folder with wallpapers"
 msgstr "Выберите папку с обоями"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Current wallpaper"
+msgstr "Текущие обои"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "No wallpaper selected"
+msgstr "Обои не выбраны"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Automatic change"
+msgstr "Автоматическая смена"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Change wallpaper automatically"
+msgstr "Менять обои автоматически"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "From the folder above"
+msgstr "Из папки выше"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Paused in game mode"
+msgstr "Приостановлено в игровом режиме"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Random order"
+msgstr "Случайный порядок"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "In order"
+msgstr "По порядку"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Order"
+msgstr "Порядок"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "After the last wallpaper the list starts over"
+msgstr "После последних обоев список начинается сначала"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Interval"
+msgstr "Интервал"
+
+#: modules/nexus/pages/wallandstyle/WallpaperSelect.qml
+msgid "Minutes between changes"
+msgstr "Минут между сменами"
 
 #: modules/nexus/pages/WallpaperAndStyle.qml
 msgid "Wallpaper disabled"
@@ -5878,7 +5988,7 @@ msgstr "User-Agent"
 
 #. VPN controls
 msgid "Sent with subscription requests. Empty uses hyprstack/<version>."
-msgstr "Отправляется в запросах подписок. Пустое значение — hyprstack/<версия>."
+msgstr "Отправляется в запросах подписок. Пустое значение — hyprstack/<version>."
 
 #. VPN controls
 msgid "Reconnect after login"
@@ -6432,6 +6542,7 @@ msgstr "Домашняя папка"
 msgctxt "file dialog sidebar heading"
 msgid "Pinned"
 msgstr "Закреплённые"
+
 msgid "Kawase"
 msgstr "Кавасэ"
 
@@ -7421,6 +7532,14 @@ msgid "Disable motion blur"
 msgstr "Отключить размытие движения"
 
 #: modules/nexus/pages/GameModePage.qml
+msgid "Wallpaper change"
+msgstr "Смена обоев"
+
+#: modules/nexus/pages/GameModePage.qml
+msgid "Pause automatic wallpaper changes and the next action"
+msgstr "Приостанавливать автоматическую смену обоев и действие «Далее»"
+
+#: modules/nexus/pages/GameModePage.qml
 msgid "Tearing"
 msgstr "Разрыв кадров"
 
@@ -7855,3 +7974,176 @@ msgstr "Альбомная (180°)"
 msgctxt "display orientation"
 msgid "Portrait (270°)"
 msgstr "Портретная (270°)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "PPPoE connection"
+msgstr "Подключение PPPoE"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "DNS"
+msgstr "DNS"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile"
+msgstr "Профиль"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile name"
+msgstr "Имя профиля"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "A name for this connection, e.g. Home PPPoE"
+msgstr "Название подключения, например «Домашний PPPoE»"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Profile name is required"
+msgstr "Укажите имя профиля"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Parent interface"
+msgstr "Родительский интерфейс"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Wired interface connected to the modem"
+msgstr "Проводной интерфейс, подключённый к модему"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Select an interface"
+msgstr "Выберите интерфейс"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Username"
+msgstr "Имя пользователя"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Username is required"
+msgstr "Укажите имя пользователя"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Leave empty to keep the saved password"
+msgstr "Оставьте пустым, чтобы сохранить текущий пароль"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Service name (optional)"
+msgstr "Имя сервиса (необязательно)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Usually left empty"
+msgstr "Обычно оставляют пустым"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Dial whenever the wired interface is available"
+msgstr "Устанавливать соединение при появлении проводного интерфейса"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Reconnect on connection loss"
+msgstr "Переподключение при обрыве"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Redial when the session drops unexpectedly"
+msgstr "Поднимать сеанс заново, если он неожиданно оборвался"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Attempts"
+msgstr "Попыток"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Retries before giving up"
+msgstr "Число попыток переподключения"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 1 and 10"
+msgstr "Введите значение от 1 до 10"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Interval (s)"
+msgstr "Интервал (с)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Seconds between retries"
+msgstr "Секунд между попытками"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 5 and 300"
+msgstr "Введите значение от 5 до 300"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Could not save the PPPoE connection"
+msgstr "Не удалось сохранить подключение PPPoE"
+
+#: modules/nexus/common/EthernetSection.qml
+msgid "Add PPPoE connection"
+msgstr "Добавить подключение PPPoE"
+
+#: services/Nmcli.qml
+msgid "Connecting"
+msgstr "Подключение"
+
+#: services/Nmcli.qml
+msgid "Connected"
+msgstr "Подключено"
+
+#: services/Nmcli.qml
+msgid "Connection failed"
+msgstr "Не удалось подключиться"
+
+#: services/Nmcli.qml
+msgid "Disconnecting"
+msgstr "Отключение"
+
+#: services/Nmcli.qml
+msgid "Disconnection failed"
+msgstr "Не удалось отключиться"
+
+#: services/Nmcli.qml
+msgid "Connection lost"
+msgstr "Соединение разорвано"
+
+#: services/Nmcli.qml
+msgid "Error code: %1"
+msgstr "Код ошибки: %1"
+
+#: services/Nmcli.qml
+msgctxt "network error code and message"
+msgid "Error %1: %2"
+msgstr "Ошибка %1: %2"
+
+#: modules/nexus/pages/services/NotificationsPage.qml
+msgid "Wired connection progress"
+msgstr "Ход проводного подключения"
+
+#: modules/nexus/pages/services/NotificationsPage.qml
+msgid "Wired connection changes"
+msgstr "Изменения проводного подключения"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "MTU (optional)"
+msgstr "MTU (необязательно)"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Leave empty to choose the maximum packet size automatically"
+msgstr "Оставьте поле пустым для автоматического выбора размера пакета"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Enter a value between 128 and 1500"
+msgstr "Введите значение от 128 до 1500"
+
+#: modules/nexus/common/EthernetSection.qml
+msgid "MTU"
+msgstr "MTU"
+
+#: modules/nexus/pages/network/PppoeDetailPage.qml
+msgid "Account"
+msgstr "Учётная запись"
+
+msgid "%1 is not installed. Pick another application in Settings."
+msgstr "%1 не установлено. Выберите другое приложение в настройках."
+
+msgid "Add"
+msgstr "Добавить"
+
+msgid "Cannot open this"
+msgstr "Не удалось открыть"
+
+msgid "Working directory (optional)"
+msgstr "Рабочая папка (необязательно)"

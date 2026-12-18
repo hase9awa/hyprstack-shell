@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -61,3 +62,27 @@ class SettingsStoreTests(unittest.TestCase):
         self.profile.write_text('{"appearance":')
         self.assertNotEqual(self.update("layouts", '{"mode":"scrolling"}', check=False).returncode, 0)
         self.assertEqual(self.profile.read_text(), '{"appearance":')
+
+    @unittest.skipUnless(shutil.which("lua"), "requires Lua")
+    def test_compositor_reaping_writer_does_not_hide_real_errors(self):
+        # Hyprland handles SIGCHLD itself. Reproduce the missing wait status
+        # without touching the running compositor or the real profile.
+        script = """
+            package.path = os.getenv("HYPR_LUA") .. "/?.lua;" .. package.path
+            hl = {exec_cmd = function(command) print(command) end}
+            local settings = require("utils.settings")
+            settings.write(os.getenv("WRITER"), "workspaces",
+                {initialized = true, monitor_bases = {["Test panel's port"] = 0}})
+        """
+        env = dict(self.env, HYPR_LUA=str(STORE.parent / "hyprland/config"), WRITER=str(STORE))
+
+        def write():
+            return subprocess.run(["bash", "-c", "trap '' CHLD; exec lua -"], input=script,
+                                  text=True, capture_output=True, check=True, env=env).stdout
+
+        self.assertEqual(write(), "")
+        self.assertEqual(json.loads(self.profile.read_text())["preferences"]["workspaces"],
+                         {"initialized": True, "monitor_bases": {"Test panel's port": 0}})
+        self.profile.write_text('{"broken":')
+        self.assertIn("Unable to save settings", write())
+        self.assertEqual(self.profile.read_text(), '{"broken":')

@@ -10,6 +10,7 @@ import Hyprstack.Models
 import qs.components
 import qs.components.controls
 import qs.components.filedialog
+import qs.components.images
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -19,6 +20,17 @@ PageBase {
 
     title: Tr.tr("Wallpapers")
     isSubPage: true
+
+    // Order of the automatic change, matching config::WallpaperOrder
+    // (Random, Sequential).
+    readonly property list<MenuItem> orderItems: [
+        MenuItem {
+            text: Tr.tr("Random order")
+        },
+        MenuItem {
+            text: Tr.tr("In order")
+        }
+    ]
 
     // The folder dialog walks the wallpapers directory as segments, with the
     // home directory named rather than spelled out.
@@ -79,6 +91,19 @@ PageBase {
                     root.nState.closeSubPage();
                 }
             }
+
+            IconTextButton {
+                icon: "skip_next"
+                text: Tr.trCtx("Next", "button")
+                font: Tokens.font.body.large
+                isRound: true
+                shapeMorph: true
+                horizontalPadding: Tokens.padding.extraLarge
+                verticalPadding: Tokens.padding.medium
+                type: IconTextButton.Tonal
+                disabled: !Wallpapers.canAdvance
+                onClicked: Wallpapers.next()
+            }
         }
 
         RowLayout {
@@ -125,6 +150,84 @@ PageBase {
                     }
                 }
             }
+        }
+
+        // What is on screen right now, so a change made here is visible
+        // without going back to the parent page.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.medium
+
+            StyledClippingRect {
+                implicitWidth: Math.round(128 * Tokens.scale)
+                implicitHeight: Math.round(72 * Tokens.scale)
+                radius: Tokens.rounding.medium
+                color: Colours.tPalette.m3surfaceContainer
+
+                FadeImage {
+                    anchors.fill: parent
+                    source: Wallpapers.actualCurrent
+                    fadeOutAnim: Anim.FastEffects
+                    fadeInAnim: Anim.FastEffects
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Tr.tr("Current wallpaper")
+                    font: Tokens.font.body.small
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Wallpapers.actualCurrent ? Wallpapers.actualCurrent.split("/").pop() : Tr.tr("No wallpaper selected")
+                    color: Colours.palette.m3outline
+                    font: Tokens.font.label.small
+                    elide: Text.ElideMiddle
+                }
+            }
+        }
+
+        SectionHeader {
+            Layout.topMargin: Tokens.spacing.medium
+            text: Tr.tr("Automatic change")
+        }
+
+        ToggleRow {
+            first: true
+            objectName: "wallpaperAutoChange"
+            text: Tr.tr("Change wallpaper automatically")
+            subtext: GameMode.wallpaperSuppressed ? Tr.tr("Paused in game mode") : Tr.tr("From the folder above")
+            enabled: Wallpapers.orderedPaths.length > 1
+            checked: GlobalConfig.background.autoChange.enabled
+            onToggled: GlobalConfig.background.autoChange.enabled = checked
+        }
+
+        SelectRow {
+            objectName: "wallpaperAutoChangeOrder"
+            label: Tr.tr("Order")
+            subtext: GlobalConfig.background.autoChange.order === WallpaperOrder.Sequential
+                ? Tr.tr("After the last wallpaper the list starts over") : ""
+            enabled: Wallpapers.orderedPaths.length > 1 && GlobalConfig.background.autoChange.enabled
+            menuItems: root.orderItems
+            active: root.orderItems[GlobalConfig.background.autoChange.order]
+            onSelected: item => GlobalConfig.background.autoChange.order = root.orderItems.indexOf(item)
+        }
+
+        StepperRow {
+            last: true
+            objectName: "wallpaperAutoChangeInterval"
+            label: Tr.tr("Interval")
+            subtext: Tr.tr("Minutes between changes")
+            enabled: Wallpapers.orderedPaths.length > 1 && GlobalConfig.background.autoChange.enabled
+            value: GlobalConfig.background.autoChange.interval / 60000
+            from: 1
+            to: 1440
+            onMoved: v => GlobalConfig.background.autoChange.interval = Math.round(v * 60000)
         }
 
         GridLayout {

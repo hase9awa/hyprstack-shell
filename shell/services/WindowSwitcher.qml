@@ -1,4 +1,3 @@
-pragma Singleton
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -6,7 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.services
 
-Singleton {
+Scope {
     id: root
 
     property bool opened
@@ -15,7 +14,9 @@ Singleton {
     property int index
     property ShellScreen screen
     readonly property var selected: windows[index] ?? null
-    readonly property var candidates: Hypr.toplevels.values.filter(w => {
+    // Tiling uses the compositor's own Alt+Tab. Keep the focus history
+    // for a future mode switch, but collect candidates only in stacking.
+    readonly property var candidates: !Hypr.stacking ? [] : Hypr.toplevels.values.filter(w => {
         const client = Hypr.clientData(w);
         return client?.mapped && (!client.workspace?.name.startsWith("special:") || Hypr.isMinimized(w));
     })
@@ -67,6 +68,10 @@ Singleton {
     }
 
     Component.onCompleted: remember()
+    Connections {
+        target: ShellState
+        function onDismissWindowSwitcher(): void { if (root.opened) root.close(); }
+    }
     Connections {
         target: Hypr
         function onActiveToplevelChanged(): void {

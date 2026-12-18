@@ -15,6 +15,11 @@ import qs.modules.bar
 StyledWindow {
     id: root
 
+    // Qt can reassign a dying layer window to the primary screen. Keep the
+    // drawer state and component registrations tied to the original output.
+    required property ShellScreen output
+    screen: output
+
     readonly property alias bar: bar
     readonly property alias interactionWrapper: interactions
 
@@ -23,9 +28,9 @@ StyledWindow {
     // first, the way a click outside it does.
     readonly property bool menuOpen: focusGrab.active || panels.popouts.isDetached
 
-    readonly property ScreenState screenState: ShellState.forScreen(screen)
+    readonly property ScreenState screenState: ShellState.forScreen(output) ?? ShellState.disconnectedScreen
 
-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
+    readonly property HyprlandMonitor monitor: Hypr.monitorFor(output)
     readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject.specialWorkspace?.name.length ?? 0) > 0
     readonly property bool hasFullscreenOnNormalWs: Hypr.hasFullscreen(monitor?.activeWorkspace)
     readonly property bool hasFullscreen: {
@@ -51,11 +56,11 @@ StyledWindow {
         ? frameCornerRadius : 0
 
     function syncTileFrame(): void {
-        if (Hypr.usingLua && screen)
-            Hypr.extras.message(`eval if hl.plugin.hyprbars and hl.plugin.hyprbars.tile_frame then hl.plugin.hyprbars.tile_frame(${JSON.stringify(screen.name)},${tileFrameRadius}) end`);
+        if (Hypr.usingLua && output)
+            Hypr.extras.message(`eval if hl.plugin.hyprbars and hl.plugin.hyprbars.tile_frame then hl.plugin.hyprbars.tile_frame(${JSON.stringify(output.name)},${tileFrameRadius}) end`);
     }
     onTileFrameRadiusChanged: syncTileFrame()
-    onScreenChanged: syncTileFrame()
+    onOutputChanged: syncTileFrame()
     Component.onCompleted: syncTileFrame()
 
     Connections {
@@ -333,7 +338,7 @@ StyledWindow {
     }
 
     TilingEdgeHint {
-        screen: root.screen
+        screen: root.output
         win: root
         panels: panels
         bar: bar
@@ -343,7 +348,7 @@ StyledWindow {
     Interactions {
         id: interactions
 
-        screen: root.screen
+        screen: root.output
         popouts: panels.popouts
         screenState: root.screenState
         panels: panels
@@ -354,7 +359,7 @@ StyledWindow {
         Panels {
             id: panels
 
-            screen: root.screen
+            screen: root.output
             screenState: root.screenState
             bar: bar
             borderThickness: root.borderThickness
@@ -366,7 +371,7 @@ StyledWindow {
         BarWrapper {
             id: bar
 
-            screen: root.screen
+            screen: root.output
             screenState: root.screenState
             popouts: panels.popouts
 
@@ -375,25 +380,25 @@ StyledWindow {
     }
 
     ShellState.ComponentRef {
-        screen: root.screen
+        screen: root.output
         slot: "rootWindow"
         component: root
     }
 
     ShellState.ComponentRef {
-        screen: root.screen
+        screen: root.output
         slot: "interactionWrapper"
         component: interactions
     }
 
     ShellState.ComponentRef {
-        screen: root.screen
+        screen: root.output
         slot: "bar"
         component: bar
     }
 
     ShellState.ComponentRef {
-        screen: root.screen
+        screen: root.output
         slot: "panels"
         component: panels
     }

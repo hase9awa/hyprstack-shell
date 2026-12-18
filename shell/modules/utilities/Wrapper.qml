@@ -37,7 +37,6 @@ Item {
     property bool keepStandaloneOpen: false
     readonly property bool movesWithSidebar: followSidebar && !keepStandaloneOpen
     property bool contentPrepared: false
-    property bool retainContent: false
     property real detachedOffsetScale: shouldBeActive ? 0 : 1
     readonly property real offsetScale: movesWithSidebar ? sidebar.offsetScale : detachedOffsetScale
 
@@ -55,22 +54,19 @@ Item {
         Anim { bounded: true }
     }
 
-    Loader {
+    PanelLoader {
         id: content
 
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: Tokens.padding.large
 
-        asynchronous: true
-        active: Config.utilities.enabled && (root.shouldBeActive || root.visible || root.retainContent)
+        available: Config.utilities.enabled
+        requested: root.shouldBeActive || root.visible
         onActiveChanged: if (!active) root.contentPrepared = false
         onLoaded: Qt.callLater(() => {
-            if (content.status === Loader.Ready) {
-                if (root.followSidebar)
-                    root.retainContent = true;
+            if (content.status === Loader.Ready)
                 root.contentPrepared = true;
-            }
         })
 
         sourceComponent: Content {

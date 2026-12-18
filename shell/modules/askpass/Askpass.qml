@@ -66,7 +66,7 @@ Scope {
 
                     connection.asked = true;
                     Overview.close(false);
-                    WindowSwitcher.close();
+                    ShellState.dismissWindowSwitcher();
                     ShellState.closeDrawers();
                     root.requests = [...root.requests, connection];
                 }

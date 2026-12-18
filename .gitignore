@@ -43,6 +43,7 @@
 !/distribution/tests/test_shell_startup.py
 !/distribution/tests/test_settings_store.py
 !/distribution/tests/keybinds.test.cjs
+!/distribution/tests/test_shortcuts_lua.py
 !/distribution/tests/test_network_service.py
 !/distribution/tests/vpn-flow.test.cjs
 !/distribution/tests/test_vpn_ui.py

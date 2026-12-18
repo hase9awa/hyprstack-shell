@@ -11,31 +11,34 @@ import qs.components
 import qs.components.containers
 import qs.components.misc
 import qs.services
+import qs.services as Services
 import qs.utils
 
 Scope {
-    CustomShortcut { name: "switcherNext"; description: "Next window"; onPressed: WindowSwitcher.step(1) }
-    CustomShortcut { name: "switcherPrev"; description: "Previous window"; onPressed: WindowSwitcher.step(-1) }
+    Services.WindowSwitcher { id: switcher }
+
+    CustomShortcut { name: "switcherNext"; description: "Next window"; onPressed: switcher.step(1) }
+    CustomShortcut { name: "switcherPrev"; description: "Previous window"; onPressed: switcher.step(-1) }
     CustomShortcut {
         name: "switcherAccept"
         description: "Activate selected window"
-        onPressed: WindowSwitcher.accept()
+        onPressed: switcher.accept()
         // The compositor's global dispatcher retains the originating key's
         // state: releasing Alt emits released, whereas Enter emits pressed.
-        onReleased: WindowSwitcher.accept()
+        onReleased: switcher.accept()
     }
-    CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: WindowSwitcher.close() }
+    CustomShortcut { name: "switcherCancel"; description: "Cancel window switching"; onPressed: switcher.close() }
 
     StyledWindow {
         id: popup
         name: "window-switcher"
-        screen: WindowSwitcher.screen ?? Screens.screens[0]
-        visible: WindowSwitcher.opened && Hypr.stacking
+        screen: switcher.screen ?? Screens.screens[0]
+        visible: switcher.opened && Hypr.stacking
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-        readonly property int columns: Math.max(1, Math.min(4, WindowSwitcher.windows.length,
+        readonly property int columns: Math.max(1, Math.min(4, switcher.windows.length,
             Math.floor((screen.width - 80 * Tokens.scale) / (232 * Tokens.scale))))
         implicitWidth: grid.columns * (220 * Tokens.scale) + (grid.columns - 1) * grid.columnSpacing + 40 * Tokens.scale
         implicitHeight: Math.min(screen.height * .75, grid.implicitHeight + 70 * Tokens.scale)
@@ -75,12 +78,12 @@ Scope {
                         rowSpacing: 12 * Tokens.scale
 
                         Repeater {
-                            model: WindowSwitcher.windows
+                            model: switcher.windows
                             delegate: StyledRect {
                                 id: card
                                 required property var modelData
                                 required property int index
-                                readonly property bool selected: index === WindowSwitcher.index
+                                readonly property bool selected: index === switcher.index
                                 readonly property bool minimized: Hypr.isMinimized(modelData)
                                 implicitWidth: 220 * Tokens.scale
                                 implicitHeight: 166 * Tokens.scale
@@ -135,7 +138,7 @@ Scope {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: { WindowSwitcher.index = card.index; WindowSwitcher.accept(); }
+                                    onClicked: { switcher.index = card.index; switcher.accept(); }
                                 }
                                 onSelectedChanged: if (selected) Qt.callLater(() => {
                                     if (y < scroller.contentY) scroller.contentY = y;

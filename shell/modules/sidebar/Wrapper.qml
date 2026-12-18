@@ -17,7 +17,6 @@ Item {
     property real slideDistance: height + 5
     property bool readyToOpen: true
     property bool contentPrepared: false
-    property bool retainContent: false
     readonly property Props props: Props {}
 
     readonly property bool shouldBeActive: screenState.sidebar && Config.sidebar.enabled
@@ -49,7 +48,7 @@ Item {
         }
     }
 
-    Loader {
+    PanelLoader {
         id: content
 
         anchors.top: parent.top
@@ -59,14 +58,13 @@ Item {
         anchors.margins: CUtils.clamp(anchors.leftMargin - (Config.border.thickness * Tokens.scale), 0, anchors.leftMargin)
         anchors.bottomMargin: 0
 
-        asynchronous: true
-        active: Config.sidebar.enabled && (root.shouldBeActive || root.visible || root.retainContent)
+        available: Config.sidebar.enabled
+        // Keep a scrolled list so a quick check doesn't lose the user's place.
+        requested: root.shouldBeActive || root.visible || ((item as Content)?.scrolled ?? false)
         onActiveChanged: if (!active) root.contentPrepared = false
         onLoaded: Qt.callLater(() => {
-            if (content.status === Loader.Ready) {
-                root.retainContent = true;
+            if (content.status === Loader.Ready)
                 root.contentPrepared = true;
-            }
         })
 
         sourceComponent: Content {

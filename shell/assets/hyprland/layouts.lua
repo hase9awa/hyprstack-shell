@@ -5,6 +5,11 @@ local script_dir = debug.getinfo(1, "S").source:sub(2):match("(.*/)")
 local profile_writer = script_dir .. "../settings_store.py"
 local runtime_path = os.getenv("XDG_RUNTIME_DIR") .. "/hyprstack-layouts-" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE") .. ".json"
 
+-- Browsers share one window-class list: full-width columns, opaque windows
+-- without blur and no hyprbars titlebar. Ladybird reports
+-- org.ladybird.Ladybird on Wayland and a ladybird WM_CLASS on X11.
+local browser_classes = "thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?|(org\\.ladybird\\.)?ladybird.*"
+
 local function read(path)
     local file = io.open(path, "r")
     if not file then return {} end
@@ -21,7 +26,8 @@ local function write(path, value)
 end
 
 local preferences = settings.preferences("layouts")
-preferences = { mode = (preferences.mode or preferences.default_mode) == "stacking" and "stacking" or "scrolling" }
+local switching_enabled = preferences.switching ~= false
+preferences = { mode = switching_enabled and (preferences.mode or preferences.default_mode) == "stacking" and "stacking" or "scrolling" }
 local workspace_config = settings.preferences("workspaces")
 local per_monitor = workspace_config.per_monitor == true
 local workspace_count = math.max(1, math.floor(tonumber(workspace_config.count) or 10))
@@ -148,7 +154,7 @@ function layouts.effects(options)
     end
     local enabled = options.enabled == true
     local opacity = enabled and math.max(0, math.min(1, tonumber(options.opacity) or 0.85)) or 1
-    local browsers_and_telegram = "(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|telegram-desktop)$"
+    local browsers_and_telegram = "(?i)^(" .. browser_classes .. "|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|telegram-desktop)$"
     hl.config({ decoration = { blur = { enabled = options.blur ~= false } } })
     hl.window_rule({ name = "hyprstack-window-opacity", match = { class = "negative:" .. browsers_and_telegram },
         opacity = string.format("%g override %g override 1.0 override", opacity, opacity), opaque = not enabled })
@@ -346,7 +352,7 @@ local function browser(window)
     local class = window.class:lower()
     return class:find("thorium", 1, true) or class:find("chromium", 1, true)
         or class:find("google-chrome", 1, true) or class == "firefox" or class == "librewolf"
-        or class == "zen" or class == "zen-browser"
+        or class == "zen" or class == "zen-browser" or class:find("ladybird", 1, true)
 end
 
 local function default_column_width(window)
@@ -358,7 +364,6 @@ local function default_column_width(window)
 end
 
 local monitor_directions = {}
-local browser_classes = "(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?)$"
 function layouts.monitor_directions()
     for _, monitor in ipairs(hl.get_monitors()) do
         local width, height = monitor_size(monitor)
@@ -370,7 +375,7 @@ function layouts.monitor_directions()
             -- The browser default follows the output, while colresize retains
             -- manually selected fractions and monitor transfers retain size.
             hl.window_rule({ name = "hyprstack-browser-column-" .. monitor.name,
-                match = { class = browser_classes, workspace = selector },
+                match = { class = "(?i)^(" .. browser_classes .. ")$", workspace = selector },
                 scrolling_width = direction == "down" and 0.5 or 1.0 })
         end
     end
@@ -991,11 +996,12 @@ function layouts.theme(palette)
         on_minimize = command .. "minimize",
         on_maximize = command,
     } } })
+    if hl.plugin.hyprbars.sync_layout then hl.plugin.hyprbars.sync_layout() end
     hl.window_rule({ name = "hyprstack-active-title", match = { focus = true },
         ["hyprbars:bar_color"] = header_color,
         ["hyprbars:title_color"] = color("primary", "7e9cd8") })
     hl.window_rule({ name = "hyprstack-client-decorations", match = {
-        class = "(?i)^(thorium(-browser)?|chromium(-browser)?|google-chrome.*|firefox|librewolf|zen(-browser)?|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|discord|steam|org\\.gnome\\..*)$"
+        class = "(?i)^(" .. browser_classes .. "|com\\.ayugram\\.desktop|AyugramDesktop|org\\.telegram\\.desktop|TelegramDesktop|discord|steam|org\\.gnome\\..*)$"
     }, ["hyprbars:no_bar"] = true })
     hl.plugin.hyprbars.clear_buttons()
     local controls = { close = "e46876", maximize = "98bb6c", minimize = "e6c384" }
@@ -1126,7 +1132,9 @@ local function gather(target)
     table.sort(workspaces, function(a, b)
         if a == target then return b ~= target end
         if b == target then return false end
-        return a.id < b.id
+        -- Named workspaces can have no numeric ID in the Lua API.
+        if a.id == b.id then return key(a) < key(b) end
+        return (a.id or math.huge) < (b.id or math.huge)
     end)
     tiled_views = capture_views()
     local windows = {}
@@ -1461,7 +1469,7 @@ function layouts.overview_activate(address, identity, workspace, name)
     end
 end
 
-function layouts.toggle()
+local function switch_layout()
     layouts.close_secondary_overlay()
     layouts.end_switcher("Cancel")
     local monitor = hl.get_active_monitor()
@@ -1479,11 +1487,26 @@ function layouts.toggle()
         change(function()
             remember_stacking()
             preferences.mode = "scrolling"
-            settings.write(profile_writer, "layouts", preferences)
+            -- When disabling stacking the settings page saves both fields together.
+            if switching_enabled then settings.write(profile_writer, "layouts", preferences) end
             refresh_decorations(false, true)
             restore()
         end, #tiled_views > 0 and tiled_views or nil, true)
     end
+end
+
+function layouts.toggle()
+    if switching_enabled then switch_layout() end
+end
+
+function layouts.set_switching(enabled)
+    if type(enabled) ~= "boolean" or switching_enabled == enabled then return end
+    switching_enabled = enabled
+    if not enabled then
+        if layouts.mode() == "stacking" then switch_layout() end
+        task_targets = {}
+    end
+    shortcuts.apply()
 end
 
 function layouts.move(number, follow)
@@ -1859,8 +1882,12 @@ local function prepare_workspace_banks()
                 end
             end
         end
-        workspace_config.initialized = true
-        settings.write(profile_writer, "workspaces", { initialized = true, monitor_bases = workspace_config.monitor_bases })
+        -- New outputs already persist their bases in workspace_base(). Reapplying
+        -- the rules for existing outputs must not spawn another profile writer.
+        if not workspace_config.initialized then
+            workspace_config.initialized = true
+            settings.write(profile_writer, "workspaces", { initialized = true, monitor_bases = workspace_config.monitor_bases })
+        end
     end
 end
 
@@ -2217,12 +2244,12 @@ end
 
 hl.config({ general = { layout = "scrolling" }, scrolling = { fullscreen_on_one_column = false, column_width = 0.5 } })
 hl.window_rule({ name = "hyprstack-default-column", match = {
-    class = "negative:(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?)$"
+    class = "negative:(?i)^(" .. browser_classes .. ")$"
 }, scrolling_width = 0.5 })
 -- Apply width before mapping: resizing an already opened browser would start
 -- a second camera/size animation. Manually selected column widths are retained.
 hl.window_rule({ name = "hyprstack-browser-column", match = {
-    class = "(?i)^(thorium.*|chromium.*|google-chrome.*|firefox|librewolf|zen(-browser)?)$"
+    class = "(?i)^(" .. browser_classes .. ")$"
 }, scrolling_width = 1.0 })
 layouts.monitor_directions()
 hl.on("monitor.added", layouts.monitor_directions)
@@ -2264,29 +2291,27 @@ for _, action in ipairs(switcher_actions) do
         return function() layouts.window_cycle(action[3], chord) end
     end)
 end
-hl.define_submap("hyprstack-switcher", function()
-    hl.bind("Right", function() layouts.window_cycle(1) end,
-        { repeating = true, ignore_mods = true, description = "Windows: Next window" })
-    hl.bind("Left", function() layouts.window_cycle(-1) end,
-        { repeating = true, ignore_mods = true, description = "Windows: Previous window" })
-    hl.bind("Return", function() layouts.end_switcher("Accept") end,
-        { ignore_mods = true, description = "Windows: Activate selected window" })
-    hl.bind("Escape", function() layouts.end_switcher("Cancel") end,
-        { ignore_mods = true, description = "Windows: Cancel window switching" })
-end)
-
 local switcher_binds, switcher_signature = {}, nil
 shortcuts.on_applied(function()
     local next_keys = shortcuts.keys(switcher_actions[1][2])
     local prev_keys = shortcuts.keys(switcher_actions[2][2])
-    local signature = json.encode({ next_keys, prev_keys })
+    local signature = switching_enabled and json.encode({ next_keys, prev_keys }) or nil
     if signature == switcher_signature then return end
     switcher_signature = signature
     layouts.end_switcher("Cancel")
     for _, bind in ipairs(switcher_binds) do bind:remove() end
     switcher_binds = {}
+    if not switching_enabled then return end
 
     hl.define_submap("hyprstack-switcher", function()
+        switcher_binds[#switcher_binds + 1] = hl.bind("Right", function() layouts.window_cycle(1) end,
+            { repeating = true, ignore_mods = true, description = "Windows: Next window" })
+        switcher_binds[#switcher_binds + 1] = hl.bind("Left", function() layouts.window_cycle(-1) end,
+            { repeating = true, ignore_mods = true, description = "Windows: Previous window" })
+        switcher_binds[#switcher_binds + 1] = hl.bind("Return", function() layouts.end_switcher("Accept") end,
+            { ignore_mods = true, description = "Windows: Activate selected window" })
+        switcher_binds[#switcher_binds + 1] = hl.bind("Escape", function() layouts.end_switcher("Cancel") end,
+            { ignore_mods = true, description = "Windows: Cancel window switching" })
         local modifiers = {}
         for index, keys in ipairs({ next_keys, prev_keys }) do
             local action = switcher_actions[index]
@@ -2317,7 +2342,8 @@ for _, direction in ipairs({ "Left", "Right", "Up", "Down" }) do
     shortcuts.bind(shortcut, function() layouts.move_monitor(direction:lower()) end,
         { description = "Windows: Move window to monitor " .. direction:lower() })
 end
-shortcuts.bind("SUPER + CTRL + SHIFT + M", layouts.toggle, { description = "Windows: Toggle scrolling or stacking" })
+shortcuts.bind("SUPER + CTRL + SHIFT + M", layouts.toggle, { description = "Windows: Toggle scrolling or stacking" },
+    nil, function() return switching_enabled end)
 for workspace = 1, 10 do
     local shortcut = "SUPER + SHIFT + " .. tostring(workspace % 10)
     hl.unbind(shortcut)
@@ -2542,6 +2568,16 @@ if per_monitor then
 end
 change(function()
     prepare_banks()
+    -- Reloading a profile edited outside the shell may leave a previous
+    -- stacking session in the runtime file, including minimized windows.
+    if not switching_enabled then
+        for _, record in pairs(records) do
+            if record.stacked or record.origin or record.minimized then
+                restore()
+                return
+            end
+        end
+    end
     for _, workspace in ipairs(hl.get_workspaces()) do
         if not workspace.special and layouts.mode() == "stacking" then
             stack(workspace)

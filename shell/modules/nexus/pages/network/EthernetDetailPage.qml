@@ -18,7 +18,11 @@ PageBase {
     readonly property string ifaceName: nState.selectedEthernetInterface
     readonly property Nmcli.EthernetDevice device: Nmcli.ethernetDevices.find(d => d.iface === root.ifaceName) ?? null
     readonly property var details: Nmcli.ethernetDeviceDetails
-    readonly property string connectionName: root.device?.connection ?? ""
+    // NetworkManager can associate a PPPoE profile with the wired device; it
+    // belongs to the PPPoE UI, not the Ethernet settings.
+    readonly property string deviceConnection: root.device?.connection ?? ""
+    readonly property bool isPppoe: Nmcli.pppoeConnections.indexOf(root.deviceConnection) >= 0
+    readonly property string connectionName: root.isPppoe ? "" : root.deviceConnection
 
     // Locally-edited IPv4 form state.
     property string ipMethod: "auto" // "auto" | "auto-dns" | "manual"
@@ -96,7 +100,7 @@ PageBase {
         });
     }
 
-    title: root.device?.connection || root.ifaceName || Tr.tr("Ethernet")
+    title: root.connectionName || root.ifaceName || Tr.tr("Ethernet")
     isSubPage: true
 
     Component.onCompleted: {
@@ -132,9 +136,9 @@ PageBase {
 
                 onClicked: {
                     if (root.device?.connected)
-                        Nmcli.disconnectEthernet(root.connectionName);
+                        Nmcli.disconnectEthernet(root.deviceConnection);
                     else
-                        Nmcli.connectEthernet(root.connectionName, root.ifaceName);
+                        Nmcli.connectEthernet(root.deviceConnection, root.ifaceName);
                 }
 
                 ColumnLayout {
@@ -206,12 +210,14 @@ PageBase {
 
         // ---- IPv4 ------------------------------------------------------------
         SectionHeader {
+            visible: root.connectionName.length > 0
             text: Tr.tr("IPv4")
         }
 
         SelectRow {
             id: methodSelect
 
+            visible: root.connectionName.length > 0
             Layout.fillWidth: true
             first: true
             last: root.ipMethod === "auto"
@@ -249,7 +255,7 @@ PageBase {
             Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.large
             spacing: Tokens.spacing.large
-            visible: root.ipMethod === "manual" || root.ipMethod === "auto-dns"
+            visible: root.connectionName.length > 0 && (root.ipMethod === "manual" || root.ipMethod === "auto-dns")
 
             StyledTextField {
                 id: addressField

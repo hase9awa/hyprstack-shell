@@ -183,6 +183,18 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Wired connection progress")
+            checked: GlobalConfig.utilities.toasts.networkProgress
+            onToggled: GlobalConfig.utilities.toasts.networkProgress = checked
+        }
+
+        ToggleRow {
+            text: Tr.tr("Wired connection changes")
+            checked: GlobalConfig.utilities.toasts.networkChanged
+            onToggled: GlobalConfig.utilities.toasts.networkChanged = checked
+        }
+
+        ToggleRow {
             last: true
             text: Tr.tr("Now playing")
             checked: GlobalConfig.utilities.toasts.nowPlaying

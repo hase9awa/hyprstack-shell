@@ -151,6 +151,9 @@ return {
     kbRestoreLock              = "SUPER + ALT + L",
     kbSleep                    = "SUPER + SHIFT + L",
 
+    -- Wallpaper
+    kbWallpaperNext            = "SUPER + ALT + W",
+
     -- Clipboard and emoji picker
     kbClipboard                = "SUPER + V",
     kbClipboardPasteLatest     = "CTRL + SHIFT + ALT + V",

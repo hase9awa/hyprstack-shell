@@ -351,6 +351,87 @@ ColumnLayout {
         }
     }
 
+    Repeater {
+        visible: root.view === "ethernet"
+        model: ScriptModel {
+            values: [...Nmcli.pppoeConnections]
+        }
+
+        RowLayout {
+            id: pppoeItem
+
+            required property string modelData
+            readonly property bool connected: Nmcli.pppoeConnected(modelData)
+
+            visible: root.view === "ethernet"
+            Layout.preferredHeight: visible ? implicitHeight : 0
+            Layout.fillWidth: true
+            Layout.rightMargin: Tokens.padding.extraSmall
+            spacing: Tokens.spacing.small
+
+            opacity: 0
+            scale: 0.7
+
+            Component.onCompleted: {
+                opacity = 1;
+                scale = 1;
+            }
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on scale {
+                Anim {}
+            }
+
+            MaterialIcon {
+                text: "router"
+                color: pppoeItem.connected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+            }
+
+            StyledText {
+                Layout.leftMargin: Tokens.spacing.extraSmall
+                Layout.rightMargin: Tokens.spacing.extraSmall
+                Layout.fillWidth: true
+                text: pppoeItem.modelData
+                elide: Text.ElideRight
+                font: Tokens.font.body.builders.medium.weight(pppoeItem.connected ? Font.Medium : Font.Normal).build()
+                color: pppoeItem.connected ? Colours.palette.m3primary : Colours.palette.m3onSurface
+            }
+
+            StyledRect {
+                implicitWidth: implicitHeight
+                implicitHeight: pppoeConnectIcon.implicitHeight + Tokens.padding.extraSmall
+
+                radius: Tokens.rounding.full
+                color: Qt.alpha(Colours.palette.m3primary, pppoeItem.connected ? 1 : 0)
+
+                StateLayer {
+                    color: pppoeItem.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+
+                    onClicked: {
+                        if (pppoeItem.connected)
+                            Nmcli.disconnectPppoe(pppoeItem.modelData);
+                        else
+                            Nmcli.connectPppoe(pppoeItem.modelData);
+                    }
+                }
+
+                MaterialIcon {
+                    id: pppoeConnectIcon
+
+                    anchors.centerIn: parent
+                    animate: true
+                    text: pppoeItem.connected ? "link_off" : "link"
+                    color: pppoeItem.connected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                }
+            }
+        }
+    }
+
     Connections {
         function onActiveChanged(): void {
             if (Nmcli.active && root.connectingToSsid === Nmcli.active.ssid) {

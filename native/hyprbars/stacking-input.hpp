@@ -88,6 +88,32 @@ class CStackingInput {
             incoming->move(destination);
             incoming->presentation().updateDecorations();
         });
+        m_rules = Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW window) { suppressTelegram(window); });
+        m_reload = Event::bus()->m_events.config.reloaded.listen([this] {
+            syncMode();
+            for (const auto& window : Desktop::windowState()->windows()) suppressTelegram(window);
+        });
+        for (const auto& window : Desktop::windowState()->windows()) suppressTelegram(window);
+    }
+
+    // Column transfers, opening geometry and activation rules above belong to
+    // both layouts. The remaining listeners only serve stacking.
+    void syncMode() {
+        const bool active = enabled();
+        if (HyprstackSnap::preview) HyprstackSnap::preview->setEnabled(active);
+        if (active == bool(m_button)) return;
+        if (!active) {
+            m_render.reset();
+            m_button.reset();
+            m_move.reset();
+            if (m_releaseTimer) g_pEventLoopManager->removeTimer(m_releaseTimer);
+            m_releaseTimer.reset();
+            m_dragWindow.reset();
+            m_pressedFocus.reset();
+            m_dragMode = MBIND_INVALID;
+            m_pressValid = m_dragMoved = false;
+            return;
+        }
         // Read the very same geometry as renderWindow(), for each output's
         // frame. Animation callbacks can otherwise cache an earlier tick.
         m_render = Event::bus()->m_events.render.stage.listen([](Event::SRenderStageEvent event) {
@@ -180,7 +206,8 @@ class CStackingInput {
                     std::ranges::transform(app, app.begin(), [](unsigned char c) { return std::tolower(c); });
                     const bool csd = app.find("thorium") != std::string::npos || app.find("chromium") != std::string::npos ||
                         app.find("chrome") != std::string::npos || app.find("telegram") != std::string::npos ||
-                        app.find("ayugram") != std::string::npos || app == "firefox" || app == "librewolf" ||
+                        app.find("ayugram") != std::string::npos || app.find("ladybird") != std::string::npos ||
+                        app == "firefox" || app == "librewolf" ||
                         app.starts_with("zen") || app == "discord" || app.starts_with("org.gnome.");
                     normal.y = pos.y + (csd ? -16 : 16);
                     target->setPositionGlobal(normal);
@@ -193,11 +220,6 @@ class CStackingInput {
             m_dragMoved = drag->dragThresholdReached();
             if (m_dragMoved && mode == MBIND_MOVE) HyprstackSnap::update(window,pos);
         });
-        m_rules = Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW window) { suppressTelegram(window); });
-        m_reload = Event::bus()->m_events.config.reloaded.listen([] {
-            for (const auto& window : Desktop::windowState()->windows()) suppressTelegram(window);
-        });
-        for (const auto& window : Desktop::windowState()->windows()) suppressTelegram(window);
     }
 
     ~CStackingInput() {
@@ -236,6 +258,10 @@ class CStackingInput {
 };
 
 static UP<CStackingInput> stackingInput;
+static int syncLayoutLua(lua_State*) {
+    if (stackingInput) stackingInput->syncMode();
+    return 0;
+}
 static int clearFocusLua(lua_State*) {
     Desktop::focusState()->fullWindowFocus(nullptr, Desktop::FOCUS_REASON_CLICK);
     return 0;

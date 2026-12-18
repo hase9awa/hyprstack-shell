@@ -120,6 +120,21 @@ void HyprExtras::message(const QString& message) {
     });
 }
 
+void HyprExtras::request(const QString& message, const QJSValue& callback) {
+    if (!callback.isCallable())
+        return;
+
+    // Keep the reply on the GUI thread. Complete even when the compositor
+    // socket is unavailable so callers can clear their in-flight flag.
+    const auto finish = [callback](bool success, const QByteArray& response) {
+        const auto result = callback.call({success ? QString::fromUtf8(response) : QString()});
+        if (result.isError())
+            qCWarning(lcHypr) << "IPC callback:" << result.toString();
+    };
+    if (message.isEmpty() || !makeRequest(message, finish))
+        finish(false, {});
+}
+
 void HyprExtras::batchMessage(const QStringList& messages) {
     if (messages.isEmpty()) {
         return;

@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import Hyprstack.Config
 
@@ -12,11 +11,35 @@ Singleton {
     property var outputs: []
     property var manualRules: null
 
+    property bool refreshing: false
+    property bool readingRules: false
+
     function refresh(): void {
-        if (!query.running)
-            query.running = true;
-        if (Hypr.usingLua && !manualQuery.running)
-            manualQuery.running = true;
+        if (!refreshing) {
+            refreshing = true;
+            Hypr.extras.request("j/monitors all", text => {
+                root.refreshing = false;
+                try {
+                    const outputs = JSON.parse(text);
+                    if (Array.isArray(outputs))
+                        root.outputs = outputs;
+                } catch (error) {
+                    console.warn(`Unable to parse monitor list: ${error}`);
+                }
+            });
+        }
+        if (Hypr.usingLua && !readingRules) {
+            readingRules = true;
+            Hypr.extras.request("/repl return hyprstack_displays and hyprstack_displays.manual_info()", text => {
+                root.readingRules = false;
+                try {
+                    const rules = JSON.parse(text);
+                    root.manualRules = Array.isArray(rules) ? rules : null;
+                } catch (error) {
+                    root.manualRules = null;
+                }
+            });
+        }
     }
 
     function output(name: string): var {
@@ -297,7 +320,7 @@ Singleton {
     function applyRuntime(name: string, r: var, fields: list<string>): void {
         if (Hypr.usingLua) {
             const keys = fields.map(key => JSON.stringify(key)).join(", ");
-            Hypr.extras.message(`eval hyprstack_displays.apply(${luaTable(name, r)}, { ${keys} })`);
+            Hypr.extras.message(`eval hyprstack_displays.apply(${luaTable(name, r, fields)}, { ${keys} })`);
         } else if (r.disabled) {
             Hypr.extras.message(`keyword monitor ${name},disable`);
         } else {
@@ -314,9 +337,13 @@ Singleton {
         return r.autoPosition === true || r.x === null || r.x === undefined ? "auto" : `${Math.round(r.x)}x${Math.round(r.y)}`;
     }
 
-    function luaTable(name: string, r: var): string {
+    function luaTable(name: string, r: var, fields: list<string>): string {
         const vrr = typeof r.vrr === "number" ? Math.round(r.vrr) : -1;
-        return `{ output = ${JSON.stringify(name)}, mode = ${JSON.stringify(r.mode)}, position = ${JSON.stringify(position(r))}, scale = ${r.scale}, transform = ${r.transform ?? 0}, bitdepth = ${r.hdr ? 10 : 8}, cm = ${JSON.stringify(r.hdr ? "hdr" : "auto")}, vrr = ${vrr}, disabled = ${r.disabled === true} }`;
+        // supports_hdr is a Lua-only monitor field in Hyprland 0.57: -1 turns
+        // HDR off for this output so render:cm_auto_hdr cannot switch it on
+        // for fullscreen apps; 0 restores automatic detection.
+        const supportsHdr = fields.includes("hdr") ? `, supports_hdr = ${r.hdr ? 0 : -1}` : "";
+        return `{ output = ${JSON.stringify(name)}, mode = ${JSON.stringify(r.mode)}, position = ${JSON.stringify(position(r))}, scale = ${r.scale}, transform = ${r.transform ?? 0}, bitdepth = ${r.hdr ? 10 : 8}, cm = ${JSON.stringify(r.hdr ? "hdr" : "auto")}${supportsHdr}, vrr = ${vrr}, disabled = ${r.disabled === true} }`;
     }
 
     Timer {
@@ -324,37 +351,6 @@ Singleton {
 
         interval: 150
         onTriggered: root.refresh()
-    }
-
-    Process {
-        id: manualQuery
-
-        command: ["hyprctl", "repl", "return hyprstack_displays and hyprstack_displays.manual_info()"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const rules = JSON.parse(text);
-                    root.manualRules = Array.isArray(rules) ? rules : null;
-                } catch (error) {
-                    root.manualRules = null;
-                }
-            }
-        }
-    }
-
-    Process {
-        id: query
-
-        command: ["hyprctl", "-j", "monitors", "all"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.outputs = JSON.parse(text);
-                } catch (error) {
-                    console.warn(`Unable to parse monitor list: ${error}`);
-                }
-            }
-        }
     }
 
     Connections {

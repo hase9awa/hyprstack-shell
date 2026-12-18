@@ -51,12 +51,21 @@ Singleton {
         refresh();
     }
 
+    property int pendingGeneration: -1
+
     function refresh(): void {
-        if (active && !query.running) {
-            query.generation = generation;
-            query.command = ["hyprctl", "repl", `hyprstack_layouts.set_overview(true); return hyprstack_layouts.overview_snapshot(${JSON.stringify(monitorName)})`];
-            query.running = true;
-        }
+        if (!active || pendingGeneration === generation)
+            return;
+        const id = generation;
+        pendingGeneration = id;
+        const command = `/repl hyprstack_layouts.set_overview(true); return hyprstack_layouts.overview_snapshot(${JSON.stringify(monitorName)})`;
+        Hypr.extras.request(command, text => {
+            if (id !== root.generation)
+                return;
+            root.pendingGeneration = -1;
+            if (root.active)
+                root.receiveSnapshot(text);
+        });
     }
 
     function applyScene(): void {
@@ -131,58 +140,50 @@ Singleton {
     Component.onCompleted: Hypr.extras.message('eval hyprstack_layouts.overview_scene("reset"); hyprstack_layouts.set_overview(false)')
     onScreenChanged: if (active && !screen) close(false)
 
-    Process {
-        id: query
-        property int generation: -1
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!root.active || query.generation !== root.generation)
-                    return;
-                try {
-                    const response = text.trim();
-                    if (!response.startsWith("{"))
-                        throw new Error(response || "No response from Hyprland");
-                    const state = JSON.parse(response);
-                    if (state.error) {
-                        root.error = state.error;
-                        console.warn("Overview:", state.error);
-                        Toaster.toast(Tr.tr("Native module unavailable"), Tr.tr("Rebuild Hyprstack for the running Hyprland and log in again."), "error");
-                        root.close(false);
-                        return;
-                    }
-                    if (!state.monitor || (root.nativeStarted && !state.renderer?.active)) {
-                        root.close(false);
-                        return;
-                    }
-                    // Lua represents empty arrays as objects.
-                    state.windows = Array.isArray(state.windows) ? state.windows : [];
-                    state.workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
-                    const previous = root.snapshot.windows ?? [];
-                    const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
-                    root.snapshot = state;
-                    const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
-                    if (ids.length && !ids.includes(root.selectedWorkspace))
-                        root.selectedWorkspace = ids.reduce((best, id) => Math.abs(id - root.selectedWorkspace) < Math.abs(best - root.selectedWorkspace) ? id : best, ids[0]);
-                    if (!state.windows.some(w => w.address === root.selectedAddress)) {
-                        const neighbours = previous.slice(previousIndex + 1).concat(previous.slice(0, Math.max(0, previousIndex)).reverse());
-                        const next = neighbours.find(w => w.workspace === root.selectedWorkspace && state.windows.some(live => live.address === w.address));
-                        root.selectedAddress = next?.address ?? state.windows.find(w => w.workspace === root.selectedWorkspace)?.address ?? "";
-                    }
-                    root.error = "";
-                    if (state.input?.action) {
-                        if (state.input.action === "accept") {
-                            root.selectedAddress = state.input.address ?? "";
-                            root.selectedWorkspace = state.input.workspace ?? root.selectedWorkspace;
-                            root.applyScene();
-                            root.close(true);
-                        } else root.close(false);
-                    } else root.applyScene();
-                } catch (e) {
-                    root.error = String(e);
-                    console.warn("Overview snapshot:", text.trim(), e);
-                    root.close(false);
-                }
+    function receiveSnapshot(text: string): void {
+        try {
+            const response = text.trim();
+            if (!response.startsWith("{"))
+                throw new Error(response || "No response from Hyprland");
+            const state = JSON.parse(response);
+            if (state.error) {
+                root.error = state.error;
+                console.warn("Overview:", state.error);
+                Toaster.toast(Tr.tr("Native module unavailable"), Tr.tr("Rebuild Hyprstack for the running Hyprland and log in again."), "error");
+                root.close(false);
+                return;
             }
+            if (!state.monitor || (root.nativeStarted && !state.renderer?.active)) {
+                root.close(false);
+                return;
+            }
+            // Lua represents empty arrays as objects.
+            state.windows = Array.isArray(state.windows) ? state.windows : [];
+            state.workspaces = Array.isArray(state.workspaces) ? state.workspaces : [];
+            const previous = root.snapshot.windows ?? [];
+            const previousIndex = previous.findIndex(w => w.address === root.selectedAddress);
+            root.snapshot = state;
+            const ids = root.stacking ? state.workspaces : Layout.workspaceIds(state);
+            if (ids.length && !ids.includes(root.selectedWorkspace))
+                root.selectedWorkspace = ids.reduce((best, id) => Math.abs(id - root.selectedWorkspace) < Math.abs(best - root.selectedWorkspace) ? id : best, ids[0]);
+            if (!state.windows.some(w => w.address === root.selectedAddress)) {
+                const neighbours = previous.slice(previousIndex + 1).concat(previous.slice(0, Math.max(0, previousIndex)).reverse());
+                const next = neighbours.find(w => w.workspace === root.selectedWorkspace && state.windows.some(live => live.address === w.address));
+                root.selectedAddress = next?.address ?? state.windows.find(w => w.workspace === root.selectedWorkspace)?.address ?? "";
+            }
+            root.error = "";
+            if (state.input?.action) {
+                if (state.input.action === "accept") {
+                    root.selectedAddress = state.input.address ?? "";
+                    root.selectedWorkspace = state.input.workspace ?? root.selectedWorkspace;
+                    root.applyScene();
+                    root.close(true);
+                } else root.close(false);
+            } else root.applyScene();
+        } catch (e) {
+            root.error = String(e);
+            console.warn("Overview snapshot:", text.trim(), e);
+            root.close(false);
         }
     }
 

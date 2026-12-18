@@ -9,6 +9,12 @@ import qs.services
 Singleton {
     property ShellRoot shellRoot
 
+    signal dismissWindowSwitcher()
+
+    // The output's state can disappear one event before the layer window.
+    // Keep its bindings closed during teardown, outside the live state list.
+    readonly property ScreenState disconnectedScreen: ScreenState { modelData: null }
+
     // What the search box should start with when the launcher next opens,
     // so a keybind can land directly in one of its modes.
     property string launcherPrefill

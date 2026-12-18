@@ -44,7 +44,11 @@ Item {
     onRegistrationChanged: Qt.callLater(sync)
     Component.onCompleted: sync()
 
-    function sync(): void { Tiling.configureHover(screen.name, registration); }
+    function sync(): void {
+        // A queued geometry update can outlive a removed output.
+        if (screen && Screens.screens.includes(screen))
+            Tiling.configureHover(screen.name, registration);
+    }
 
     // Reserve real drawer bounds and closed hover sensors alike. The hint
     // cannot claim the edge used to reveal sound and brightness controls.

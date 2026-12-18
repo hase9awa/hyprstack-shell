@@ -43,7 +43,7 @@ Scope {
                     return;
                 }
                 Overview.close(false);
-                WindowSwitcher.close();
+                ShellState.dismissWindowSwitcher();
                 ShellState.closeDrawers();
             }
         }

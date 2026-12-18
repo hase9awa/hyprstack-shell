@@ -16,6 +16,7 @@ Item {
     required property Props props
     required property ScreenState screenState
     readonly property int notifCount: Notifs.notClosed.length
+    readonly property bool scrolled: !view.atYBeginning
 
     anchors.fill: parent
     anchors.margins: Tokens.padding.medium

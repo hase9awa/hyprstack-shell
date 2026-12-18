@@ -148,6 +148,13 @@ tagged_rule(todo_app_tag, {
 tagged_rule(float_tag, { { class = "steam", title = "Friends List" } })
 tagged_rule(xwl_popup_tag, { { class = "steam", title = "" } })
 
+-- Dota can keep the aspect ratio of the first scrolling column even after
+-- going fullscreen. Preserve the requested window size until SDL takes over.
+hl.window_rule({
+    match = { class = "dota2", initial_title = "Dota 2", xwayland = true },
+    float = true,
+})
+
 -- Ueberzugpp
 hl.window_rule({ match = { class = "ueberzugpp_.*" }, float = true, no_initial_focus = true })
 

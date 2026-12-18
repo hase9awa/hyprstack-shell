@@ -15,6 +15,10 @@ StyledRect {
     property bool checked
     property alias disabled: stateLayer.disabled
     property bool isToggle
+    // Toggle buttons flip their look on click before the bound state catches
+    // up. Turn this off when `checked` mirrors an asynchronous backend that
+    // may fail, so a failed action doesn't leave the button looking active.
+    property bool optimisticToggle: true
     property bool isRound
 
     property bool radiusMorph: true
@@ -85,7 +89,7 @@ StyledRect {
         color: root.internalChecked ? root.activeOnColour : root.inactiveOnColour
         disabled: root.disabled
         onClicked: {
-            if (root.isToggle)
+            if (root.isToggle && root.optimisticToggle)
                 root.internalChecked = !root.internalChecked;
             root.clicked();
         }

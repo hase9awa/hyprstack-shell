@@ -21,7 +21,8 @@ static const struct wl_registry_listener listener = {global, removed};
 int main(int argc, char **argv) {
     const int keep_pointer = argc == 2 && !strcmp(argv[1], "--keep-pointer");
     if (!keep_pointer && argc != 5 && argc != 6) return 2;
-    const int wheel = argc == 6;
+    const int move = argc == 6 && !strcmp(argv[5], "move");
+    const int wheel = argc == 6 && !move;
     if (wheel && strcmp(argv[5], "up") && strcmp(argv[5], "down")) return 2;
     struct wl_display *display = wl_display_connect(NULL);
     if (!display) return 3;
@@ -46,7 +47,7 @@ int main(int argc, char **argv) {
         zwlr_virtual_pointer_v1_axis_source(pointer, WL_POINTER_AXIS_SOURCE_WHEEL);
         zwlr_virtual_pointer_v1_axis_discrete(pointer, 2, WL_POINTER_AXIS_VERTICAL_SCROLL,
                                             wl_fixed_from_int(direction * 15), direction);
-    } else {
+    } else if (!move) {
         zwlr_virtual_pointer_v1_button(pointer, 2, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
         zwlr_virtual_pointer_v1_frame(pointer);
         wl_display_roundtrip(display);

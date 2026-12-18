@@ -11,10 +11,14 @@ Item {
     property int lastPageIdx
     property int animOff
     property Item currentItem
+    property int pageRequest: 0
 
     function loadPage(idx: int): void {
-        if (currentItem)
+        const request = ++pageRequest;
+        if (currentItem) {
             currentItem.destroy();
+            currentItem = null;
+        }
 
         const comp = PageCompRegistry.pageComps[idx] ?? PageCompRegistry.placeholderComp;
         const incubator = comp.incubateObject(container, {
@@ -22,6 +26,11 @@ Item {
         });
 
         const attach = () => {
+            // A search or a second navigation can overtake a pending page.
+            if (request !== root.pageRequest) {
+                incubator.object.destroy();
+                return;
+            }
             incubator.object.anchors.fill = container;
             currentItem = incubator.object;
         };
