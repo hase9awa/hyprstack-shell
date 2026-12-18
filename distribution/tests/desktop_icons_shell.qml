@@ -81,7 +81,7 @@ ShellRoot {
                 clipboard: DesktopIcons.clipboard,
                 width: v?.width ?? 0, height: v?.height ?? 0,
                 columns: v?.columns ?? 0, rows: v?.rows ?? 0,
-                size: DesktopIcons.size, sizeSlider: !!root.sizeSlider(),
+                size: DesktopIcons.iconSize, sizeSlider: !!root.sizeSlider(),
                 cell: {width: v?.cellWidth ?? 0, height: v?.cellHeight ?? 0,
                     left: v?.marginLeft ?? 0, top: v?.marginTop ?? 0},
                 primary: DesktopIcons.primaryScreen,
@@ -102,6 +102,12 @@ ShellRoot {
             if (!panel) return "null";
             const pos = panel.mapToItem(null, 0, 0);
             return JSON.stringify({x: pos.x, y: pos.y, w: panel.width, h: panel.height});
+        }
+        function sliderRect(): string {
+            const slider = root.sizeSlider();
+            if (!slider) return "null";
+            const pos = slider.mapToItem(null, 0, 0);
+            return JSON.stringify({x: pos.x, y: pos.y, w: slider.width, h: slider.height});
         }
         function rename(path: string, name: string): void {
             const v = root.view();

@@ -266,9 +266,9 @@ PageBase {
             visible: DesktopIcons.enabled
             icon: "photo_size_select_large"
             label: Tr.tr("Desktop icon size")
-            valueLabel: `${DesktopIcons.size}%`
-            value: (DesktopIcons.size - 60) / 100
-            onMoved: value => DesktopIcons.setSize(60 + value * 100)
+            valueLabel: `${DesktopIcons.iconSize} px`
+            value: (DesktopIcons.iconSize - 24) / 104
+            onMoved: value => DesktopIcons.setSize(24 + value * 104)
         }
 
         ToggleRow {

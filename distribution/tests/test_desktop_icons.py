@@ -179,11 +179,14 @@ def main():
         base_cell = status()["cell"]["width"]
         ipc("emptyMenu")
         wait(lambda: status()["sizeSlider"], "size slider in the menu")
-        ipc("setIconSize", 140)
-        wait(lambda: status()["cell"]["width"] > base_cell, "icon size applied")
-        wait(lambda: json.loads(profile.read_text()).get("background", {}).get("desktopIcons", {}).get("size") == 140,
+        # Drag-free real click near the right end of the slider.
+        slider = json.loads(ipc("sliderRect"))
+        click_point(slider["x"] + slider["w"] * 0.8, slider["y"] + slider["h"] / 2)
+        wait(lambda: status()["size"] > 52, "icon size applied")
+        wait(lambda: status()["cell"]["width"] > base_cell, "icon cells grow")
+        wait(lambda: json.loads(profile.read_text()).get("background", {}).get("desktopIcons", {}).get("iconSize") > 52,
             "saved icon size")
-        ipc("setIconSize", 100)
+        ipc("setIconSize", 52)
         wait(lambda: abs(status()["cell"]["width"] - base_cell) < 1, "icon size restored")
         ipc("closeMenu")
         print("PASS: the desktop menu slider changes and saves the icon size", flush=True)

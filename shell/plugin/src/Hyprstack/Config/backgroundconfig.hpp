@@ -50,8 +50,8 @@ class DesktopIcons : public settings::ObjectNode {
     CONFIG_NODE(DesktopIcons, settings::ObjectNode)
 
     CONFIG_PROPERTY(bool, enabled, false)
-    // Percent of the base icon and cell size.
-    CONFIG_PROPERTY(int, size, 100)
+    // Edge of the icon image in logical pixels.
+    CONFIG_PROPERTY(int, iconSize, 52)
 };
 
 class BackgroundConfig : public settings::ObjectNode {

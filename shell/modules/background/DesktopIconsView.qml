@@ -27,9 +27,10 @@ Item {
     readonly property string screenName: screen?.name ?? ""
     readonly property bool editing: renamePanel.visible || appPicker.opened
 
-    readonly property real iconScale: DesktopIcons.size / 100
-    readonly property real cellWidth: 96 * Tokens.scale * iconScale
-    readonly property real cellHeight: 104 * Tokens.scale * iconScale
+    readonly property int iconSize: DesktopIcons.iconSize
+    readonly property real iconScale: iconSize / 52
+    readonly property real cellWidth: (iconSize + 44) * Tokens.scale
+    readonly property real cellHeight: (iconSize + 52) * Tokens.scale
     readonly property real marginLeft: Tokens.padding.extraLargeIncreased
     readonly property real marginTop: Tokens.padding.extraLargeIncreased
     readonly property real marginRight: Tokens.padding.extraLargeIncreased
@@ -776,7 +777,7 @@ Item {
                     spacing: Tokens.spacing.extraSmall
 
                     Item {
-                        width: Math.round(52 * Tokens.scale * root.iconScale)
+                        width: Math.round(root.iconSize * Tokens.scale)
                         height: width
                         x: (parent.width - width) / 2
 
@@ -964,19 +965,34 @@ Item {
     Component {
         id: sizeSliderComponent
 
-        RowLayout {
-            spacing: Tokens.spacing.small
+        ColumnLayout {
+            spacing: Tokens.spacing.extraSmall
 
-            MaterialIcon {
-                Layout.alignment: Qt.AlignVCenter
-                text: "photo_size_select_large"
-                color: Colours.palette.m3onSurfaceVariant
-            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small
 
-            StyledText {
-                Layout.alignment: Qt.AlignVCenter
-                text: Tr.tr("Icon size")
-                color: Colours.palette.m3onSurface
+                MaterialIcon {
+                    Layout.alignment: Qt.AlignVCenter
+                    text: "photo_size_select_large"
+                    color: Colours.palette.m3onSurfaceVariant
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                    text: Tr.tr("Icon size")
+                    elide: Text.ElideRight
+                    color: Colours.palette.m3onSurface
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignVCenter
+                    horizontalAlignment: Text.AlignRight
+                    text: `${DesktopIcons.iconSize} px`
+                    color: Colours.palette.m3onSurfaceVariant
+                }
             }
 
             StyledSlider {
@@ -984,19 +1000,11 @@ Item {
 
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                from: 60
-                to: 160
-                stepSize: 5
-                value: DesktopIcons.size
+                from: 24
+                to: 128
+                stepSize: 2
+                value: DesktopIcons.iconSize
                 onInteraction: position => DesktopIcons.setSize(from + (to - from) * position)
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: 40 * Tokens.scale
-                horizontalAlignment: Text.AlignRight
-                text: `${DesktopIcons.size}%`
-                color: Colours.palette.m3onSurfaceVariant
             }
         }
     }

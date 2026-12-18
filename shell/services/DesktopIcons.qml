@@ -14,8 +14,8 @@ Singleton {
     // whether they are shown: they belong to the floating desktop, not to the
     // scrolling tape that covers it.
     readonly property bool enabled: GlobalConfig.background.desktopIcons.enabled
-    // Percent of the base icon and cell size.
-    readonly property int size: Math.max(60, Math.min(160, GlobalConfig.background.desktopIcons.size))
+    // Edge of the icon image in logical pixels.
+    readonly property int iconSize: Math.max(24, Math.min(128, GlobalConfig.background.desktopIcons.iconSize))
     // Saved grid cell for each entry, per screen: {screen: {path: [column, row]}}.
     // Screens that go away keep their entries, so the icons come back with the
     // display instead of being lost.
@@ -48,7 +48,7 @@ Singleton {
     }
 
     function setSize(value: int): void {
-        GlobalConfig.background.desktopIcons.size = Math.max(60, Math.min(160, Math.round(value)));
+        GlobalConfig.background.desktopIcons.iconSize = Math.max(24, Math.min(128, Math.round(value)));
     }
 
     // Where an icon belongs: the saved screen that has it, else the primary.
@@ -251,7 +251,7 @@ Singleton {
         }
 
         function size(): string {
-            return `${root.size}`;
+            return `${root.iconSize}`;
         }
     }
 }
