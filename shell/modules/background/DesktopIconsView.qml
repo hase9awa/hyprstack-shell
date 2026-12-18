@@ -67,6 +67,24 @@ Item {
     // Entries still to move into a folder.
     property var moveQueue: []
 
+    // Cursor position on the virtual desktop, read from the compositor for
+    // actions that have no click of their own, and where new or pasted icons
+    // land: the display and cell under the cursor.
+    property point cursor: Qt.point(-1, -1)
+    property string createScreen: ""
+    property var createCell: [0, 0]
+    property string pasteScreen: ""
+    property var pasteCell: [0, 0]
+
+    // Keys belong to the desktop while the pointer is on the canvas or a
+    // field is open; a window above takes the pointer, and the keys with it.
+    readonly property bool hovered: canvasHover.hovered
+    readonly property bool wantsKeyboard: editing || hovered
+
+    HoverHandler {
+        id: canvasHover
+    }
+
     function entries(): var {
         return [...(files.entries ?? [])];
     }
@@ -130,13 +148,40 @@ Item {
         return null;
     }
 
+    function gridSize(monitor: var): var {
+        if (!monitor)
+            return {columns: 1, rows: 1};
+        return {
+            columns: Math.max(1, Math.floor((monitor.width - marginLeft - marginRight) / cellWidth)),
+            rows: Math.max(1, Math.floor((monitor.height - marginTop - marginBottom) / cellHeight))
+        };
+    }
+
+    function gridFor(screenName: string): var {
+        return gridSize(Hypr.monitors.values.find(item => item.name === screenName));
+    }
+
     function cellOn(monitor: var, x: real, y: real): var {
-        const columns = Math.max(1, Math.floor((monitor.width - marginLeft - marginRight) / cellWidth));
-        const rows = Math.max(1, Math.floor((monitor.height - marginTop - marginBottom) / cellHeight));
+        const grid = gridSize(monitor);
         return [
-            Math.max(0, Math.min(columns - 1, Math.round((x - monitor.x - marginLeft) / cellWidth))),
-            Math.max(0, Math.min(rows - 1, Math.round((y - monitor.y - marginTop) / cellHeight)))
+            Math.max(0, Math.min(grid.columns - 1, Math.round((x - monitor.x - marginLeft) / cellWidth))),
+            Math.max(0, Math.min(grid.rows - 1, Math.round((y - monitor.y - marginTop) / cellHeight)))
         ];
+    }
+
+    // Display and cell under the cursor, falling back to this view.
+    function targetPlacement(): var {
+        const monitor = cursor.x >= 0 ? monitorAt(cursor.x, cursor.y) : null;
+        const target = monitor ?? Hypr.monitorFor(screen);
+        if (!target)
+            return null;
+        return {screen: target.name, cell: monitor ? cellOn(monitor, cursor.x, cursor.y) : [0, 0]};
+    }
+
+    // Runs an action once the compositor has told us where the cursor is.
+    function withCursor(action: var): void {
+        cursorProcess.action = action;
+        cursorProcess.running = true;
     }
 
     // The cell this display would take the dragged icon on, for the highlight.
@@ -440,12 +485,17 @@ Item {
     }
 
     function startCreate(folder: bool, x: real, y: real): void {
-        creating = true;
-        creatingFolder = folder;
-        renamingPath = "";
-        renameField.text = uniqueName(folder ? Tr.tr("New folder") : Tr.tr("New file"));
-        placeEditor(x, y + Tokens.spacing.small);
-        showEditor();
+        withCursor(() => {
+            const placement = targetPlacement();
+            creating = true;
+            creatingFolder = folder;
+            createScreen = placement?.screen ?? screenName;
+            createCell = placement?.cell ?? [0, 0];
+            renamingPath = "";
+            renameField.text = uniqueName(folder ? Tr.tr("New folder") : Tr.tr("New file"));
+            placeEditor(x, y + Tokens.spacing.small);
+            showEditor();
+        });
     }
 
     function cancelEdit(): void {
@@ -540,7 +590,12 @@ Item {
 
     function pasteFromClipboard(directory: string): void {
         pasteDirectory = directory || Paths.desktop;
-        clipboardTypes.running = true;
+        withCursor(() => {
+            const placement = targetPlacement();
+            pasteScreen = placement?.screen ?? screenName;
+            pasteCell = placement?.cell ?? [0, 0];
+            clipboardTypes.running = true;
+        });
     }
 
     function readClipboardTypes(types: string): void {
@@ -618,6 +673,10 @@ Item {
     function pasteNext(): void {
         if (!pasteQueue.length) {
             selection = pasteTargets;
+            if (pasteTargets.length) {
+                const grid = gridFor(pasteScreen);
+                DesktopIcons.placeMany(pasteScreen, pasteTargets, pasteCell, grid.columns, grid.rows);
+            }
             pasteTargets = [];
             if (pasteCut) {
                 DesktopIcons.clearCutClipboard();
@@ -667,6 +726,70 @@ Item {
         function onPositionsChanged(): void {
             root.relayout();
             root.prune();
+        }
+    }
+
+    // Keys on the desktop, named so the menu and the tests share them.
+    function copySelection(cut: bool): void {
+        if (selection.length > 0)
+            copyToClipboard(selection, cut);
+    }
+
+    function pasteSelection(): void {
+        pasteFromClipboard(Paths.desktop);
+    }
+
+    function selectAll(): void {
+        selection = entries().filter(entry => onThisScreen(entry.path)).map(entry => entry.path);
+    }
+
+    function clearSelection(): void {
+        selection = [];
+    }
+
+    Shortcut {
+        sequence: "Ctrl+C"
+        enabled: !root.editing
+        onActivated: root.copySelection(false)
+    }
+    Shortcut {
+        sequence: "Ctrl+X"
+        enabled: !root.editing
+        onActivated: root.copySelection(true)
+    }
+    Shortcut {
+        sequence: "Ctrl+V"
+        enabled: !root.editing
+        onActivated: root.pasteSelection()
+    }
+    Shortcut {
+        sequence: "Ctrl+A"
+        enabled: !root.editing
+        onActivated: root.selectAll()
+    }
+    Shortcut {
+        sequence: "Delete"
+        enabled: !root.editing && root.selection.length > 0
+        onActivated: root.trash(root.selection)
+    }
+    Shortcut {
+        sequence: "F2"
+        enabled: !root.editing && root.selection.length === 1
+        onActivated: root.startRename(root.selection[0])
+    }
+    Shortcut {
+        sequence: "Return"
+        enabled: !root.editing && root.selection.length > 0
+        onActivated: root.openEntry(root.entryFor(root.selection[0]))
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: !root.editing
+        onActivated: {
+            if (contextMenu.expanded)
+                contextMenu.expanded = false;
+            else
+                root.clearSelection();
         }
     }
 
@@ -1064,6 +1187,29 @@ Item {
         }
     }
 
+    // Where the cursor is, for actions that have no click of their own.
+    Process {
+        id: cursorProcess
+
+        property var action: null
+
+        command: ["hyprctl", "cursorpos"]
+        stdout: StdioCollector {
+            id: cursorOutput
+        }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) {
+                const point = cursorOutput.text.trim().split(",").map(value => parseInt(value));
+                if (point.length === 2 && !isNaN(point[0]) && !isNaN(point[1]))
+                    root.cursor = Qt.point(point[0], point[1]);
+            }
+            const action = cursorProcess.action;
+            cursorProcess.action = null;
+            if (action)
+                action();
+        }
+    }
+
     Process {
         id: createProcess
 
@@ -1071,6 +1217,8 @@ Item {
 
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
+                const grid = root.gridFor(root.createScreen);
+                DesktopIcons.placeMany(root.createScreen, [path], root.createCell, grid.columns, grid.rows);
                 root.selection = [path];
                 root.cancelEdit();
             } else {

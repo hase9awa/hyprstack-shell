@@ -62,7 +62,6 @@ ShellRoot {
         const parts = root.components();
         return parts?.background ? parts.find("desktopIconSizeSlider", parts.background.contentItem) : null;
     }
-
     IpcHandler {
         target: "desktopIconsTest"
 
@@ -82,6 +81,7 @@ ShellRoot {
                 width: v?.width ?? 0, height: v?.height ?? 0,
                 columns: v?.columns ?? 0, rows: v?.rows ?? 0,
                 size: DesktopIcons.iconSize, sizeSlider: !!root.sizeSlider(),
+                wantsKeyboard: v?.wantsKeyboard ?? false, hovered: v?.hovered ?? false,
                 cell: {width: v?.cellWidth ?? 0, height: v?.cellHeight ?? 0,
                     left: v?.marginLeft ?? 0, top: v?.marginTop ?? 0},
                 primary: DesktopIcons.primaryScreen,
@@ -137,6 +137,18 @@ ShellRoot {
         function setEditText(text: string): void {
             const editor = root.field();
             if (editor) editor.text = text;
+        }
+        function copy(): void {
+            root.view()?.copySelection(false);
+        }
+        function paste(): void {
+            root.view()?.pasteSelection();
+        }
+        function selectAll(): void {
+            root.view()?.selectAll();
+        }
+        function clearSelection(): void {
+            root.view()?.clearSelection();
         }
         function setIconSize(value: int): void {
             DesktopIcons.setSize(value);

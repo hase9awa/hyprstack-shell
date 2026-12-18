@@ -117,6 +117,27 @@ Singleton {
         update(next, [fromScreen, toScreen]);
     }
 
+    // Places a batch of icons on one screen from a starting cell, filling the
+    // next free cells in column order.
+    function placeMany(screen: string, paths: var, startCell: var, columns: int, rows: int): void {
+        if (!paths.length || columns < 1 || rows < 1)
+            return;
+        const next = clone();
+        const map = next[screen] ?? {};
+        const occupied = (column, row) => Object.keys(map)
+            .some(path => map[path][0] === column && map[path][1] === row);
+        let index = Math.max(0, startCell[0] * rows + startCell[1]);
+        const last = columns * rows - 1;
+        for (const path of paths) {
+            while (index < last && occupied(Math.floor(index / rows), index % rows))
+                index++;
+            map[path] = [Math.floor(index / rows), index % rows];
+            index = Math.min(index + 1, last);
+        }
+        next[screen] = map;
+        update(next, [screen]);
+    }
+
     function rename(oldPath: string, newPath: string): void {
         const next = {};
         for (const screen in positions) {

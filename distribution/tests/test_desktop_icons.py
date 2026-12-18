@@ -379,6 +379,33 @@ def main():
         assert dropped == [2, 0], (dropped, first_monitor, cell)
         print("PASS: dragging an icon to another display moves it there", flush=True)
 
+        # Keys and new icons follow the pointer's display.
+        ipc("closeMenu")
+        ipc("select", str(desktop / "gamma.txt"))
+        ipc("copy")
+        wait(lambda: status()["clipboard"]["paths"] == [str(desktop / "gamma.txt")], "copied by shortcut")
+        second_monitor = next(monitor for monitor in monitors if monitor["name"] == second)
+        click_point(second_monitor["x"] + 60, second_monitor["y"] + 60)
+        wait(lambda: not status()["wantsKeyboard"], "keys leave the canvas display")
+        ipc("paste")
+        wait(lambda: (desktop / "gamma (2).txt").exists(), "pasted by shortcut")
+        wait(lambda: positions(second).get(str(desktop / "gamma (2).txt")) is not None, "pasted on the pointer display")
+        print("PASS: Ctrl+C and Ctrl+V follow the pointer display", flush=True)
+
+        ipc("action", "new-folder")
+        wait(lambda: status()["editing"], "new folder editor")
+        created = status()["editText"]
+        ipc("commit")
+        wait(lambda: (desktop / created).is_dir(), "created folder")
+        wait(lambda: positions(second).get(str(desktop / created)) is not None, "created on the pointer display")
+        print("PASS: new entries are created on the pointer display", flush=True)
+
+        ipc("selectAll")
+        wait(lambda: len(status()["selection"]) > 0, "select all")
+        ipc("clearSelection")
+        wait(lambda: status()["selection"] == [], "escape clears the selection")
+        print("PASS: Ctrl+A and Escape", flush=True)
+
         ipc("toggle", "false")
         wait(lambda: not status()["view"], "icons disabled")
         assert not status()["visible"]
