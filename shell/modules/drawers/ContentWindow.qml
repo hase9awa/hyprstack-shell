@@ -191,6 +191,8 @@ StyledWindow {
         id: backgroundLayer
         anchors.fill: parent
         opacity: root.surfaceColour.a
+        // Apply opacity to the joined surface rather than each overlapping shape.
+        layer.enabled: root.surfaceColour.a < 1
 
         BlobGroup {
             id: blobGroup
