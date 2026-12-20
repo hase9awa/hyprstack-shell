@@ -34,6 +34,7 @@ WlSessionLockSurface {
 
     Connections {
         function onUnlock(): void {
+            console.info("LockSurface: unlocking");
             root.revealingDesktop = true;
             unlockAnim.start();
         }
@@ -101,7 +102,8 @@ WlSessionLockSurface {
     // Jumps the intro to its end. Used when the lock is already active (a
     // recreated surface or a shell restored while locked) and when the system
     // wakes up mid-animation, so the desktop never shows through.
-    function finishIntro(): void {
+    function finishIntro(reason: string): void {
+        console.info("LockSurface: finishing intro (" + reason + ")");
         initAnim.stop();
         background.opacity = 1;
         lockContent.scale = 1;
@@ -115,16 +117,18 @@ WlSessionLockSurface {
     }
 
     Component.onCompleted: {
+        console.info("LockSurface: created on " + (screen?.name ?? "?") + ", secure: " + lock.secure);
         if (lock.secure)
-            finishIntro();
+            finishIntro("restored");
         else
             initAnim.start();
     }
 
     Connections {
         function onResumed(): void {
+            console.info("LockSurface: resumed, intro running: " + initAnim.running);
             if (initAnim.running)
-                root.finishIntro();
+                root.finishIntro("resume");
         }
 
         target: SessionManager
@@ -132,6 +136,8 @@ WlSessionLockSurface {
 
     ParallelAnimation {
         id: initAnim
+
+        onFinished: console.info("LockSurface: intro finished")
 
         Anim {
             target: background
