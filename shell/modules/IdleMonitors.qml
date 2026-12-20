@@ -71,7 +71,9 @@ Scope {
 
     Connections {
         function onSecureStateChanged(): void {
-            if (root.lock.lock.secure)
+            // Only while a sleep is pending: a surface restored after resume
+            // must not release the inhibitor taken for the next sleep.
+            if (root.lock.lock.secure && SessionManager.preparingForSleep)
                 sleepReleaseTimer.restart();
         }
 

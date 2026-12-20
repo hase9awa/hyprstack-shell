@@ -18,8 +18,12 @@ class SessionManager : public QObject {
     QML_ELEMENT
     QML_SINGLETON
 
+    Q_PROPERTY(bool preparingForSleep READ preparingForSleep NOTIFY preparingForSleepChanged)
+
 public:
     explicit SessionManager(QObject* parent = nullptr);
+
+    [[nodiscard]] bool preparingForSleep() const { return m_preparingForSleep; }
 
     Q_INVOKABLE void logout();
     Q_INVOKABLE void suspend();
@@ -39,6 +43,7 @@ signals:
     void resumed();
     void lockRequested();
     void unlockRequested();
+    void preparingForSleepChanged();
 
 private slots:
     void handlePrepareForSleep(bool sleep);
@@ -59,6 +64,7 @@ private:
     QDBusUnixFileDescriptor m_sleepInhibitor;
     QTimer m_sleepReleaseTimeout;
     bool m_sleepInhibitorPending = false;
+    bool m_preparingForSleep = false;
 };
 
 } // namespace hyprstack::services

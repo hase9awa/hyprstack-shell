@@ -195,13 +195,19 @@ void SessionManager::callSession(const QString& method) {
 
 void SessionManager::handlePrepareForSleep(bool sleep) {
     if (sleep) {
+        qCInfo(lcSessionManager) << "System is preparing to sleep";
+        m_preparingForSleep = true;
+        emit preparingForSleepChanged();
         emit aboutToSleep();
         // QML releases the inhibitor once the lock is painted; this keeps a
         // broken lock from holding suspend forever (logind caps the wait too).
         m_sleepReleaseTimeout.start();
     } else {
+        qCInfo(lcSessionManager) << "System resumed";
         emit resumed();
         releaseSleepInhibitor();
+        m_preparingForSleep = false;
+        emit preparingForSleepChanged();
         acquireSleepInhibitor();
     }
 }
@@ -222,16 +228,28 @@ void SessionManager::acquireSleepInhibitor() {
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* self) {
         const QDBusPendingReply<QDBusUnixFileDescriptor> reply = *self;
         m_sleepInhibitorPending = false;
-        if (reply.isError())
+        if (reply.isError()) {
             qCWarning(lcSessionManager) << "Failed to take sleep inhibitor:" << reply.error().message();
-        else
+        } else {
             m_sleepInhibitor = reply.value();
+            if (m_sleepInhibitor.isValid())
+                qCInfo(lcSessionManager) << "Took sleep inhibitor, fd" << m_sleepInhibitor.fileDescriptor();
+            else
+                qCWarning(lcSessionManager) << "Sleep inhibitor reply did not carry a valid file descriptor";
+        }
         self->deleteLater();
     });
 }
 
 void SessionManager::releaseSleepInhibitor() {
+    // A queued QML timer can fire after resume; it must never close the
+    // inhibitor taken for the next sleep.
+    if (!m_preparingForSleep)
+        return;
+
     m_sleepReleaseTimeout.stop();
+    if (m_sleepInhibitor.isValid())
+        qCInfo(lcSessionManager) << "Releasing sleep inhibitor";
     m_sleepInhibitor = QDBusUnixFileDescriptor();
 }
 
