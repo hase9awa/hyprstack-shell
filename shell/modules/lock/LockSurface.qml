@@ -117,14 +117,24 @@ WlSessionLockSurface {
     }
 
     Component.onCompleted: {
-        console.info("LockSurface: created on " + (screen?.name ?? "?") + ", secure: " + lock.secure);
+        console.info("LockSurface: created on " + (screen?.name ?? "?") + ", secure: " + lock.secure + ", preparing: " + SessionManager.preparingForSleep);
         if (lock.secure)
             finishIntro("restored");
+        else if (SessionManager.preparingForSleep)
+            finishIntro("sleep");
         else
             initAnim.start();
     }
 
     Connections {
+        function onAboutToSleep(): void {
+            // The compositor can confirm the lock while this intro is still
+            // playing; suspending then would freeze it and reveal the
+            // desktop backdrop on wake.
+            if (initAnim.running)
+                root.finishIntro("sleep");
+        }
+
         function onResumed(): void {
             console.info("LockSurface: resumed, intro running: " + initAnim.running);
             if (initAnim.running)
