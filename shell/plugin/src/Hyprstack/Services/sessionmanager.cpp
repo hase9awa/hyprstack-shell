@@ -42,6 +42,11 @@ SessionManager::SessionManager(QObject* parent)
     if (!ok)
         qCWarning(lcSessionManager) << "Failed to connect to PrepareForSleep signal:" << bus->lastError().message();
 
+    m_sleepReleaseTimeout.setSingleShot(true);
+    m_sleepReleaseTimeout.setInterval(2000);
+    connect(&m_sleepReleaseTimeout, &QTimer::timeout, this, &SessionManager::releaseSleepInhibitor);
+    acquireSleepInhibitor();
+
     auto sessionMsg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"GetSession"_s);
     sessionMsg.setArguments({ u"auto"_s });
     const QDBusReply<QDBusObjectPath> sessionReply = bus->call(sessionMsg);
@@ -191,9 +196,43 @@ void SessionManager::callSession(const QString& method) {
 void SessionManager::handlePrepareForSleep(bool sleep) {
     if (sleep) {
         emit aboutToSleep();
+        // QML releases the inhibitor once the lock is painted; this keeps a
+        // broken lock from holding suspend forever (logind caps the wait too).
+        m_sleepReleaseTimeout.start();
     } else {
         emit resumed();
+        releaseSleepInhibitor();
+        acquireSleepInhibitor();
     }
+}
+
+void SessionManager::acquireSleepInhibitor() {
+    if (m_sleepInhibitor.isValid() || m_sleepInhibitorPending)
+        return;
+
+    auto bus = getSystemBus();
+    if (!bus)
+        return;
+
+    m_sleepInhibitorPending = true;
+    auto msg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"Inhibit"_s);
+    msg.setArguments({ u"sleep"_s, u"Hyprstack"_s, u"Locking the session before sleep"_s, u"delay"_s });
+
+    const auto* watcher = new QDBusPendingCallWatcher(bus->asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* self) {
+        const QDBusPendingReply<QDBusUnixFileDescriptor> reply = *self;
+        m_sleepInhibitorPending = false;
+        if (reply.isError())
+            qCWarning(lcSessionManager) << "Failed to take sleep inhibitor:" << reply.error().message();
+        else
+            m_sleepInhibitor = reply.value();
+        self->deleteLater();
+    });
+}
+
+void SessionManager::releaseSleepInhibitor() {
+    m_sleepReleaseTimeout.stop();
+    m_sleepInhibitor = QDBusUnixFileDescriptor();
 }
 
 void SessionManager::handleLockRequested() {

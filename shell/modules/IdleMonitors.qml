@@ -38,7 +38,23 @@ Scope {
 
     Connections {
         function onAboutToSleep(): void {
-            if (GlobalConfig.general.idle.lockBeforeSleep)
+            if (!GlobalConfig.general.idle.lockBeforeSleep) {
+                SessionManager.releaseSleepInhibitor();
+                return;
+            }
+            if (root.lock.lock.secure)
+                sleepReleaseTimer.restart();
+            else
+                root.lock.lock.locked = true;
+        }
+
+        function onResumed(): void {
+            // The release timer may have been frozen mid-wait by suspend;
+            // don't let it close the inhibitor taken for the next sleep.
+            sleepReleaseTimer.stop();
+            // A PrepareForSleep that arrived too late must not leave the
+            // session unlocked after waking up.
+            if (GlobalConfig.general.idle.lockBeforeSleep && !root.lock.lock.locked)
                 root.lock.lock.locked = true;
         }
 
@@ -51,6 +67,23 @@ Scope {
         }
 
         target: SessionManager
+    }
+
+    Connections {
+        function onSecureStateChanged(): void {
+            if (root.lock.lock.secure)
+                sleepReleaseTimer.restart();
+        }
+
+        target: root.lock.lock
+    }
+
+    // Gives the compositor a frame to paint the lock before suspend proceeds.
+    Timer {
+        id: sleepReleaseTimer
+
+        interval: 200
+        onTriggered: SessionManager.releaseSleepInhibitor()
     }
 
     Variants {

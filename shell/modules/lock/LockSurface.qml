@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell.Wayland
 import Hyprstack.Config
+import Hyprstack.Services
 import qs.components
 import qs.components.images
 import qs.services
@@ -25,10 +26,15 @@ WlSessionLockSurface {
     contentItem.Config.screen: screen.name
     contentItem.Tokens.screen: screen.name
 
-    color: "transparent"
+    // The lock is opaque from its first frame so a half-finished intro (or a
+    // recreated surface after waking up) never reveals the desktop. It only
+    // becomes transparent again while unlocking.
+    property bool revealingDesktop: false
+    color: revealingDesktop ? "transparent" : Colours.palette.m3surface
 
     Connections {
         function onUnlock(): void {
+            root.revealingDesktop = true;
             unlockAnim.start();
         }
 
@@ -92,10 +98,40 @@ WlSessionLockSurface {
         }
     }
 
+    // Jumps the intro to its end. Used when the lock is already active (a
+    // recreated surface or a shell restored while locked) and when the system
+    // wakes up mid-animation, so the desktop never shows through.
+    function finishIntro(): void {
+        initAnim.stop();
+        background.opacity = 1;
+        lockContent.scale = 1;
+        lockContent.rotation = 360;
+        lockContent.dashboardProgress = 1;
+        lockIcon.rotation = 360;
+        lockIcon.opacity = 0;
+        content.opacity = 1;
+        content.scale = 1;
+        lockBg.radius = lockContent.Tokens.rounding.extraLarge * 1.5;
+    }
+
+    Component.onCompleted: {
+        if (lock.secure)
+            finishIntro();
+        else
+            initAnim.start();
+    }
+
+    Connections {
+        function onResumed(): void {
+            if (initAnim.running)
+                root.finishIntro();
+        }
+
+        target: SessionManager
+    }
+
     ParallelAnimation {
         id: initAnim
-
-        running: true
 
         Anim {
             target: background
