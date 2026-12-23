@@ -34,6 +34,8 @@ WlSessionLockSurface {
 
     Connections {
         function onUnlock(): void {
+            if (SessionManager.preparingForSleep && GlobalConfig.general.idle.lockBeforeSleep)
+                return;
             root.revealingDesktop = true;
             unlockAnim.start();
         }
@@ -104,6 +106,7 @@ WlSessionLockSurface {
     function finishIntro(): void {
         initAnim.stop();
         background.opacity = 1;
+        lockContent.opacity = 1;
         lockContent.scale = 1;
         lockContent.rotation = 360;
         lockContent.dashboardProgress = 1;
@@ -116,8 +119,11 @@ WlSessionLockSurface {
 
     Component.onCompleted: {
         // Restored surfaces and the sleep lock skip the intro: there is no
-        // time for it before suspend and it would resume on wake.
-        if (lock.secure || SessionManager.preparingForSleep)
+        // time for it before suspend and it would resume on wake. Avoid
+        // starting a screen capture on a locked or suspending output.
+        const immediate = lock.secure || SessionManager.preparingForSleep;
+        backdrop.sourceComponent = immediate || contentItem.Config.lock.useWallpaper ? wallpaperBackground : screencopyBackground;
+        if (immediate)
             finishIntro();
         else
             initAnim.start();
@@ -125,6 +131,12 @@ WlSessionLockSurface {
 
     Connections {
         function onAboutToSleep(): void {
+            // A pending PropertyAction must not unlock the session on wake.
+            if (unlockAnim.running && GlobalConfig.general.idle.lockBeforeSleep) {
+                unlockAnim.stop();
+                root.revealingDesktop = false;
+                root.finishIntro();
+            }
             // The compositor can confirm the lock while this intro is still
             // playing; suspending then would freeze it and reveal the
             // desktop backdrop on wake.
@@ -220,8 +232,8 @@ WlSessionLockSurface {
         }
 
         Loader {
+            id: backdrop
             anchors.fill: parent
-            sourceComponent: Config.lock.useWallpaper ? wallpaperBackground : screencopyBackground
         }
     }
 

@@ -45,7 +45,8 @@ SessionManager::SessionManager(QObject* parent)
     m_sleepReleaseTimeout.setSingleShot(true);
     m_sleepReleaseTimeout.setInterval(2000);
     connect(&m_sleepReleaseTimeout, &QTimer::timeout, this, &SessionManager::releaseSleepInhibitor);
-    acquireSleepInhibitor();
+    if (ok)
+        acquireSleepInhibitor();
 
     auto sessionMsg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"GetSession"_s);
     sessionMsg.setArguments({ u"auto"_s });
@@ -197,11 +198,11 @@ void SessionManager::handlePrepareForSleep(bool sleep) {
     if (sleep) {
         qCInfo(lcSessionManager) << "System is preparing to sleep";
         m_preparingForSleep = true;
+        // Arm before signalling: a synchronous release (locking disabled)
+        // must cancel the timeout and invalidate any in-flight Inhibit reply.
+        m_sleepReleaseTimeout.start();
         emit preparingForSleepChanged();
         emit aboutToSleep();
-        // QML releases the inhibitor once the lock is painted; this keeps a
-        // broken lock from holding suspend forever (logind caps the wait too).
-        m_sleepReleaseTimeout.start();
     } else {
         qCInfo(lcSessionManager) << "System resumed";
         emit resumed();
@@ -230,7 +231,7 @@ void SessionManager::acquireSleepInhibitor() {
         m_sleepInhibitorPending = false;
         if (reply.isError()) {
             qCWarning(lcSessionManager) << "Failed to take sleep inhibitor:" << reply.error().message();
-        } else {
+        } else if (!m_preparingForSleep || m_sleepReleaseTimeout.isActive()) {
             m_sleepInhibitor = reply.value();
             if (m_sleepInhibitor.isValid())
                 qCInfo(lcSessionManager) << "Took sleep inhibitor, fd" << m_sleepInhibitor.fileDescriptor();
