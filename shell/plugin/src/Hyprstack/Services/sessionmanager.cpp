@@ -42,6 +42,11 @@ SessionManager::SessionManager(QObject* parent)
     if (!ok)
         qCWarning(lcSessionManager) << "Failed to connect to PrepareForSleep signal:" << bus->lastError().message();
 
+    m_sleepReleaseTimeout.setSingleShot(true);
+    m_sleepReleaseTimeout.setInterval(2000);
+    connect(&m_sleepReleaseTimeout, &QTimer::timeout, this, &SessionManager::releaseSleepInhibitor);
+    acquireSleepInhibitor();
+
     auto sessionMsg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"GetSession"_s);
     sessionMsg.setArguments({ u"auto"_s });
     const QDBusReply<QDBusObjectPath> sessionReply = bus->call(sessionMsg);
@@ -190,10 +195,62 @@ void SessionManager::callSession(const QString& method) {
 
 void SessionManager::handlePrepareForSleep(bool sleep) {
     if (sleep) {
+        qCInfo(lcSessionManager) << "System is preparing to sleep";
+        m_preparingForSleep = true;
+        emit preparingForSleepChanged();
         emit aboutToSleep();
+        // QML releases the inhibitor once the lock is painted; this keeps a
+        // broken lock from holding suspend forever (logind caps the wait too).
+        m_sleepReleaseTimeout.start();
     } else {
+        qCInfo(lcSessionManager) << "System resumed";
         emit resumed();
+        releaseSleepInhibitor();
+        m_preparingForSleep = false;
+        emit preparingForSleepChanged();
+        acquireSleepInhibitor();
     }
+}
+
+void SessionManager::acquireSleepInhibitor() {
+    if (m_sleepInhibitor.isValid() || m_sleepInhibitorPending)
+        return;
+
+    auto bus = getSystemBus();
+    if (!bus)
+        return;
+
+    m_sleepInhibitorPending = true;
+    auto msg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"Inhibit"_s);
+    msg.setArguments({ u"sleep"_s, u"Hyprstack"_s, u"Locking the session before sleep"_s, u"delay"_s });
+
+    const auto* watcher = new QDBusPendingCallWatcher(bus->asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher* self) {
+        const QDBusPendingReply<QDBusUnixFileDescriptor> reply = *self;
+        m_sleepInhibitorPending = false;
+        if (reply.isError()) {
+            qCWarning(lcSessionManager) << "Failed to take sleep inhibitor:" << reply.error().message();
+        } else {
+            m_sleepInhibitor = reply.value();
+            if (m_sleepInhibitor.isValid())
+                qCInfo(lcSessionManager) << "Took sleep inhibitor, fd" << m_sleepInhibitor.fileDescriptor();
+            else
+                qCWarning(lcSessionManager) << "Sleep inhibitor reply did not carry a valid file descriptor";
+        }
+        self->deleteLater();
+    });
+}
+
+void SessionManager::releaseSleepInhibitor() {
+    // A queued QML timer can fire after resume; it must never close the
+    // inhibitor taken for the next sleep.
+    if (!m_preparingForSleep)
+        return;
+
+    m_sleepReleaseTimeout.stop();
+    if (m_sleepInhibitor.isValid())
+        qCInfo(lcSessionManager) << "Releasing sleep inhibitor";
+    m_sleepInhibitor = QDBusUnixFileDescriptor();
 }
 
 void SessionManager::handleLockRequested() {
