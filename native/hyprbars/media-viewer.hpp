@@ -1,4 +1,4 @@
-// Telegram's translucent fullscreen viewer needs its chat as a backdrop.
+// Telegram's translucent fullscreen viewer needs the visible workspace behind it.
 // Its first mapped buffer can still contain the small, undimmed preview.
 #pragma once
 
@@ -44,7 +44,7 @@ static bool holding(const PHLWINDOW& viewer) {
     return found != entries.end() && !found->second.ready;
 }
 
-static PHLWINDOW backdropFor(const PHLWINDOW& viewer) {
+static PHLWINDOW chatFor(const PHLWINDOW& viewer) {
     if (!viewer || !viewer->mapped() || !Fullscreen::controller()->isFullscreen(viewer)) return nullptr;
     const auto found = entries.find(viewer->metadata().stableID());
     if (found == entries.end()) return nullptr;
@@ -52,9 +52,20 @@ static PHLWINDOW backdropFor(const PHLWINDOW& viewer) {
     return parent && parent->mapped() && !parent->isHidden() && parent->m_workspace == viewer->m_workspace ? parent : nullptr;
 }
 
-static bool isBackdrop(const PHLWINDOW& window) {
+static bool behindViewer(const PHLWINDOW& window, const PHLWINDOW& viewer, const PHLWINDOW& chat, const PHLMONITOR& monitor) {
+    // Dialogs admitted above fullscreen and pinned windows keep their normal
+    // input and render passes. Never pull in hidden tabs or another workspace.
+    return chat && window != viewer && window->mapped() && !window->isHidden()
+        && window->m_workspace == viewer->m_workspace && viewer->m_monitor == monitor
+        && !(window->m_state & Desktop::View::WINDOW_STATE_PINNED)
+        && (window == chat || window->isBlockedByFullscreen())
+        && window->presentation().visibleOnMonitor(monitor);
+}
+
+static bool isBackdrop(const PHLWINDOW& window, const PHLMONITOR& monitor) {
     return std::ranges::any_of(entries, [&](const auto& item) {
-        return item.second.backdrop == window && backdropFor(item.second.viewer.lock()) == window;
+        const auto viewer = item.second.viewer.lock();
+        return behindViewer(window, viewer, chatFor(viewer), monitor);
     });
 }
 

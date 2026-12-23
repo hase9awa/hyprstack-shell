@@ -22,7 +22,7 @@ struct window {
     int width, height, viewer, initial, ready;
     double ready_at;
 };
-static struct window chat, viewer;
+static struct window chat, viewer, neighbour;
 static int delay = 140;
 static double now(void) {
     struct timespec t;
@@ -38,7 +38,7 @@ static void paint(struct window *w, int width, int height, int stale) {
     uint32_t *pixels = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (pixels == MAP_FAILED) exit(4);
     for (int y = 0; y < height; y++) for (int x = 0; x < width; x++)
-        pixels[y * width + x] = !w->viewer ? 0xff203070 : stale ? 0xffff0000
+        pixels[y * width + x] = w == &neighbour ? 0xffc08020 : !w->viewer ? 0xff203070 : stale ? 0xffff0000
             : (abs(x - width/2) < width/8 && abs(y - height/2) < height/8) ? 0xff00cc66 : 0x99000000;
     struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, bytes);
     struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, width, height, stride, WL_SHM_FORMAT_ARGB8888);
@@ -94,8 +94,8 @@ static void create(struct window *w, int is_viewer) {
     xdg_surface_add_listener(w->xdg, &surface_listener, w);
     w->top = xdg_surface_get_toplevel(w->xdg);
     xdg_toplevel_add_listener(w->top, &top_listener, w);
-    xdg_toplevel_set_app_id(w->top, "com.ayugram.desktop");
-    xdg_toplevel_set_title(w->top, is_viewer ? "Media viewer" : "AyuGram");
+    xdg_toplevel_set_app_id(w->top, w == &neighbour ? "other-app" : "com.ayugram.desktop");
+    xdg_toplevel_set_title(w->top, w == &neighbour ? "Neighbour" : is_viewer ? "Media viewer" : "AyuGram");
     if (is_viewer) xdg_toplevel_set_fullscreen(w->top, NULL);
     wl_surface_commit(w->surface);
 }
@@ -107,6 +107,7 @@ int main(void) {
     wl_registry_add_listener(registry, &registry_listener, NULL);
     wl_display_roundtrip(display);
     if (!compositor || !shm || !wm) return 3;
+    create(&neighbour, 0);
     create(&chat, 0);
     for (;;) {
         if (viewer.initial && !viewer.ready && now() >= viewer.ready_at) {

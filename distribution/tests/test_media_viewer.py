@@ -181,12 +181,20 @@ ShellRoot {
             return
         for mode in ["scrolling", "stacking"]:
             evaluate('if hyprstack_layouts.mode()~=' + json.dumps(mode) + ' then hyprstack_layouts.toggle() end')
-            if mode == "scrolling": evaluate('hl.dispatch(hl.dsp.layout("colresize 1.0"))')
+            if mode == "stacking":
+                for title, x in [("AyuGram", 660), ("Neighbour", 20)]:
+                    selector = json.dumps("title:^" + title + "$")
+                    evaluate('hl.dispatch(hl.dsp.window.resize({window=' + selector + ',x=600,y=600,relative=false}))')
+                    evaluate('hl.dispatch(hl.dsp.window.move({window=' + selector + ',x=' + str(x) + ',y=100,relative=false}))')
             time.sleep(.5)
             chat = clients()["AyuGram"]
             point = (round(chat["at"][0] + chat["size"][0] * .5), round(chat["at"][1] + chat["size"][1] * .85))
+            other = clients()["Neighbour"]
+            side = tuple(round(p + s * .5) for p, s in zip(other["at"], other["size"]))
             before = image(mode + "-before")
             baseline = before.getpixel(point)
+            orange = before.getpixel(side)
+            assert orange[0] > 140 and orange[2] < 60, (mode, other, orange)
             log = base / "client.log"
             ready_count = log.read_text().count("ready\n")
             fixture.stdin.write(b"o"); fixture.stdin.flush()
@@ -198,6 +206,7 @@ ShellRoot {
             red = sum(count for count,(r,g,b) in colors if r > 180 and g < 35 and b < 35)
             assert red == 0, (mode, "stale red preview was rendered", red)
             assert max(abs(a-b) for a,b in zip(pending.getpixel(point), baseline)) < 5, (mode, "chat hidden before the first ready frame", pending.getpixel(point), baseline)
+            assert max(abs(a-b) for a,b in zip(pending.getpixel(side), orange)) < 5, (mode, "neighbour hidden while loading", pending.getpixel(side), orange)
             wait(lambda: log.read_text().count("ready\n") > ready_count, "ready buffer")
             time.sleep(.45)
             ready = image(mode + "-ready")
@@ -205,11 +214,15 @@ ShellRoot {
             backdrop = ready.getpixel(point)
             assert center[1] > 150 and center[0] < 20, (mode, "photo", center)
             assert backdrop[2] > backdrop[0]*1.5 and backdrop[2] < baseline[2]*.95, (mode, "dimmed chat backdrop", backdrop, baseline)
-            print("PASS:", mode, "hides the stale buffer and retains the chat under the translucent viewer", flush=True)
+            dimmed = ready.getpixel(side)
+            assert orange[0]*.25 < dimmed[0] < orange[0]*.95 and dimmed[0] > dimmed[2]*2, (mode, "dimmed neighbour", dimmed, orange)
+            print("PASS:", mode, "hides the stale buffer and retains the chat and its neighbour under the viewer", flush=True)
             fixture.stdin.write(b"c"); fixture.stdin.flush()
             wait(lambda: "Media viewer" not in clients(), "closed viewer")
             time.sleep(.5)
-            after = image(mode + "-after").getpixel(point)
+            restored = image(mode + "-after")
+            after = restored.getpixel(point)
+            assert max(abs(a-b) for a,b in zip(restored.getpixel(side), orange)) < 5, (mode, "neighbour not restored")
             assert max(abs(a-b) for a,b in zip(after, baseline)) < 5, (mode, "chat not restored", after, baseline)
             print("PASS:", mode, "restores the chat after the viewer closes", flush=True)
             # Cancel before a correctly sized frame exists. The close snapshot
