@@ -4,6 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Hyprstack
+import Hyprstack.Portals
+import qs.modules.portals as Portals
 import qs.components.filedialog
 import qs.services
 
@@ -13,6 +15,12 @@ ShellRoot {
     property list<string> acceptedPaths: []
     property bool cancelled: false
     Component.onCompleted: { AnimationClock.activate(); Dialogs; }
+
+    // This fixture always runs on a private session bus.
+    PortalHost {
+        FileChooserPortal { id: files }
+    }
+    Portals.FileChooser { portal: files }
 
     FloatingWindow {
         id: underlay

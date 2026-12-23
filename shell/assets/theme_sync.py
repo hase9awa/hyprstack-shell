@@ -350,8 +350,16 @@ class Sync:
         # Alternating paths invalidates KColorScheme's cached default config.
         self.file(qt6_palette, "qt", palette_text + sections_text(kde))
         for version in (5, 6):
-            self.ini(self.config / f"qt{version}ct/qt{version}ct.conf", "qt", {"Appearance": {
-                "color_scheme_path": str(qt6_palette if version == 6 else palette), "custom_palette": "true", "style": "Fusion"},
+            path = self.config / f"qt{version}ct/qt{version}ct.conf"
+            appearance = {"color_scheme_path": str(qt6_palette if version == 6 else palette),
+                          "custom_palette": "true", "style": "Fusion"}
+            # qt6ct otherwise falls back to a QWidget file picker, even when
+            # the desktop has a FileChooser portal. Keep explicit alternatives.
+            if version == 6:
+                dialogs = ini_lines(path.read_text() if path.exists() else "", "Appearance", "standard_dialogs")
+                if not dialogs or dialogs[-1][1].split("=", 1)[1].strip() in ("", "default"):
+                    appearance["standard_dialogs"] = "xdgdesktopportal"
+            self.ini(path, "qt", {"Appearance": appearance,
                 # Rewriting the config also wakes qt5ct/qt6ct directory watchers.
                 "Hyprstack": {"palette": digest}})
             if not shutil.which(f"qt{version}ct"):

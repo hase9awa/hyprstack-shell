@@ -2,11 +2,14 @@
 """Exercise real file-dialog input on an isolated Hyprland display and bus.
 
 Uses the same HYPRSTACK_TEST_PREFIX, _QS, _WTYPE and _POINTER as
-test_screenshots.py. No pointer/keyboard events reach the user's session.
+test_screenshots.py. Set HYPRSTACK_TEST_QT_PORTAL=1 for the end-to-end Qt 6
+test with qt6ct, Qt6Widgets headers and xdg-desktop-portal.
+No pointer/keyboard events reach the user's session.
 """
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import signal
 import subprocess
@@ -73,6 +76,17 @@ def main():
         WAYLAND_DISPLAY=str(display), AQ_DRM_DEVICES="/dev/null", HYPRSTACK_NESTED="1",
         QT_QPA_PLATFORM="wayland", DBUS_SYSTEM_BUS_ADDRESS=parent["DBUS_SESSION_BUS_ADDRESS"])
     env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
+    qt_portal = os.environ.get("HYPRSTACK_TEST_QT_PORTAL") == "1"
+    if qt_portal:
+        flags = shlex.split(subprocess.check_output(
+            ["pkg-config", "--cflags", "--libs", "Qt6Widgets"], text=True))
+        subprocess.run(["c++", "-std=c++17", "-fPIC", str(HERE / "qt_media_save.cpp"),
+                        *flags, "-o", str(base / "qt-media")], check=True)
+        portal_config = config / "xdg-desktop-portal"
+        portal_config.mkdir()
+        (portal_config / "hyprland-portals.conf").write_text("[preferred]\ndefault=hyprstack\n")
+        env.update(XDG_DESKTOP_PORTAL_DIR=str(prefix / "share/xdg-desktop-portal/portals"),
+                   XDG_CURRENT_DESKTOP="Hyprland")
     children = []
 
     def launch(command, name):
@@ -140,6 +154,36 @@ def main():
                 "DBUS_SYSTEM_BUS_ADDRESS"]]], env=env, check=True)
         shell_proc = launch([qs, "--path", str(shell), "--no-duplicate", "--no-color"], "shell")
         wait(lambda: "File dialog test underlay" in ctl("-j", "clients"), "shell")
+        if qt_portal:
+            # Exercise theme_sync and the real desktop broker, including the
+            # application response, on a private bus and display.
+            run([sys.executable, "-c", """
+import sys
+sys.path.insert(0, sys.argv[1])
+import theme_manager, theme_sync
+variant = theme_manager.builtins()[0]["variants"][0]
+settings = dict.fromkeys(theme_sync.DEFAULTS, False)
+settings.update(enabled=True, qt=True)
+report = theme_sync.Sync(settings, live=False).apply(variant)
+assert not report["errors"], report
+""", str(SOURCE / "assets")])
+            # Qt may have activated a broker before the test backend owned
+            # its bus name. Re-discover portals now that it is ready.
+            broker = os.environ.get("HYPRSTACK_TEST_BROKER", "/usr/lib/xdg-desktop-portal")
+            launch([broker, "--replace", "--verbose"], "broker")
+            wait(lambda: "org.freedesktop.portal.FileChooser" in run([
+                "busctl", "--user", "introspect", "org.freedesktop.portal.Desktop",
+                "/org/freedesktop/portal/desktop"]), "desktop file chooser proxy")
+            env["QT_QPA_PLATFORMTHEME"] = "qt5ct"
+            client = launch([str(base / "qt-media")], "qt-media")
+            wait(lambda: status()["saveName"] == "photo test.jpg", "Qt portal save request")
+            assert any(c["title"] == "Media viewer" and c["fullscreen"] == 2 for c in json.loads(ctl("-j", "clients")))
+            click("fileDialogAccept")
+            wait(lambda: status()["saveName"] == "video test.mp4", "second Qt portal save request")
+            click("fileDialogCancel")
+            assert client.wait(timeout=5) == 0, (base / "qt-media.log").read_text()
+            print("PASS: Qt save and cancel via the Hyprstack dialog above fullscreen media", flush=True)
+            return
         start(0)
         snapshot("filechooser.png")
         assert ".hidden.txt" not in status()["entries"]

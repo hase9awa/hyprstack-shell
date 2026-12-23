@@ -561,7 +561,14 @@ hyprstack scheme set -n dynamic -m dark
 ```ini
 [preferred]
 org.freedesktop.impl.portal.Settings=hyprstack;gtk
+org.freedesktop.impl.portal.FileChooser=hyprstack;gtk
 ```
+
+При синхронизации Qt оболочка выбирает `standard_dialogs=xdgdesktopportal`
+в разделе `[Appearance]` файла `qt6ct/qt6ct.conf`, если оставлено значение
+по умолчанию. Явно выбранный другой диалог сохраняется. Полностью перезапустите
+уже открытые приложения Qt 6, включая AyuGram и Telegram Desktop, чтобы они
+подхватили диалог «Сохранить как» при запуске.
 
 Java требует включённой синхронизации GTK.
 Для KDE-приложений выбирается общая схема Hyprstack, чтобы Dolphin и другие
