@@ -306,38 +306,26 @@ StyledRect {
     }
 
     component NotifLine: StyledText {
-        id: notifLine
-
         required property NotifData modelData
 
+        // Keep the text independent of the width assigned during layout.
+        // StyledText supports single-line elision and the second colour.
+        function singleLine(value: string): string {
+            return value.replace(/[\r\n\u2028\u2029]+/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+
         Layout.fillWidth: true
-        textFormat: Text.MarkdownText
+        Layout.minimumWidth: 0
+        textFormat: Text.StyledText
+        maximumLineCount: 1
+        elide: Text.ElideRight
         text: {
-            const summary = modelData.summary.replace(/\n/g, " ");
-            const body = modelData.body.replace(/\n/g, " ");
             const colour = root.urgency === "critical" ? Colours.palette.m3secondary : Colours.palette.m3outline;
-
-            if (metrics.text === metrics.elidedText)
-                return `${summary} <span style='color:${colour}'>${body}</span>`;
-
-            const t = metrics.elidedText.length - 3;
-            if (t < summary.length)
-                return `${summary.slice(0, t)}...`;
-
-            return `${summary} <span style='color:${colour}'>${body.slice(0, t - summary.length)}...</span>`;
+            return `${singleLine(modelData.summary)} <font color="${colour}">${singleLine(modelData.body)}</font>`;
         }
         color: root.urgency === "critical" ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
 
         Component.onCompleted: modelData.lock(this)
         Component.onDestruction: modelData.unlock(this)
-
-        TextMetrics {
-            id: metrics
-
-            text: `${notifLine.modelData.summary} ${notifLine.modelData.body}`.replace(/\n/g, " ")
-            font: notifLine.font
-            elideWidth: notifLine.width
-            elide: Text.ElideRight
-        }
     }
 }

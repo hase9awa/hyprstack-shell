@@ -61,6 +61,8 @@
 !/distribution/tests/test_screenshots.py
 !/distribution/tests/screenshot_shell.qml
 !/distribution/tests/test_filedialog.py
+!/distribution/tests/test_lock_notifications.py
+!/distribution/tests/qt_media_save.cpp
 !/distribution/tests/filedialog_shell.qml
 !/distribution/tests/wayland_test_pointer.c
 !/distribution/tests/test_workspace_panel.py
