@@ -1,6 +1,7 @@
 #include "iutils.hpp"
 
 #include "cachingimageprovider.hpp"
+#include "imagecacher.hpp"
 
 namespace hyprstack::images {
 
@@ -15,6 +16,10 @@ IUtils* IUtils::create(QQmlEngine* engine, QJSEngine* jsEngine) {
     engine->addImageProvider(u"ccache"_s, new CachingImageProvider(CachingImageProvider::FillMode::Crop));
     engine->addImageProvider(u"fcache"_s, new CachingImageProvider(CachingImageProvider::FillMode::Fit));
     engine->addImageProvider(u"scache"_s, new CachingImageProvider(CachingImageProvider::FillMode::Stretch));
+
+    // Housekeeping runs in the background so opening the settings does not
+    // pay for entries left behind by deleted or edited wallpapers.
+    ImageCacher::pruneDue();
 
     return new IUtils(engine);
 }

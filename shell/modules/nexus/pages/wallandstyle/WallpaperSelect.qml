@@ -166,7 +166,7 @@ PageBase {
 
                 FadeImage {
                     anchors.fill: parent
-                    source: Wallpapers.actualCurrent
+                    path: Wallpapers.actualCurrent
                     fadeOutAnim: Anim.FastEffects
                     fadeInAnim: Anim.FastEffects
                 }

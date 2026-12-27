@@ -20,7 +20,7 @@ StyledClippingRect {
 
     FadeImage {
         anchors.fill: parent
-        source: Players.getArtUrl(Players.active)
+        requestedSource: Players.getArtUrl(Players.active)
 
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
