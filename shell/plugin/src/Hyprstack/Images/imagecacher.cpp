@@ -10,9 +10,15 @@
 #include <qloggingcategory.h>
 #include <qpainter.h>
 #include <qsavefile.h>
+#include <qthread.h>
 #include <qthreadpool.h>
+#include <qtimer.h>
 #include <qurl.h>
 #include <qtconcurrentrun.h>
+
+#include <QtEndian>
+
+#include <zlib.h>
 
 #include <algorithm>
 
@@ -35,6 +41,10 @@ constexpr int kSizeStep = 64;
 constexpr qint64 kBudgetBytes = 256LL * 1024 * 1024;
 constexpr qint64 kTargetBytes = 200LL * 1024 * 1024;
 constexpr qint64 kPruneIntervalMs = 24LL * 60 * 60 * 1000;
+// The pass waits this long after the shell starts. Startup is the busiest
+// stretch for a weak machine, and nothing about cleanup is urgent; the delay
+// can be overridden with HYPRSTACK_PRUNE_DELAY_MS, which the tests use.
+constexpr int kPruneStartDelayMs = 30 * 1000;
 constexpr int kMaxDimension = 16384;
 constexpr qint64 kMaxPixels = 64LL * 1024 * 1024;
 // Scaled decoders may overshoot the requested size by a codec block (at
@@ -64,6 +74,147 @@ QString fillSuffix(ImageCacher::FillMode fillMode) {
     default:
         return u"stretch"_s;
     }
+}
+
+struct ThumbMeta {
+    QString uri;
+    qint64 mtime = -1;
+    qint64 bytes = -1;
+    bool png = false;
+    bool sawText = false; // at least one text chunk was seen
+    bool clean = false;   // the walk reached IDAT without error
+};
+
+// Inflates the zlib stream of a zTXt chunk. Long values such as a
+// percent-encoded path are written compressed by Qt, so without this the
+// URI would silently read as empty.
+QByteArray inflateZlib(const QByteArray& compressed) {
+    if (compressed.isEmpty())
+        return {};
+    z_stream stream{};
+    if (inflateInit(&stream) != Z_OK)
+        return {};
+    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(compressed.constData()));
+    stream.avail_in = static_cast<uInt>(compressed.size());
+
+    QByteArray out;
+    out.resize(compressed.size() * 4 + 256);
+    for (;;) {
+        stream.next_out = reinterpret_cast<Bytef*>(out.data() + stream.total_out);
+        stream.avail_out = static_cast<uInt>(out.size() - static_cast<qsizetype>(stream.total_out));
+        const int status = inflate(&stream, Z_NO_FLUSH);
+        if (status == Z_STREAM_END)
+            break;
+        if (stream.avail_out == 0) {
+            // The output buffer filled up: grow it and continue. More space
+            // is exactly the fix for Z_BUF_ERROR in that case.
+            if (out.size() > 1024 * 1024) { // text chunks are small; refuse runaway growth
+                inflateEnd(&stream);
+                return {};
+            }
+            out.resize(out.size() * 2);
+            continue;
+        }
+        // Anything else with room left means the input ended mid-stream or
+        // the data is corrupt; both are unreadable metadata.
+        inflateEnd(&stream);
+        return {};
+    }
+    out.truncate(static_cast<qsizetype>(stream.total_out));
+    inflateEnd(&stream);
+    return out;
+}
+
+// Reads the Thumb::* entries straight out of the PNG header chunks. Prune
+// inspects every file in the cache, and decoding all those pixels costs
+// about a second even on a fast machine; QImageReader::text() does not
+// expose the metadata in this Qt version, so the chunks before IDAT are
+// walked here instead.
+ThumbMeta readThumbMeta(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+
+    static const unsigned char kSignature[8] = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+    if (file.read(8) != QByteArray(reinterpret_cast<const char*>(kSignature), 8))
+        return {};
+
+    ThumbMeta meta;
+    bool firstChunk = true;
+    bool reachedIdat = false;
+    for (;;) {
+        const QByteArray lengthBytes = file.read(4);
+        if (lengthBytes.size() != 4)
+            break;
+        const quint32 length = qFromBigEndian<quint32>(reinterpret_cast<const uchar*>(lengthBytes.constData()));
+        const QByteArray type = file.read(4);
+        if (type.size() != 4)
+            break;
+        if (firstChunk) {
+            if (type != "IHDR")
+                return {};
+            firstChunk = false;
+            meta.png = true;
+        }
+        if (type == "IDAT") {
+            reachedIdat = true;
+            break; // our metadata always precedes the pixels
+        }
+        if (length > 1024 * 1024) // a text chunk is small; a bigger one is not ours
+            break;
+        const QByteArray data = file.read(length);
+        if (static_cast<quint32>(data.size()) != length)
+            break;
+        file.read(4); // CRC, unchecked: the source file's stats are authoritative
+
+        auto assign = [&meta](const QString& key, const QString& value) {
+            if (key == u"Thumb::URI"_s)
+                meta.uri = value;
+            else if (key == u"Thumb::MTime"_s)
+                meta.mtime = value.toLongLong();
+            else if (key == u"Thumb::Size"_s)
+                meta.bytes = value.toLongLong();
+        };
+
+        if (type == "tEXt") {
+            const qsizetype nul = data.indexOf('\0');
+            if (nul > 0)
+                assign(QString::fromLatin1(data.left(nul)), QString::fromLatin1(data.mid(nul + 1)));
+        } else if (type == "zTXt") {
+            // keyword \0 compressionMethod(0 = deflate) compressed-stream
+            const qsizetype nul = data.indexOf('\0');
+            if (nul > 0 && nul + 2 <= data.size() && data.at(nul + 1) == '\0') {
+                const QByteArray plain = inflateZlib(data.mid(nul + 2));
+                if (!plain.isEmpty())
+                    assign(QString::fromLatin1(data.left(nul)), QString::fromLatin1(plain));
+            }
+        } else if (type == "iTXt") {
+            // keyword \0 compressionFlag compressionMethod language \0 translated \0 text
+            const qsizetype keyEnd = data.indexOf('\0');
+            if (keyEnd > 0 && keyEnd + 3 < data.size()) {
+                const uchar flag = static_cast<uchar>(data.at(keyEnd + 1));
+                const qsizetype langEnd = data.indexOf('\0', keyEnd + 3);
+                const qsizetype transEnd = langEnd > 0 ? data.indexOf('\0', langEnd + 1) : -1;
+                if (transEnd > 0 && transEnd + 1 < data.size()) {
+                    QByteArray text = data.mid(transEnd + 1);
+                    // Qt marks a long value as compressed (flag 1, deflate);
+                    // a percent-encoded path lands here more often than not.
+                    if (flag == 1)
+                        text = inflateZlib(text);
+                    if (!text.isEmpty())
+                        assign(QString::fromLatin1(data.left(keyEnd)), QString::fromUtf8(text));
+                }
+            }
+        }
+        if (!meta.uri.isEmpty() && meta.mtime >= 0 && meta.bytes >= 0)
+            break;
+        if (type == "tEXt" || type == "zTXt" || type == "iTXt")
+            meta.sawText = true;
+    }
+    // Reaching IDAT means every header chunk parsed; stopping early does
+    // not, and a file whose walk failed is never condemned on evidence.
+    meta.clean = reachedIdat;
+    return meta;
 }
 
 Qt::AspectRatioMode scaleModeFor(ImageCacher::FillMode fillMode) {
@@ -237,14 +388,22 @@ void ImageCacher::pruneDue() {
     if (info.exists() && info.lastModified().msecsTo(QDateTime::currentDateTime()) < kPruneIntervalMs)
         return;
 
-    // Off the UI thread: the pool waits for running work at shutdown, so a
-    // slow cleanup cannot outlive the process. The marker is written only
-    // after a completed pass, so a failed one retries on the next start.
-    (void)QtConcurrent::run([] {
-        prune();
-        QSaveFile file(cacheDir() + u"/.last-prune"_s);
-        if (file.open(QIODevice::WriteOnly))
-            file.commit();
+    // Startup is the busiest stretch for a weak machine, so the pass waits
+    // until the shell has settled instead of fighting it for CPU and disk.
+    // The marker is written only after a completed pass: a shell that exits
+    // before the delay elapses simply retries on the next start.
+    int delay = qEnvironmentVariableIntValue("HYPRSTACK_PRUNE_DELAY_MS");
+    if (delay <= 0)
+        delay = kPruneStartDelayMs;
+    QTimer::singleShot(delay, [] {
+        (void)QtConcurrent::run([] {
+            // Cleanup must never outrank the interface for a core.
+            QThread::currentThread()->setPriority(QThread::LowestPriority);
+            prune();
+            QSaveFile file(cacheDir() + u"/.last-prune"_s);
+            if (file.open(QIODevice::WriteOnly))
+                file.commit();
+        });
     });
 }
 
@@ -270,15 +429,30 @@ void ImageCacher::prune() {
     qint64 total = 0;
     for (const auto& entry : previews.entryInfoList({u"*.png"_s}, QDir::Files)) {
         const QString path = entry.absoluteFilePath();
-        QImage image(path);
-        const QString local = QUrl(image.text(u"Thumb::URI"_s)).toLocalFile();
+        const ThumbMeta meta = readThumbMeta(path);
+        // A PNG carrying none of our metadata is not one of ours — an
+        // interrupted walk is treated as partial evidence instead, so a
+        // parsing bug can never read as "everything is foreign".
+        if (!meta.png || (meta.clean && !meta.sawText)) {
+            if (!QFile::remove(path))
+                qCWarning(lcCacher).noquote() << "Failed to remove stale cache file" << path;
+            continue;
+        }
+        // Only complete evidence may condemn an entry. Partially readable
+        // metadata is left alone — the load path revalidates it on use — so
+        // that a parsing bug can never empty the cache on its own.
+        if (meta.uri.isEmpty() || meta.mtime < 0 || meta.bytes < 0) {
+            fresh.append({path, entry.size(), entry.lastModified()});
+            total += entry.size();
+            continue;
+        }
+        const QString local = QUrl(meta.uri).toLocalFile();
         const QFileInfo source(local);
-        // Entries without metadata, whose source vanished, or whose source
-        // changed since the entry was written cannot be shown as they are:
-        // drop them and let the next request rebuild them.
-        const bool valid = !image.isNull() && !local.isEmpty() && source.isFile() &&
-            image.text(u"Thumb::MTime"_s) == QString::number(source.lastModified().toMSecsSinceEpoch()) &&
-            image.text(u"Thumb::Size"_s) == QString::number(source.size());
+        // Entries whose source vanished or changed since the entry was
+        // written cannot be shown as they are: drop them and let the next
+        // request rebuild them.
+        const bool valid =
+            source.isFile() && meta.mtime == source.lastModified().toMSecsSinceEpoch() && meta.bytes == source.size();
         if (!valid) {
             if (!QFile::remove(path))
                 qCWarning(lcCacher).noquote() << "Failed to remove stale cache file" << path;
