@@ -1,10 +1,21 @@
 #include "filesystemmodel.hpp"
 
 #include <qdirlisting.h>
+#include <qelapsedtimer.h>
+#include <qloggingcategory.h>
 #include <qtconcurrentrun.h>
 
 #include <algorithm>
 #include <utility>
+
+namespace {
+
+// Folder scans run off the interface, but their continuation lands on it;
+// both halves are timed so a slow switch can be attributed to the scan or
+// to applying it. Enable with QT_LOGGING_RULES="hyprstack.models.debug=true".
+Q_LOGGING_CATEGORY(lcFsModel, "hyprstack.models", QtInfoMsg)
+
+} // namespace
 
 namespace hyprstack::models {
 
@@ -359,6 +370,8 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
         if (!collectDirs && filesOnly) flags |= Flag::FilesOnly;
         if (filter == Filter::Dirs) flags |= Flag::DirsOnly;
         ScanResult result;
+        QElapsedTimer scanTimer;
+        scanTimer.start();
         for (const auto& entry : QDirListing(dir, collectDirs ? QStringList{} : filters.nameFilters, flags)) {
             if (promise.isCanceled()) return;
             const bool isDirectory = entry.isDir();
@@ -376,13 +389,20 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
                 metadata.emplace(info.size(), info.lastModified());
             result.entries.insert(path, {std::move(info), isDirectory, std::move(metadata)});
         }
-        if (!promise.isCanceled())
+        if (!promise.isCanceled()) {
+            qCDebug(lcFsModel).noquote() << "scanned" << dir << "in" << scanTimer.elapsed() << "ms:"
+                                         << result.entries.size() << "entries," << result.directories.size() << "dirs";
             promise.addResult(std::move(result));
+        }
     });
 
     m_scan.then(this, [this, dir, generation = m_generation](ScanResult result) {
-        if (generation != m_generation)
+        QElapsedTimer uiTimer;
+        uiTimer.start();
+        if (generation != m_generation) {
+            qCDebug(lcFsModel).noquote() << "dropped stale scan result for" << dir;
             return;
+        }
         if (!result.directories.isEmpty()) {
             for (const auto& watched : m_watcher.directories())
                 result.directories.remove(watched);
@@ -417,6 +437,8 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
         // Model signals can synchronously navigate to another directory.
         if (generation != m_generation)
             return;
+        qCDebug(lcFsModel).noquote() << "applied scan of" << dir << "in" << uiTimer.elapsed() << "ms:"
+                                     << m_entries.size() << "entries total";
         m_scanning = false;
         if (!m_pendingDirs.isEmpty()) {
             const auto next = *m_pendingDirs.constBegin();
