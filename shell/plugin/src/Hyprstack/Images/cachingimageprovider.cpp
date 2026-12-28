@@ -5,6 +5,7 @@
 #include <qimagereader.h>
 #include <qloggingcategory.h>
 #include <qrunnable.h>
+#include <qthread.h>
 #include <qthreadpool.h>
 
 #include <atomic>
@@ -24,6 +25,21 @@ namespace hyprstack::images {
 using Qt::StringLiterals::operator""_s;
 
 namespace {
+
+// A fresh folder misses on every visible tile at once, and decoding those
+// originals at full speed on the shared pool starves the interface: the
+// compositor gets no core left to paint with and the screen freezes until
+// the batch is through. Responses therefore get a pool of their own that
+// always leaves one core free, so the grid keeps rendering while its
+// previews are built.
+QThreadPool& responsePool() {
+    struct Pool {
+        QThreadPool pool;
+        Pool() { pool.setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1)); }
+    };
+    static Pool instance;
+    return instance.pool;
+}
 
 class CachingImageResponse final : public QQuickImageResponse, public QRunnable {
 public:
@@ -63,6 +79,10 @@ QString CachingImageResponse::errorString() const {
 }
 
 void CachingImageResponse::run() {
+    // The pool is ours alone, so demoting it cannot starve anything but our
+    // own previews: a cold batch yields to the interface instead of
+    // competing with it for a core.
+    QThread::currentThread()->setPriority(QThread::LowestPriority);
     if (!m_cancelled.load(std::memory_order_relaxed))
         process();
     emit finished();
@@ -138,7 +158,7 @@ CachingImageProvider::CachingImageProvider(FillMode fillMode)
 
 QQuickImageResponse* CachingImageProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {
     auto* const response = new CachingImageResponse(id, requestedSize, m_fillMode);
-    QThreadPool::globalInstance()->start(response);
+    responsePool().start(response);
     return response;
 }
 
