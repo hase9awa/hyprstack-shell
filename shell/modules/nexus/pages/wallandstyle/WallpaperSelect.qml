@@ -51,6 +51,13 @@ PageBase {
     property var gridPending: []
     property int gridRevealed: 0
     readonly property int gridChunk: 24
+    // Dropping several hundred tiles in one go is the same freeze the
+    // chunked reveal was written for, so the old grid leaves through the
+    // same timer, a chunk a frame, before the new one starts filling.
+    property bool gridClearing: false
+    property int gridClearTotal: 0
+    property double gridStamp: 0
+    property int gridFrames: 0
 
     function rebuildGrid(): void {
         if (!gridDirty || Wallpapers.scanning)
@@ -92,18 +99,44 @@ PageBase {
             };
         });
 
-        gridModel.clear();
+        // The model is only touched from the timer: the synchronous part of
+        // a rebuild is building the records, and that is what the log line
+        // measures.
         gridPending = tiles;
         gridRevealed = 0;
-        revealGridChunk();
-        if (gridRevealed < gridPending.length)
+        gridStamp = started;
+        gridFrames = 0;
+        gridClearing = gridModel.count > 0;
+        gridClearTotal = gridModel.count;
+        gridRevealTimer.stop();
+        if (gridClearing || gridRevealed < gridPending.length)
             gridRevealTimer.start();
         console.log(`wallpapers: grid rebuilt in ${Date.now() - started}ms (${tiles.length} tiles)`);
     }
 
-    // One chunk per event-loop turn: creating several hundred tiles at once
-    // blocks the whole shell, while chunks keep it painting and let the
-    // preview requests stream out at a pace the interface can absorb.
+    // One chunk per event-loop turn: creating or dropping several hundred
+    // tiles at once blocks the whole shell, while chunks keep it painting
+    // and let the preview requests stream out at a pace the interface can
+    // absorb. Clearing runs first, then the reveal fills the emptied grid.
+    function gridTick(): void {
+        gridFrames++;
+        if (gridClearing) {
+            const drop = Math.min(gridChunk, gridModel.count);
+            gridModel.remove(gridModel.count - drop, drop);
+            if (gridModel.count > 0)
+                return;
+            gridClearing = false;
+            console.log(`wallpapers: grid cleared in ${Date.now() - gridStamp}ms (${gridClearTotal} tiles, ${gridFrames} frames)`);
+            gridFrames = 0;
+            return;
+        }
+        revealGridChunk();
+        if (gridRevealed >= gridPending.length) {
+            gridRevealTimer.stop();
+            console.log(`wallpapers: grid revealed in ${Date.now() - gridStamp}ms (${gridPending.length} tiles, ${gridFrames} frames)`);
+        }
+    }
+
     function revealGridChunk(): void {
         const next = Math.min(gridRevealed + gridChunk, gridPending.length);
         for (let i = gridRevealed; i < next; i++) {
@@ -111,8 +144,6 @@ PageBase {
             gridModel.append(tile ?? { path: "", title: "", isRoot: false, category: "" });
         }
         gridRevealed = next;
-        if (gridRevealed >= gridPending.length)
-            gridRevealTimer.stop();
     }
 
     Component.onCompleted: rebuildGrid()
@@ -304,8 +335,9 @@ PageBase {
             onMoved: v => GlobalConfig.background.autoChange.interval = Math.round(v * 60000)
         }
 
-        // The grid fills from this model in chunks; see rebuildGrid() for
-        // why the rebuild itself waits for the folder scan.
+        // The grid fills from this model in chunks; see rebuildGrid() and
+        // gridTick() for why the rebuild itself waits for the folder scan
+        // and keeps its hands off the model until the timer runs.
         ListModel {
             id: gridModel
         }
@@ -315,7 +347,7 @@ PageBase {
 
             interval: 16
             repeat: true
-            onTriggered: root.revealGridChunk()
+            onTriggered: root.gridTick()
         }
 
         Connections {
