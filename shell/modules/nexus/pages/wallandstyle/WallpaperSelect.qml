@@ -43,6 +43,80 @@ PageBase {
         return dir.split("/");
     }
 
+    // The grid rebuilds once per folder, when that folder's scan has landed.
+    // Rebuilding on the path change alone would measure the old entries
+    // against the new folder and flash a grid of category stubs, and doing
+    // it twice doubled the churn of several hundred tiles.
+    property bool gridDirty: true
+    property var gridPending: []
+    property int gridRevealed: 0
+    readonly property int gridChunk: 24
+
+    function rebuildGrid(): void {
+        if (!gridDirty || Wallpapers.scanning)
+            return;
+        gridDirty = false;
+
+        const started = Date.now();
+        const baseDir = Paths.wallsdir;
+        const categories = {};
+        const walls = [];
+        for (const w of Wallpapers.list) {
+            if (w.parentDir !== baseDir) {
+                const category = Wallpapers.getCategoryFor(w, baseDir);
+                if (category && (!(category in categories) || categories[category].name.localeCompare(w.name) > 0))
+                    categories[category] = w;
+            } else {
+                walls.push(w);
+            }
+        }
+        walls.push(...Object.values(categories));
+        walls.sort((a, b) => ((a.parentDir === baseDir) - (b.parentDir === baseDir)) || a.name.localeCompare(b.name));
+
+        // Rows of a short folder stay full; an empty path marks a placeholder.
+        while (walls.length < Config.nexus.wallpapersPerRow)
+            walls.push(null);
+
+        // Plain records rather than entries: the tiles only need strings, and
+        // the old folder's entries are dropped with the old tiles below.
+        const tiles = walls.map(w => {
+            if (!w)
+                return null;
+            const isRoot = w.parentDir === baseDir;
+            const category = isRoot ? "" : Wallpapers.getCategoryFor(w, baseDir);
+            return {
+                path: w.path,
+                title: isRoot ? w.name : category.slice(0, 1).toUpperCase() + category.slice(1),
+                isRoot,
+                category
+            };
+        });
+
+        gridModel.clear();
+        gridPending = tiles;
+        gridRevealed = 0;
+        revealGridChunk();
+        if (gridRevealed < gridPending.length)
+            gridRevealTimer.start();
+        console.log(`wallpapers: grid rebuilt in ${Date.now() - started}ms (${tiles.length} tiles)`);
+    }
+
+    // One chunk per event-loop turn: creating several hundred tiles at once
+    // blocks the whole shell, while chunks keep it painting and let the
+    // preview requests stream out at a pace the interface can absorb.
+    function revealGridChunk(): void {
+        const next = Math.min(gridRevealed + gridChunk, gridPending.length);
+        for (let i = gridRevealed; i < next; i++) {
+            const tile = gridPending[i];
+            gridModel.append(tile ?? { path: "", title: "", isRoot: false, category: "" });
+        }
+        gridRevealed = next;
+        if (gridRevealed >= gridPending.length)
+            gridRevealTimer.stop();
+    }
+
+    Component.onCompleted: rebuildGrid()
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -230,6 +304,34 @@ PageBase {
             onMoved: v => GlobalConfig.background.autoChange.interval = Math.round(v * 60000)
         }
 
+        // The grid fills from this model in chunks; see rebuildGrid() for
+        // why the rebuild itself waits for the folder scan.
+        ListModel {
+            id: gridModel
+        }
+
+        Timer {
+            id: gridRevealTimer
+
+            interval: 16
+            repeat: true
+            onTriggered: root.revealGridChunk()
+        }
+
+        Connections {
+            target: Wallpapers
+
+            // The list lands while the scan is still marked running, so the
+            // rebuild happens on the scanning change just after it.
+            function onListChanged() {
+                root.gridDirty = true;
+                root.rebuildGrid();
+            }
+            function onScanningChanged() {
+                root.rebuildGrid();
+            }
+        }
+
         GridLayout {
             Layout.fillWidth: true
             visible: Wallpapers.list.length > 0
@@ -241,52 +343,27 @@ PageBase {
             Repeater {
                 id: localWalls
 
-                model: {
-                    const walls = Wallpapers.list;
-                    const baseDir = Paths.wallsdir;
-                    const categories = {};
-                    const list = [];
-                    for (const w of walls) {
-                        if (w.parentDir !== baseDir) {
-                            const category = Wallpapers.getCategoryFor(w);
-                            if (category && (!(category in categories) || categories[category].name.localeCompare(w.name) > 0))
-                                categories[category] = w;
-                        } else {
-                            list.push(w);
-                        }
-                    }
-                    list.push(...Object.values(categories));
-                    list.sort((a, b) => ((a.parentDir === baseDir) - (b.parentDir === baseDir)) || a.name.localeCompare(b.name));
-                    while (list.length < Config.nexus.wallpapersPerRow)
-                        list.push(null);
-                    return list;
-                }
+                model: gridModel
 
                 WallItem {
-                    required property FileSystemEntry modelData
+                    required property string path
+                    required property string title
+                    required property bool isRoot
+                    required property string category
 
                     // Empty placeholders for sizing
-                    opacity: modelData ? 1 : 0
-                    enabled: modelData
+                    opacity: path !== "" ? 1 : 0
+                    enabled: path !== ""
 
-                    source: String(modelData?.path ?? "")
-                    text: {
-                        if (!modelData)
-                            return "";
-
-                        if (modelData.parentDir !== Paths.wallsdir) {
-                            const category = Wallpapers.getCategoryFor(modelData);
-                            return category.slice(0, 1).toUpperCase() + category.slice(1);
-                        }
-                        return modelData.name;
-                    }
+                    source: path
+                    text: title
                     onClicked: {
-                        if (modelData.parentDir !== Paths.wallsdir) {
-                            root.nState.selectedWallpaperCategory = Wallpapers.getCategoryFor(modelData);
-                            root.nState.openSubPage(2); // Category page
-                        } else {
-                            Wallpapers.setWallpaper(modelData.path);
+                        if (isRoot) {
+                            Wallpapers.setWallpaper(path);
                             root.nState.closeSubPage();
+                        } else {
+                            root.nState.selectedWallpaperCategory = category;
+                            root.nState.openSubPage(2); // Category page
                         }
                     }
                 }

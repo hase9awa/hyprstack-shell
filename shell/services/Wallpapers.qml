@@ -121,8 +121,12 @@ Searcher {
             : root.nextSequential(paths));
     }
 
-    function getCategoryFor(w: FileSystemEntry): string {
-        let category = w.parentDir.slice(Paths.wallsdir.length + 1);
+    // The base directory is passed in rather than read from Paths here:
+    // during a folder switch the path has already changed while the entries
+    // still belong to the old folder, so callers pin it to the folder their
+    // list was built from.
+    function getCategoryFor(w: FileSystemEntry, baseDir: string): string {
+        let category = w.parentDir.slice(baseDir.length + 1);
         if (category.includes("/"))
             category = category.slice(0, category.indexOf("/"));
         return category;
@@ -172,6 +176,10 @@ Searcher {
     }
 
     list: wallpapers.entries
+    // True while the folder scan runs in the background. Derived lists, such
+    // as the wallpaper grid, wait for it so a folder switch applies in one
+    // rebuild instead of measuring the old entries against the new folder.
+    readonly property bool scanning: wallpapers.loading
     key: "relativePath"
     useFuzzy: GlobalConfig.launcher.useFuzzy.wallpapers
     extraOpts: useFuzzy ? ({}) : ({
