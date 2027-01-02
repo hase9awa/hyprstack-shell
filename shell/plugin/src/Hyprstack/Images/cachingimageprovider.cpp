@@ -1,6 +1,5 @@
 #include "cachingimageprovider.hpp"
 
-#include <qelapsedtimer.h>
 #include <qfileinfo.h>
 #include <qimage.h>
 #include <qimagereader.h>
@@ -36,24 +35,14 @@ namespace {
 QThreadPool& responsePool() {
     struct Pool {
         QThreadPool pool;
-        Pool() { pool.setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1)); }
+        Pool() {
+            pool.setMaxThreadCount(qMax(1, QThread::idealThreadCount() - 1));
+            pool.setThreadPriority(QThread::LowestPriority);
+        }
     };
     static Pool instance;
     return instance.pool;
 }
-
-// One line per burst of tile requests says how long the pool stayed busy
-// and how much of that was actual decoding, which separates a slow folder
-// from a slow interface. Enable with
-// QT_LOGGING_RULES="hyprstack.images.cacheprovider.debug=true".
-struct BurstStats {
-    std::atomic<int> inFlight { 0 };
-    std::atomic<int> peak { 0 };
-    std::atomic<int> count { 0 };
-    std::atomic<qint64> workMs { 0 };
-    QElapsedTimer since;
-};
-BurstStats g_burst;
 
 class CachingImageResponse final : public QQuickImageResponse, public QRunnable {
 public:
@@ -93,26 +82,8 @@ QString CachingImageResponse::errorString() const {
 }
 
 void CachingImageResponse::run() {
-    // The pool is ours alone, so demoting it cannot starve anything but our
-    // own previews: a cold batch yields to the interface instead of
-    // competing with it for a core.
-    QThread::currentThread()->setPriority(QThread::LowestPriority);
-    QElapsedTimer work;
-    work.start();
     if (!m_cancelled.load(std::memory_order_relaxed))
         process();
-
-    // The line prints when the last response of the batch leaves the pool.
-    const auto pending = g_burst.inFlight.fetch_sub(1, std::memory_order_relaxed);
-    g_burst.count.fetch_add(1, std::memory_order_relaxed);
-    g_burst.workMs.fetch_add(work.elapsed(), std::memory_order_relaxed);
-    const int live = pending;
-    int peak = g_burst.peak.load(std::memory_order_relaxed);
-    while (live > peak && !g_burst.peak.compare_exchange_weak(peak, live, std::memory_order_relaxed)) {}
-    if (pending == 1)
-        qCDebug(lcCProv).noquote() << "response burst:" << g_burst.count.exchange(0) << "responses in"
-                                   << g_burst.since.elapsed() << "ms (pool work" << g_burst.workMs.exchange(0)
-                                   << "ms, peak parallel" << g_burst.peak.exchange(0) << ")";
     emit finished();
 }
 
@@ -186,8 +157,6 @@ CachingImageProvider::CachingImageProvider(FillMode fillMode)
 
 QQuickImageResponse* CachingImageProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {
     auto* const response = new CachingImageResponse(id, requestedSize, m_fillMode);
-    if (g_burst.inFlight.fetch_add(1, std::memory_order_relaxed) == 0)
-        g_burst.since.restart();
     responsePool().start(response);
     return response;
 }

@@ -10,8 +10,6 @@
 #include <qloggingcategory.h>
 #include <qpainter.h>
 #include <qsavefile.h>
-#include <qthread.h>
-#include <qthreadpool.h>
 #include <qtimer.h>
 #include <qurl.h>
 #include <qtconcurrentrun.h>
@@ -397,8 +395,6 @@ void ImageCacher::pruneDue() {
         delay = kPruneStartDelayMs;
     QTimer::singleShot(delay, [] {
         (void)QtConcurrent::run([] {
-            // Cleanup must never outrank the interface for a core.
-            QThread::currentThread()->setPriority(QThread::LowestPriority);
             prune();
             QSaveFile file(cacheDir() + u"/.last-prune"_s);
             if (file.open(QIODevice::WriteOnly))

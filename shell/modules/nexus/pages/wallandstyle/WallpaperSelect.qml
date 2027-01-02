@@ -55,18 +55,14 @@ PageBase {
     // chunked reveal was written for, so the old grid leaves through the
     // same timer, a chunk a frame, before the new one starts filling.
     property bool gridClearing: false
-    property int gridClearTotal: 0
-    property double gridStamp: 0
-    property int gridFrames: 0
 
     function rebuildGrid(): void {
         if (!gridDirty || Wallpapers.scanning)
             return;
         gridDirty = false;
 
-        const started = Date.now();
         const baseDir = Paths.wallsdir;
-        const categories = {};
+        const categories = Object.create(null);
         const walls = [];
         for (const w of Wallpapers.list) {
             if (w.parentDir !== baseDir) {
@@ -99,19 +95,12 @@ PageBase {
             };
         });
 
-        // The model is only touched from the timer: the synchronous part of
-        // a rebuild is building the records, and that is what the log line
-        // measures.
         gridPending = tiles;
         gridRevealed = 0;
-        gridStamp = started;
-        gridFrames = 0;
         gridClearing = gridModel.count > 0;
-        gridClearTotal = gridModel.count;
         gridRevealTimer.stop();
         if (gridClearing || gridRevealed < gridPending.length)
             gridRevealTimer.start();
-        console.log(`wallpapers: grid rebuilt in ${Date.now() - started}ms (${tiles.length} tiles)`);
     }
 
     // One chunk per event-loop turn: creating or dropping several hundred
@@ -119,21 +108,17 @@ PageBase {
     // and let the preview requests stream out at a pace the interface can
     // absorb. Clearing runs first, then the reveal fills the emptied grid.
     function gridTick(): void {
-        gridFrames++;
         if (gridClearing) {
             const drop = Math.min(gridChunk, gridModel.count);
             gridModel.remove(gridModel.count - drop, drop);
             if (gridModel.count > 0)
                 return;
             gridClearing = false;
-            console.log(`wallpapers: grid cleared in ${Date.now() - gridStamp}ms (${gridClearTotal} tiles, ${gridFrames} frames)`);
-            gridFrames = 0;
             return;
         }
         revealGridChunk();
         if (gridRevealed >= gridPending.length) {
             gridRevealTimer.stop();
-            console.log(`wallpapers: grid revealed in ${Date.now() - gridStamp}ms (${gridPending.length} tiles, ${gridFrames} frames)`);
         }
     }
 
