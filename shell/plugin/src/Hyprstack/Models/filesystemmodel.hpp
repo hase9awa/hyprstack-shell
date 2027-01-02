@@ -11,7 +11,6 @@
 #include <qobject.h>
 #include <qqmlintegration.h>
 #include <qqmllist.h>
-#include <qtimer.h>
 
 #include <optional>
 
@@ -183,9 +182,8 @@ private:
     bool m_scanning = false;
     bool m_sortPending = false;
     QSet<QString> m_pendingDirs;
-    QTimer m_imageRescan;
-    QSet<QString> m_changedImageDirs;
-    int m_imageRetries = 0;
+    QSet<QString> m_imageRescans;
+    QHash<QString, int> m_imageRetries;
 
     QString m_path;
     bool m_recursive;
@@ -199,6 +197,7 @@ private:
 
     void update();
     void updateEntries(bool refreshMetadata = false);
+    void scheduleImageRescan(const QString& dir, int attempt);
     void updateEntriesForDir(const QString& dir, bool refreshMetadata = false);
     [[nodiscard]] static ScanFilters filtersFor(Filter filter, const QStringList& nameFilters);
     void applyChanges(const QSet<QString>& removedPaths, ScannedEntries addedEntries, bool resort);

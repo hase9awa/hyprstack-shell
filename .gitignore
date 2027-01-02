@@ -62,6 +62,7 @@
 !/distribution/tests/screenshot_shell.qml
 !/distribution/tests/test_filedialog.py
 !/distribution/tests/wallpaper_copy.cpp
+!/distribution/tests/test_wallpaper_copy.py
 !/distribution/tests/test_lock_notifications.py
 !/distribution/tests/qt_media_save.cpp
 !/distribution/tests/filedialog_shell.qml

@@ -4,6 +4,7 @@
 #include <qelapsedtimer.h>
 #include <qloggingcategory.h>
 #include <qtconcurrentrun.h>
+#include <qtimer.h>
 
 #include <algorithm>
 #include <utility>
@@ -117,21 +118,25 @@ FileSystemModel::FileSystemModel(QObject* parent)
     , m_watchChanges(true)
     , m_showHidden(false)
     , m_filter(Filter::NoFilter) {
-    // A directory watch sees creation but can miss the final write. Coalesce
-    // bursts, then verify the affected subtrees again after the copy settles.
-    m_imageRescan.setSingleShot(true);
-    connect(&m_imageRescan, &QTimer::timeout, this, [this] {
-        const auto dirs = std::exchange(m_changedImageDirs, {});
-        for (const auto& dir : dirs)
-            updateEntriesForDir(dir);
-    });
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString& dir) {
-        if (m_filter == Filter::Images) {
-            m_changedImageDirs.insert(dir);
-            m_imageRetries = 3;
-            m_imageRescan.start(750);
-        }
+        if (m_filter == Filter::Images)
+            scheduleImageRescan(dir, 0);
         updateEntriesForDir(dir);
+    });
+}
+
+// A directory watch sees creation but can miss the final write. Coalesce
+// events per subtree and ignore outstanding timers after switching folders.
+void FileSystemModel::scheduleImageRescan(const QString& dir, int attempt) {
+    m_imageRetries.insert(dir, attempt);
+    if (m_imageRescans.contains(dir))
+        return;
+    m_imageRescans.insert(dir);
+    QTimer::singleShot(750 * (1 << attempt), this, [this, dir, generation = m_generation] {
+        if (generation == m_generation) {
+            m_imageRescans.remove(dir);
+            updateEntriesForDir(dir);
+        }
     });
 }
 
@@ -342,9 +347,8 @@ void FileSystemModel::updateEntries(bool refreshMetadata) {
     m_scan.cancel();
     m_scanning = false;
     m_pendingDirs.clear();
-    m_imageRescan.stop();
-    m_changedImageDirs.clear();
-    m_imageRetries = 0;
+    m_imageRescans.clear();
+    m_imageRetries.clear();
     if (!m_path.isEmpty()) {
         updateEntriesForDir(m_path, refreshMetadata);
     } else {
@@ -453,13 +457,14 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
                 result.entries.erase(found);
             }
         }
-        // Repeat while the file is growing. Limit retries for corrupt files.
-        if (m_watchChanges && m_filter == Filter::Images && !m_imageRescan.isActive()
-            && (imageChanged || (result.unreadableImage && m_imageRetries > 0))) {
-            m_changedImageDirs.insert(dir);
-            if (!imageChanged)
-                --m_imageRetries;
-            m_imageRescan.start(750 * (1 << (3 - m_imageRetries)));
+        // A readable header can precede the rest of the pixels. Verify new
+        // or growing files again, and bound retries for corrupt images.
+        if (m_imageRetries.contains(dir) && !m_imageRescans.contains(dir)) {
+            const int attempt = m_imageRetries.take(dir);
+            if (imageChanged || !result.entries.isEmpty())
+                scheduleImageRescan(dir, 0);
+            else if (result.unreadableImage && attempt < 3)
+                scheduleImageRescan(dir, attempt + 1);
         }
         if (resort || !removed.isEmpty() || !result.entries.isEmpty())
             applyChanges(removed, std::move(result.entries), resort);
