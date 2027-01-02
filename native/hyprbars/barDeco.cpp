@@ -709,6 +709,24 @@ eDecorationType CHyprBar::getDecorationType() {
 
 void CHyprBar::updateWindow(PHLWINDOW pWindow) {
     damageEntire();
+    const auto workspace = pWindow->m_workspace;
+    if (g_pGlobalState->config.enabled->value() || pWindow->isFloating() || !workspace || !workspace->visible()) {
+        m_lastTileBounds.reset();
+        return;
+    }
+
+    // The client can submit damage for its old buffer while the scrolling
+    // layout has already moved the border. Include both frames, with a
+    // pixel of slack for rounding at fractional output scales.
+    CBox bounds{pWindow->positionAnimation()->value() + workspace->m_renderOffset->value(),
+                pWindow->sizeAnimation()->value()};
+    bounds.expand(pWindow->presentation().borderSize() + 1);
+    if (!m_lastTileBounds || m_lastTileBounds->size() != bounds.size()) {
+        if (m_lastTileBounds)
+            g_pHyprRenderer->damageBox(*m_lastTileBounds);
+        g_pHyprRenderer->damageBox(bounds);
+    }
+    m_lastTileBounds = bounds;
 }
 
 // HYPRSTACK_ATOMIC_STACKING: reserve title extents before restoring geometry.

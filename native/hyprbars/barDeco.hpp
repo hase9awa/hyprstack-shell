@@ -65,6 +65,7 @@ class CHyprBar : public IHyprWindowDecoration {
     PHLWINDOWREF               m_pWindow;
 
     CBox                       m_bAssignedBox;
+    std::optional<CBox>        m_lastTileBounds;
 
     SP<Render::ITexture>       m_pTextTex;
 
