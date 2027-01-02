@@ -117,8 +117,22 @@ FileSystemModel::FileSystemModel(QObject* parent)
     , m_watchChanges(true)
     , m_showHidden(false)
     , m_filter(Filter::NoFilter) {
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this,
-        [this](const QString& dir) { updateEntriesForDir(dir); });
+    // A directory watch sees creation but can miss the final write. Coalesce
+    // bursts, then verify the affected subtrees again after the copy settles.
+    m_imageRescan.setSingleShot(true);
+    connect(&m_imageRescan, &QTimer::timeout, this, [this] {
+        const auto dirs = std::exchange(m_changedImageDirs, {});
+        for (const auto& dir : dirs)
+            updateEntriesForDir(dir);
+    });
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString& dir) {
+        if (m_filter == Filter::Images) {
+            m_changedImageDirs.insert(dir);
+            m_imageRetries = 3;
+            m_imageRescan.start(750);
+        }
+        updateEntriesForDir(dir);
+    });
 }
 
 FileSystemModel::~FileSystemModel() {
@@ -328,6 +342,9 @@ void FileSystemModel::updateEntries(bool refreshMetadata) {
     m_scan.cancel();
     m_scanning = false;
     m_pendingDirs.clear();
+    m_imageRescan.stop();
+    m_changedImageDirs.clear();
+    m_imageRetries = 0;
     if (!m_path.isEmpty()) {
         updateEntriesForDir(m_path, refreshMetadata);
     } else {
@@ -359,7 +376,7 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
     const auto filter = m_filter;
     const auto names = m_nameFilters;
     const bool hidden = m_showHidden;
-    const bool loadMetadata = refreshMetadata || needsFileMetadata(m_sortBy);
+    const bool loadMetadata = filter == Filter::Images || refreshMetadata || needsFileMetadata(m_sortBy);
     m_scan = QtConcurrent::run([=](QPromise<ScanResult>& promise) {
         using Flag = QDirListing::IteratorFlag;
         const auto filters = filtersFor(filter, names);
@@ -382,7 +399,10 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
             if (isDirectory && filesOnly) continue;
             if (collectDirs && !filters.nameFilters.isEmpty() && !QDir::match(filters.nameFilters, entry.fileName()))
                 continue;
-            if (filters.filterFn && !filters.filterFn(path)) continue;
+            if (filters.filterFn && !filters.filterFn(path)) {
+                result.unreadableImage = true;
+                continue;
+            }
             auto info = entry.fileInfo();
             std::optional<FileSystemEntry::Metadata> metadata;
             if (loadMetadata)
@@ -416,6 +436,7 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
         const QString prefix = dir.endsWith(u'/') ? dir : dir + u'/';
         QSet<QString> removed;
         bool resort = std::exchange(m_sortPending, false);
+        bool imageChanged = false;
         for (auto* entry : std::as_const(m_entries)) {
             const auto path = entry->path();
             if (!isRoot && !path.startsWith(prefix)) continue;
@@ -427,12 +448,23 @@ void FileSystemModel::updateEntriesForDir(const QString& dir, bool refreshMetada
                 const bool updated = entry->updateInfo(
                     std::move(found->info), found->isDirectory, std::move(found->metadata));
                 if (generation != m_generation) return;
+                imageChanged |= updated && m_filter == Filter::Images;
                 resort = resort || typeChanged || (updated && needsFileMetadata(m_sortBy));
                 result.entries.erase(found);
             }
         }
+        // Repeat while the file is growing. Limit retries for corrupt files.
+        if (m_watchChanges && m_filter == Filter::Images && !m_imageRescan.isActive()
+            && (imageChanged || (result.unreadableImage && m_imageRetries > 0))) {
+            m_changedImageDirs.insert(dir);
+            if (!imageChanged)
+                --m_imageRetries;
+            m_imageRescan.start(750 * (1 << (3 - m_imageRetries)));
+        }
         if (resort || !removed.isEmpty() || !result.entries.isEmpty())
             applyChanges(removed, std::move(result.entries), resort);
+        else if (imageChanged)
+            emit entriesChanged();
 
         // Model signals can synchronously navigate to another directory.
         if (generation != m_generation)

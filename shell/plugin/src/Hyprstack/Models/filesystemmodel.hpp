@@ -11,6 +11,7 @@
 #include <qobject.h>
 #include <qqmlintegration.h>
 #include <qqmllist.h>
+#include <qtimer.h>
 
 #include <optional>
 
@@ -166,6 +167,7 @@ private:
     struct ScanResult {
         ScannedEntries entries;
         QSet<QString> directories;
+        bool unreadableImage = false;
     };
 
     struct ScanFilters {
@@ -181,6 +183,9 @@ private:
     bool m_scanning = false;
     bool m_sortPending = false;
     QSet<QString> m_pendingDirs;
+    QTimer m_imageRescan;
+    QSet<QString> m_changedImageDirs;
+    int m_imageRetries = 0;
 
     QString m_path;
     bool m_recursive;

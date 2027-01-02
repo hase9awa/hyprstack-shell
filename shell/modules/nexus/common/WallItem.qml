@@ -70,6 +70,8 @@ Item {
                 id: img
 
                 anchors.fill: parent
+                // Revalidate size and mtime in the disk cache after a rescan.
+                cache: false
                 path: root.source
                 retainWhileLoading: true
                 opacity: status === Image.Ready ? 1 : 0
