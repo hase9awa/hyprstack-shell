@@ -1717,6 +1717,21 @@ var catalogue = [
       "Panels",
       "Utilities"
     ],
+    "label": "Show brightness slider",
+    "context": "",
+    "target": "",
+    "match": "Show brightness slider",
+    "keywords": "Screen backlight brightness DDC HDR подсветка яркость монитора"
+  },
+  {
+    "page": 5,
+    "subpages": [
+      5
+    ],
+    "path": [
+      "Panels",
+      "Utilities"
+    ],
     "label": "Quick toggles",
     "context": "",
     "target": "",
@@ -2276,11 +2291,11 @@ var catalogue = [
     "path": [
       "Panels"
     ],
-    "label": "Sound and brightness",
+    "label": "Volume indicator",
     "context": "",
     "target": "",
     "match": "",
-    "keywords": "OSD indicator on the right screen edge volume brightness microphone slider"
+    "keywords": "OSD indicator on the screen edge volume mixer app volumes микшер громкость приложений"
   },
   {
     "page": 5,
@@ -2289,7 +2304,7 @@ var catalogue = [
     ],
     "path": [
       "Panels",
-      "Sound and brightness"
+      "Volume indicator"
     ],
     "label": "Enabled",
     "context": "toggle label",
@@ -2304,7 +2319,7 @@ var catalogue = [
     ],
     "path": [
       "Panels",
-      "Sound and brightness"
+      "Volume indicator"
     ],
     "label": "Show on hover",
     "context": "",
@@ -2319,7 +2334,7 @@ var catalogue = [
     ],
     "path": [
       "Panels",
-      "Sound and brightness"
+      "Volume indicator"
     ],
     "label": "Orientation",
     "context": "",
@@ -2334,43 +2349,13 @@ var catalogue = [
     ],
     "path": [
       "Panels",
-      "Sound and brightness"
+      "Volume indicator"
     ],
     "label": "Hide delay",
     "context": "",
     "target": "",
     "match": "Hide delay",
     "keywords": "Milliseconds auto hide time the indicator disappears"
-  },
-  {
-    "page": 5,
-    "subpages": [
-      11
-    ],
-    "path": [
-      "Panels",
-      "Sound and brightness"
-    ],
-    "label": "Show brightness slider",
-    "context": "",
-    "target": "",
-    "match": "Show brightness slider",
-    "keywords": "Brightness control bar in the indicator"
-  },
-  {
-    "page": 5,
-    "subpages": [
-      11
-    ],
-    "path": [
-      "Panels",
-      "Sound and brightness"
-    ],
-    "label": "Show microphone slider",
-    "context": "",
-    "target": "",
-    "match": "Show microphone slider",
-    "keywords": "Input volume control bar in the indicator"
   },
   {
     "page": 6,
@@ -2383,6 +2368,66 @@ var catalogue = [
     "target": "",
     "match": "",
     "keywords": ""
+  },
+  {
+    "page": 6,
+    "subpages": [],
+    "path": [
+      "Apps"
+    ],
+    "label": "Terminal",
+    "context": "default app category",
+    "target": "",
+    "match": "Terminal",
+    "keywords": "default application приложение по умолчанию терминал"
+  },
+  {
+    "page": 6,
+    "subpages": [],
+    "path": [
+      "Apps"
+    ],
+    "label": "Web browser",
+    "context": "",
+    "target": "",
+    "match": "Web browser",
+    "keywords": "default application приложение по умолчанию браузер"
+  },
+  {
+    "page": 6,
+    "subpages": [],
+    "path": [
+      "Apps"
+    ],
+    "label": "Text editor",
+    "context": "",
+    "target": "",
+    "match": "Text editor",
+    "keywords": "default application приложение по умолчанию редактор"
+  },
+  {
+    "page": 6,
+    "subpages": [],
+    "path": [
+      "Apps"
+    ],
+    "label": "Audio",
+    "context": "default app category",
+    "target": "",
+    "match": "Audio",
+    "keywords": "default application приложение по умолчанию звук"
+  },
+  {
+    "page": 6,
+    "subpages": [],
+    "path": [
+      "Apps"
+    ],
+    "label": "File manager",
+    "context": "default app category",
+    "target": "",
+    "match": "File manager",
+    "keywords": "default application приложение по умолчанию файловый менеджер"
   },
   {
     "page": 6,

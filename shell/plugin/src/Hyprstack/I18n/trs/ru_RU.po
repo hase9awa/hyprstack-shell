@@ -2915,12 +2915,6 @@ msgstr "Показывать при наведении"
 msgid "Reveal on drag"
 msgstr "Показывать при перетаскивании"
 
-#: modules/nexus/pages/PanelsPage.qml
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Sound and brightness"
-msgstr "Звук и яркость"
-
 #: modules/nexus/pages/panels/OsdPanel.qml
 msgid "Hide delay"
 msgstr "Задержка скрытия"
@@ -2931,25 +2925,9 @@ msgstr "Задержка скрытия"
 msgid "Time before the indicator hides (ms)"
 msgstr "Время до скрытия индикатора (мс)"
 
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Sliders"
-msgstr "Ползунки"
-
-#: modules/nexus/pages/panels/OsdPanel.qml
+#: modules/nexus/pages/panels/UtilitiesPanel.qml
 msgid "Show brightness slider"
 msgstr "Показывать ползунок яркости"
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Brightness control in the indicator"
-msgstr "Управление яркостью в индикаторе"
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Show microphone slider"
-msgstr "Показывать ползунок микрофона"
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Input volume control in the indicator"
-msgstr "Управление громкостью микрофона в индикаторе"
 
 #: modules/nexus/pages/panels/OsdPanel.qml
 msgid "Orientation"
@@ -8147,3 +8125,31 @@ msgstr "Не удалось открыть"
 
 msgid "Working directory (optional)"
 msgstr "Рабочая папка (необязательно)"
+
+#: modules/utilities/Content.qml
+msgid "Brightness"
+msgstr "Яркость"
+
+#: modules/nexus/pages/panels/OsdPanel.qml modules/nexus/pages/PanelsPage.qml
+msgid "Volume indicator"
+msgstr "Индикатор громкости"
+
+#: modules/nexus/pages/AppsPage.qml
+msgid "Web browser"
+msgstr "Браузер"
+
+#: modules/nexus/pages/AppsPage.qml
+msgid "Text editor"
+msgstr "Текстовый редактор"
+
+#: modules/nexus/pages/AppsPage.qml
+msgid "From Hyprland configuration"
+msgstr "Из настроек Hyprland"
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Use default application"
+msgstr "Использовать по умолчанию"
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Default application (%1)"
+msgstr "По умолчанию (%1)"

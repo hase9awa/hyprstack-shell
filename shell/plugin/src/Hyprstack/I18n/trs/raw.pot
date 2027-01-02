@@ -3314,10 +3314,6 @@ msgstr ""
 msgid "Right"
 msgstr ""
 
-#: modules/nexus/pages/panels/OsdPanel.qml modules/nexus/pages/PanelsPage.qml
-msgid "Sound and brightness"
-msgstr ""
-
 #: modules/nexus/pages/panels/OsdPanel.qml
 msgid "Screen edge the indicator appears on"
 msgstr ""
@@ -3331,24 +3327,8 @@ msgstr ""
 msgid "Time before the indicator hides (ms)"
 msgstr ""
 
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Sliders"
-msgstr ""
-
-#: modules/nexus/pages/panels/OsdPanel.qml
+#: modules/nexus/pages/panels/UtilitiesPanel.qml
 msgid "Show brightness slider"
-msgstr ""
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Brightness control in the indicator"
-msgstr ""
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Show microphone slider"
-msgstr ""
-
-#: modules/nexus/pages/panels/OsdPanel.qml
-msgid "Input volume control in the indicator"
 msgstr ""
 
 #: modules/nexus/pages/panels/SidebarPanel.qml
@@ -6924,4 +6904,32 @@ msgstr ""
 
 #: assets/theme_manager.py
 msgid "Theme file is too large (maximum 1 MiB)"
+msgstr ""
+
+#: modules/utilities/Content.qml
+msgid "Brightness"
+msgstr ""
+
+#: modules/nexus/pages/panels/OsdPanel.qml modules/nexus/pages/PanelsPage.qml
+msgid "Volume indicator"
+msgstr ""
+
+#: modules/nexus/pages/AppsPage.qml
+msgid "Web browser"
+msgstr ""
+
+#: modules/nexus/pages/AppsPage.qml
+msgid "Text editor"
+msgstr ""
+
+#: modules/nexus/pages/AppsPage.qml
+msgid "From Hyprland configuration"
+msgstr ""
+
+#: modules/nexus/common/AppShortcutDialog.qml
+msgid "Use default application"
+msgstr ""
+
+#: modules/nexus/pages/KeybindsPage.qml
+msgid "Default application (%1)"
 msgstr ""

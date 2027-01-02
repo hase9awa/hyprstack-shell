@@ -96,10 +96,11 @@ See [configuration (Russian)](CONFIGURATION.md).
 | `Super` | Open the dashboard |
 | `Super+D` | Application launcher |
 | `Super+O` | Window and workspace overview |
-| `Super+Return` | Terminal selected during setup |
-| `Super+W` | Browser selected during setup |
-| `Super+E` | System file manager · home folder |
-| `Ctrl+Alt+V` | Audio settings · pavucontrol |
+| `Super+Return` | Preferred terminal |
+| `Super+W` | Preferred browser |
+| `Super+C` | Preferred editor |
+| `Super+E` | Preferred file manager |
+| `Ctrl+Alt+V` | Preferred audio settings app |
 | `Super+H` / `Super+L` | Adjacent window in scrolling |
 | `Super+J` / `Super+K` | Adjacent workspace |
 | `Super+Alt+Space` | Toggle a floating window |

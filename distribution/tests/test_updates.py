@@ -514,6 +514,9 @@ assert.equal(cursorTheme?.target, 'pointerCursorTheme', 'cursor theme');
 assert.ok(scope.find('тачпад', tr).some(result => result.page === 12
     && result.target === 'pointerTouchpadTapToClick'));
 assert.ok(scope.find('добавить приложение', tr).some(result => result.page === 9));
+assert.ok(scope.find('файловый менеджер', tr).some(r => r.page === 6 && r.match === 'File manager'));
+assert.ok(scope.find('яркость', tr).some(r => r.page === 5 && r.subpages[0] === 5 && r.match === 'Show brightness slider'));
+assert.equal(scope.find('Show microphone slider', tr).length, 0);
 """
         source = Path(__file__).resolve().parents[2] / "shell/utils/scripts/settings-search.js"
         subprocess.run(["node", "-e", script, str(source)], check=True, capture_output=True, text=True)

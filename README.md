@@ -94,10 +94,11 @@ curl -fsSL https://raw.githubusercontent.com/hase9awa/hyprstack-shell/main/updat
 | `Super` | Открыть дашборд |
 | `Super+D` | Запуск приложений |
 | `Super+O` | Обзор окон и рабочих столов |
-| `Super+Return` | Выбранный при установке терминал |
-| `Super+W` | Выбранный при установке браузер |
-| `Super+E` | Системный файловый менеджер · домашняя папка |
-| `Ctrl+Alt+V` | Настройки звука · pavucontrol |
+| `Super+Return` | Выбранный терминал |
+| `Super+W` | Выбранный браузер |
+| `Super+C` | Выбранный редактор |
+| `Super+E` | Выбранный файловый менеджер |
+| `Ctrl+Alt+V` | Программа настройки звука |
 | `Super+H` / `Super+L` | Соседнее окно в scrolling |
 | `Super+J` / `Super+K` | Соседний рабочий стол |
 | `Super+Alt+Space` | Переключить плавающее состояние окна |
