@@ -85,11 +85,7 @@ PageBase {
             last: true
             text: Tr.tr("Weather settings")
             subtext: Tr.tr("City, automatic IP location and weather provider")
-            onClicked: {
-                root.nState.currentPageIdx = 7;
-                root.nState.searchTarget = "weatherProvider";
-                root.nState.searchRequested();
-            }
+            onClicked: root.nState.openPage("language", "weatherProvider")
         }
 
         // Performance widgets

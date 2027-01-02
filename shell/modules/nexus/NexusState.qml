@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
+import qs.modules.nexus
 
 QtObject {
     property ShellScreen screen
@@ -39,6 +40,17 @@ QtObject {
         searchTarget = searchTargetText = "";
         subPageClosed();
         subPageIdxStack.pop();
+    }
+
+    function openPage(pageId: string, target: string): void {
+        const idx = PageRegistry.indexOf(pageId);
+        if (idx < 0)
+            return;
+        currentPageIdx = idx;
+        if (target) {
+            searchTarget = target;
+            searchRequested();
+        }
     }
 
     onCurrentPageIdxChanged: {
