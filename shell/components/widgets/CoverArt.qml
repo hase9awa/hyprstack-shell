@@ -97,7 +97,7 @@ Item {
 
         anchors.fill: parent
 
-        source: Players.getArtUrl(Players.active)
+        requestedSource: Players.getArtUrl(Players.active)
 
         layer.enabled: true
         layer.effect: Mask {

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Hyprstack.Images
 import qs.components
 
 Image {
@@ -11,6 +12,17 @@ Image {
     property int fadeOutAnim: Anim.FastEffects
     property int fadeInAnim: Anim.DefaultEffects
     property int fadeInLargeAnim: Anim.StandardLarge
+
+    // A local file goes through the disk-backed provider, so repeated opens
+    // of the settings page hit the cache instead of decoding the original.
+    property string path
+
+    // Any other source (album art URLs, icons) bypasses the provider.
+    property string requestedSource
+
+    readonly property bool usableSize: width > 0 && height > 0
+
+    source: !usableSize ? "" : (path ? IUtils.urlForPath(path, fillMode) : requestedSource)
 
     function maybeStartInAnim(): void {
         if (!preventInit && !opacityInAnim.running && status === Image.Ready) {

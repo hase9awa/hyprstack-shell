@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Hyprstack.Config
 import Hyprstack.Models
 import qs.services
+import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
@@ -27,7 +28,7 @@ PageBase {
 
         Repeater {
             model: {
-                const walls = Wallpapers.list.filter(w => Wallpapers.getCategoryFor(w) === root.nState.selectedWallpaperCategory).sort((a, b) => a.name.localeCompare(b.name));
+                const walls = Wallpapers.list.filter(w => Wallpapers.getCategoryFor(w, Paths.wallsdir) === root.nState.selectedWallpaperCategory).sort((a, b) => a.name.localeCompare(b.name));
                 while (walls.length < Config.nexus.wallpapersPerRow)
                     walls.push(null);
                 return walls;
