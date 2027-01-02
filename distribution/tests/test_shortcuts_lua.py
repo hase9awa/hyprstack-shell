@@ -104,6 +104,49 @@ assert(last.chord == "SUPER + M", "wrong chord for manual app")
 assert(last.callback.command:find("sh %-c"), "working directory was not wrapped")
 assert(last.callback.command:find("my project", 1, true), "working directory missing")
 
+-- Built-in app launchers follow saved defaults, unless this particular
+-- original chord has its own target. An edit must not recreate its key.
+local launched
+hl.exec_cmd = function(command) launched = command end
+local files = "Applications: Open file manager"
+local terminal = "Applications: Open terminal"
+shortcuts.bind_launcher("SUPER + E", files, "explorer", "fallback")
+local first = handles[#handles]
+shortcuts.bind_launcher("SUPER + F", files, "explorer", "fallback")
+local second = handles[#handles]
+shortcuts.bind_launcher("SUPER + T", terminal, "terminal", "kitty")
+local term = handles[#handles]
+local apps = {}
+state.profile = { general = { apps = apps } }
+shortcuts.finish()
+first.callback()
+assert(launched == "fallback", "missing shell setting ignored Lua fallback")
+apps.explorer = {"my files", "a'b", "$HOME"}
+apps.terminal = {"alacritty", "-e"}
+shortcuts.apply()
+term.callback()
+assert(launched == "'alacritty'", "terminal execution separator needs a command")
+first.callback()
+assert(launched == [['my files' 'a'\''b' '$HOME']], "default arguments were not quoted")
+local target = find(files).targetId
+apps.shortcutTargets = { [target] = {name="Custom",command="custom",arguments="--test"} }
+apps.explorer = {"other"}
+shortcuts.apply()
+first.callback()
+assert(launched == "custom --test" and not first.removed, "override missed its binding")
+second.callback()
+assert(launched == "'other'", "override leaked to a sibling chord")
+state.profile.keybinds = { [files] = { ["SUPER + E"] = "CTRL + E" } }
+shortcuts.apply()
+assert(first.removed and find(files).key == "CTRL + E", "key was not remapped")
+local remapped = handles[#handles]
+remapped.callback()
+assert(launched == "custom --test", "remap lost target")
+apps.shortcutTargets = {}
+apps.explorer = {"xdg-open"}
+shortcuts.apply()
+remapped.callback()
+assert(launched == [['xdg-open' "$HOME"]], "reset lost the file manager home directory")
 print("shortcuts.lua app reconciliation OK")
 """
 

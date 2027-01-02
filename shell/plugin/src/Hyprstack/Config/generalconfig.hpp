@@ -34,12 +34,15 @@ class GeneralApps : public settings::ObjectNode {
     CONFIG_NODE(GeneralApps, settings::ObjectNode)
 
     CONFIG_PROPERTY(QStringList, terminal, { u"kitty"_s })
+    CONFIG_PROPERTY(QStringList, browser, {})
+    CONFIG_PROPERTY(QStringList, editor, {})
     CONFIG_PROPERTY(QStringList, audio, { u"pavucontrol"_s })
     // Both are handed what to open, so neither carries a path of its own,
     // and the desktop's own answer is the one default that is always there.
     CONFIG_PROPERTY(QStringList, playback, { u"xdg-open"_s })
     CONFIG_PROPERTY(QStringList, explorer, { u"xdg-open"_s })
     CONFIG_LIST(GeneralAppShortcutList, shortcuts, {})
+    CONFIG_PROPERTY(QVariantMap, shortcutTargets, {})
 };
 
 class GeneralIdleTimeout : public settings::ObjectNode {

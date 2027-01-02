@@ -79,6 +79,7 @@ Singleton {
     }
 
     Component.onCompleted: reload()
+    onUsingLuaChanged: if (usingLua) refreshTimer.restart()
 
     Connections {
         target: Hypr

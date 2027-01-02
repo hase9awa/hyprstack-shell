@@ -22,6 +22,8 @@ function appDescription(app) {
     return "AppShortcut: " + (app.id ? "id:" + app.id : "name:" + app.name);
 }
 
+const categories = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Wallpaper","Session","Custom"];
+
 function fromHyprland(values, catalog = [], apps = []) {
     if (!Array.isArray(values)) throw new Error("Expected a list of bindings");
     var groups = new Map();
@@ -58,10 +60,12 @@ function fromHyprland(values, catalog = [], apps = []) {
     }
     for (const binding of catalog)
         group(binding.description, "", false).editable.push(binding);
-    var order = ["Shell","Applications","Windows","Workspaces","Capture","Clipboard","Media","Wallpaper","Session","Custom"];
-    return Array.from(groups.values()).sort((a,b) => {
-        var ai = order.indexOf(a.category), bi = order.indexOf(b.category);
-        return (ai < 0 ? order.length : ai) - (bi < 0 ? order.length : bi)
+    // External Lua configurations can create their own sections. Only show
+    // shell sections and registered actions, but keep every bind for conflict checks.
+    return Array.from(groups.values()).filter(group =>
+        group.editable.length || categories.includes(group.category)).sort((a,b) => {
+        var ai = categories.indexOf(a.category), bi = categories.indexOf(b.category);
+        return (ai < 0 ? categories.length : ai) - (bi < 0 ? categories.length : bi)
             || a.category.localeCompare(b.category) || a.action.localeCompare(b.action, undefined, {numeric:true});
     });
 }

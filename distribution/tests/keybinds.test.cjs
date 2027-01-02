@@ -66,3 +66,12 @@ test("an app named Open terminal cannot own the built-in shortcut", () => {
     assert.equal(groups.find(g => g.editable[0] === added).appIndex, 0);
     assert.equal(bindings.appDescription({...app, name: "Renamed"}), added.description);
 });
+
+test("external Lua sections stay out of the shell list and still reserve their shortcuts", () => {
+    const personal = {...custom, description: "Personal editor: Dashboard"};
+    const groups = bindings.fromHyprland([personal, action, custom], [launcher]);
+    assert.deepEqual(Array.from(groups, g => g.category), ["Shell", "Custom"]);
+    assert.equal(bindings.conflict("CTRL + SUPER + Y", 0, launcher, [personal]), personal);
+    const registered = {...launcher, description: personal.description};
+    assert.equal(bindings.fromHyprland([personal], [registered]).length, 1);
+});

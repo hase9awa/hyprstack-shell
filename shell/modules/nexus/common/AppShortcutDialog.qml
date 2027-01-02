@@ -20,7 +20,8 @@ Dialog {
     id: root
 
     property int editIndex: -1
-    readonly property bool editing: editIndex >= 0
+    property string targetId
+    readonly property bool editing: editIndex >= 0 || !!targetId
     property string screen
 
     property string mode: "app"
@@ -34,10 +35,10 @@ Dialog {
 
     signal saveRequested(int index, var values)
 
-    readonly property var existingNames: GlobalConfig.general.apps.shortcuts.values
+    readonly property var existingNames: targetId ? [] : GlobalConfig.general.apps.shortcuts.values
         .filter((value, index) => index !== editIndex).map(value => value.name)
     readonly property var availableApps: [...DesktopEntries.applications.values]
-        .filter(entry => entry.command.length > 0 && !taken(entry))
+        .filter(entry => entry.command.length > 0 && (targetId || !taken(entry)))
         .sort((a, b) => a.name.localeCompare(b.name))
     readonly property var shownApps: availableApps.filter(entry => matches(entry))
     readonly property var conflict: recorder.chord
@@ -92,6 +93,7 @@ Dialog {
     }
 
     function add(): void {
+        targetId = "";
         editIndex = -1;
         mode = "app";
         selectedApp = null;
@@ -102,7 +104,20 @@ Dialog {
         const entry = GlobalConfig.general.apps.shortcuts.at(index);
         if (!entry)
             return;
+        targetId = "";
         editIndex = index;
+        loadEntry(entry);
+    }
+
+    function editTarget(id: string): void {
+        add();
+        targetId = id;
+        const entry = GlobalConfig.general.apps.shortcutTargets[id];
+        if (entry)
+            loadEntry(entry);
+    }
+
+    function loadEntry(entry: var): void {
         const app = entry.id ? [...DesktopEntries.applications.values].find(value => value.id === entry.id) : undefined;
         selectedApp = app ?? null;
         mode = app ? "app" : "command";
@@ -373,6 +388,15 @@ Dialog {
             Layout.fillWidth: true
             spacing: Tokens.spacing.extraSmall
 
+            TextButton {
+                visible: !!root.targetId && !!GlobalConfig.general.apps.shortcutTargets[root.targetId]
+                text: Tr.tr("Use default application")
+                type: TextButton.Text
+                onClicked: {
+                    root.saveRequested(-1, null);
+                    root.close();
+                }
+            }
             TextButton {
                 text: Tr.trCtx("Cancel", "button")
                 onClicked: root.close()

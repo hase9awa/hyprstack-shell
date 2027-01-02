@@ -50,7 +50,7 @@ function shortcuts.bind_action(chord, callback, options)
     return hl.bind(chord, callback, options)
 end
 
-function shortcuts.bind(key, action, options, make_action, available)
+function shortcuts.bind(key, action, options, make_action, available, launcher)
     local get_options = type(options) == "function" and options or function() return options end
     local function bind(chord)
         local callback = make_action and make_action(chord) or action
@@ -62,7 +62,7 @@ function shortcuts.bind(key, action, options, make_action, available)
     if handle and opts.description and not opts.mouse and not key:lower():find("mouse[_:]") then
         registered[#registered + 1] = {
             description = opts.description, default = key, key = key, handle = handle,
-            bind = bind, available = available,
+            bind = bind, available = available, launcher = launcher,
         }
     end
     return handle
@@ -89,6 +89,8 @@ function shortcuts.catalog()
             result[#result + 1] = {
                 description = entry.description, default = entry.default,
                 key = entry.key or "", arg = entry.handle and entry.handle.arg or "",
+                targetId = entry.launcher and entry.launcher.id,
+                targetName = entry.launcher and entry.launcher.name,
             }
         end
     end
@@ -127,6 +129,39 @@ local function app_command(app)
         command = "sh -c " .. quote("cd " .. quote(directory) .. " && exec " .. command)
     end
     return command
+end
+
+-- Keep the target tied to the original chord, including while it is disabled
+-- or remapped. Updating the command does not need a new compositor binding.
+function shortcuts.bind_launcher(key, description, role, fallback)
+    local launcher = { id = role .. ":" .. key, role = role, fallback = fallback, command = fallback }
+    shortcuts.bind(key, function() hl.exec_cmd(launcher.command) end,
+        { description = description }, nil, nil, launcher)
+end
+
+local function resolve_launcher(launcher, apps)
+    local targets = type(apps.shortcutTargets) == "table" and apps.shortcutTargets or {}
+    local target = targets[launcher.id]
+    if type(target) == "table" and type(target.command) == "string" and target.command:match("%S") then
+        return app_command(target), target.name
+    end
+
+    local argv = apps[launcher.role]
+    if type(argv) ~= "table" or type(argv[1]) ~= "string" or not argv[1]:match("%S") then
+        return launcher.fallback, launcher.fallback
+    end
+    local args = {}
+    for _, arg in ipairs(argv) do
+        if type(arg) ~= "string" then return launcher.fallback, launcher.fallback end
+        args[#args + 1] = quote(arg)
+    end
+    -- Terminal defaults can include an execution separator for console apps.
+    if launcher.role == "terminal" and (argv[#argv] == "-e" or argv[#argv] == "--") then
+        table.remove(args)
+    elseif launcher.role == "explorer" and argv[1] == "xdg-open" and #args == 1 then
+        args[2] = '"$HOME"'
+    end
+    return table.concat(args, " "), argv[1]
 end
 
 local function create_app_entry(app, identity)
@@ -190,6 +225,9 @@ local function sync_apps(profile)
 
     local kept = {}
     for _, entry in ipairs(editable) do
+        if entry.launcher then
+            entry.launcher.command, entry.launcher.name = resolve_launcher(entry.launcher, apps)
+        end
         if not entry.app_identity then kept[#kept + 1] = entry end
     end
     for _, entry in ipairs(app_list) do kept[#kept + 1] = entry end

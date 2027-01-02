@@ -131,6 +131,42 @@ PageBase {
                                 font: Tokens.font.body.small
                                 wrapMode: Text.WordWrap
                             }
+
+                            Repeater {
+                                model: entry.modelData.editable.filter(item => item.targetId)
+                                RowLayout {
+                                    id: launcher
+
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spacing.small
+
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        text: (entry.modelData.editable.length > 1
+                                            ? root.chordLabel(launcher.modelData.key || launcher.modelData.default) + " · " : "")
+                                            + (GlobalConfig.general.apps.shortcutTargets[launcher.modelData.targetId]?.name
+                                                || Tr.tr("Default application (%1)").arg(launcher.modelData.targetName))
+                                        textFormat: Text.PlainText
+                                        font: Tokens.font.body.small
+                                        color: Colours.palette.m3onSurfaceVariant
+                                        elide: Text.ElideRight
+                                    }
+
+                                    IconButton {
+                                        objectName: "editShortcutTarget"
+                                        type: IconButton.Text
+                                        icon: "tune"
+                                        disabled: Keybinds.loading || !!Keybinds.pendingEdit
+                                        Accessible.name: Tr.tr("Edit application")
+                                        onClicked: {
+                                            appDialog.editTarget(launcher.modelData.targetId);
+                                            appDialog.open();
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         IconButton {
@@ -191,6 +227,16 @@ PageBase {
         id: appEditor
         screen: root.Tokens.screen
         onSaveRequested: (index, values) => {
+            if (appEditor.targetId) {
+                const targets = Object.assign({}, GlobalConfig.general.apps.shortcutTargets);
+                if (values)
+                    targets[appEditor.targetId] = values;
+                else
+                    delete targets[appEditor.targetId];
+                GlobalConfig.general.apps.shortcutTargets = targets;
+                Keybinds.requestApply();
+                return;
+            }
             const shortcuts = GlobalConfig.general.apps.shortcuts;
             if (index >= 0) {
                 const entry = shortcuts.at(index);

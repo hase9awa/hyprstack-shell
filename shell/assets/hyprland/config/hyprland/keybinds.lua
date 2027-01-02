@@ -264,11 +264,17 @@ bind_variable("kbMusicWs", fn.toggle("music"))
 bind_variable("kbTodoWs", fn.toggle("todo"))
 
 -- Apps
-bind_variable("kbTerminal", hl.dsp.exec_cmd(vars.terminal))
-bind_variable("kbBrowser", hl.dsp.exec_cmd(vars.browser))
-bind_variable("kbEditor", hl.dsp.exec_cmd(vars.editor))
-bind_variable("kbFileExplorer", hl.dsp.exec_cmd(vars.fileExplorer))
-bind_variable("kbAudioSettings", hl.dsp.exec_cmd(vars.audioSettings))
+local function bind_launcher(name, role, fallback)
+    for _, key in ipairs(flatten_keybinds(vars[name])) do
+        shortcuts.bind_launcher(key, descriptions[name], role, fallback)
+    end
+end
+
+bind_launcher("kbTerminal", "terminal", vars.terminal)
+bind_launcher("kbBrowser", "browser", vars.browser)
+bind_launcher("kbEditor", "editor", vars.editor)
+bind_launcher("kbFileExplorer", "explorer", vars.fileExplorer)
+bind_launcher("kbAudioSettings", "audio", vars.audioSettings)
 
 -- Utilities
 bind_variable("kbScreenshot", hl.dsp.exec_cmd("hyprstack screenshot"), locked)

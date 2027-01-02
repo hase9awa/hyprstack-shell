@@ -18,6 +18,15 @@ PageBase {
 
     title: Tr.tr("Apps")
 
+    function setDefault(role: string, app: DesktopEntry): void {
+        const argv = app.runInTerminal && role !== "terminal"
+            ? [...GlobalConfig.general.apps.terminal, `${Quickshell.shellDir}/assets/wrap_term_launch.sh`, ...app.command]
+            : [...app.command];
+        GlobalConfig.general.apps[role] = argv;
+        if (role !== "playback")
+            Keybinds.requestApply();
+    }
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -35,21 +44,35 @@ PageBase {
             icon: "terminal"
             label: Tr.trCtx("Terminal", "default app category")
             status: GlobalConfig.general.apps.terminal.join(" ")
-            onSelected: app => GlobalConfig.general.apps.terminal = app.command
+            onSelected: app => root.setDefault("terminal", app)
+        }
+
+        DefaultRow {
+            icon: "language"
+            label: Tr.tr("Web browser")
+            status: GlobalConfig.general.apps.browser.join(" ") || Tr.tr("From Hyprland configuration")
+            onSelected: app => root.setDefault("browser", app)
+        }
+
+        DefaultRow {
+            icon: "edit_document"
+            label: Tr.tr("Text editor")
+            status: GlobalConfig.general.apps.editor.join(" ") || Tr.tr("From Hyprland configuration")
+            onSelected: app => root.setDefault("editor", app)
         }
 
         DefaultRow {
             icon: "volume_up"
             label: Tr.trCtx("Audio", "default app category")
             status: GlobalConfig.general.apps.audio.join(" ")
-            onSelected: app => GlobalConfig.general.apps.audio = app.command
+            onSelected: app => root.setDefault("audio", app)
         }
 
         DefaultRow {
             icon: "play_circle"
             label: Tr.trCtx("Media playback", "default app category")
             status: GlobalConfig.general.apps.playback.join(" ")
-            onSelected: app => GlobalConfig.general.apps.playback = app.command
+            onSelected: app => root.setDefault("playback", app)
         }
 
         DefaultRow {
@@ -57,7 +80,7 @@ PageBase {
             icon: "folder"
             label: Tr.trCtx("File manager", "default app category")
             status: GlobalConfig.general.apps.explorer.join(" ")
-            onSelected: app => GlobalConfig.general.apps.explorer = app.command
+            onSelected: app => root.setDefault("explorer", app)
         }
 
         // Library
@@ -104,7 +127,7 @@ PageBase {
                 implicitHeight: CUtils.clamp(row.popupHeight, Tokens.sizes.nexus.minPopupHeight, Tokens.sizes.nexus.maxPopupHeight)
 
                 model: {
-                    const apps = [...DesktopEntries.applications.values];
+                    const apps = [...DesktopEntries.applications.values].filter(app => app.command.length > 0);
                     const favourited = new Set(apps.filter(a => Strings.testRegexList(GlobalConfig.launcher.favouriteApps, a.id)));
                     return apps.sort((a, b) => (favourited.has(b) - favourited.has(a)) || a.name.localeCompare(b.name));
                 }
