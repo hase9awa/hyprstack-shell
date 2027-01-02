@@ -4,7 +4,11 @@ import "cards"
 import QtQuick
 import QtQuick.Layouts
 import Hyprstack.Config
+import Hyprstack.I18n
 import qs.components
+import qs.components.controls
+import qs.services
+import qs.utils
 import qs.modules.bar.popouts as BarPopouts
 
 Item {
@@ -16,8 +20,14 @@ Item {
     required property BarPopouts.Wrapper popouts
     required property matrix4x4 deformMatrix
 
-    readonly property int enabledCards: (idleInhibit.active ? 1 : 0) + (record.active ? 1 : 0) + (toggles.active ? 1 : 0)
-    readonly property real nonAnimHeight: ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0) + ((record.item as Record)?.nonAnimHeight ?? 0) + ((toggles.item as Toggles)?.implicitHeight ?? 0) + layout.spacing * Math.max(0, enabledCards - 1)
+    readonly property Brightness.Monitor monitor: Brightness.getMonitorForScreen(screenState.modelData)
+    readonly property int enabledCards: Number(brightness.active) + Number(idleInhibit.active)
+        + Number(record.active) + Number(toggles.active)
+    readonly property real nonAnimHeight: (brightness.active ? brightness.implicitHeight : 0)
+        + ((idleInhibit.item as IdleInhibit)?.nonAnimHeight ?? 0)
+        + ((record.item as Record)?.nonAnimHeight ?? 0)
+        + ((toggles.item as Toggles)?.implicitHeight ?? 0)
+        + layout.spacing * Math.max(0, enabledCards - 1)
 
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
@@ -53,6 +63,57 @@ Item {
 
                 props: root.props
                 screenState: root.screenState
+            }
+        }
+
+        Loader {
+            id: brightness
+
+            Layout.fillWidth: true
+            active: Config.osd.enableBrightness && !!root.monitor?.showSlider
+            visible: active
+
+            sourceComponent: StyledRect {
+                implicitHeight: brightnessRow.implicitHeight + Tokens.padding.medium * 2
+                radius: Tokens.rounding.large
+                color: Colours.tPalette.m3surfaceContainer
+
+                RowLayout {
+                    id: brightnessRow
+                    anchors.fill: parent
+                    anchors.leftMargin: Tokens.padding.large
+                    anchors.rightMargin: Tokens.padding.large
+                    spacing: Tokens.spacing.medium
+
+                    MaterialIcon {
+                        text: `brightness_${Math.round(slider.value * 6) + 1}`
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    CustomMouseArea {
+                        Layout.fillWidth: true
+                        implicitHeight: 28 * Tokens.scale
+                        function onWheel(event: WheelEvent): void {
+                            const step = Math.sign(event.angleDelta.y) * GlobalConfig.services.brightnessIncrement;
+                            root.monitor?.setBrightness(slider.value + step);
+                        }
+
+                        StyledSlider {
+                            id: slider
+                            objectName: "brightnessSlider"
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            Accessible.name: Tr.tr("Brightness")
+                            value: root.monitor?.brightness ?? 0
+                            onInteraction: v => root.monitor?.setBrightness(v)
+                        }
+                    }
+
+                    StyledText {
+                        text: Strings.percentOne(slider.value)
+                        font: Tokens.font.body.small
+                    }
+                }
             }
         }
 

@@ -174,6 +174,11 @@ ShellRoot {
             });
         }
 
+        function brightness(name: string): string {
+            const monitor = Brightness.getMonitor(name);
+            return JSON.stringify({ supported: monitor?.supported, visible: monitor?.showSlider, value: monitor?.brightness });
+        }
+
         function status(): string {
             return JSON.stringify({
                 visible: win.visible,

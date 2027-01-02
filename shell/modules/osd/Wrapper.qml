@@ -18,29 +18,16 @@ Item {
 
     property bool hovered
     readonly property bool onLeft: Config.osd.side === OsdSide.Left
-    readonly property Brightness.Monitor monitor: Brightness.getMonitorForScreen(root.screen)
     readonly property bool shouldBeActive: screenState.osd && Config.osd.enabled && !(screenState.utilities && Config.utilities.enabled)
     property real offsetScale: shouldBeActive ? 0 : 1
     property real sidebarOffset: sidebarOrSessionVisible ? 12 : 0
-
-    property real volume
-    property bool muted
-    property real sourceVolume
-    property bool sourceMuted
-    property real brightness
 
     function show(): void {
         screenState.osd = true;
         timer.restart();
     }
 
-    Component.onCompleted: {
-        volume = Audio.volume;
-        muted = Audio.muted;
-        sourceVolume = Audio.sourceVolume;
-        sourceMuted = Audio.sourceMuted;
-        brightness = root.monitor?.brightness ?? 0;
-    }
+    onHoveredChanged: if (!hovered && shouldBeActive) timer.restart()
 
     visible: offsetScale < 1
     // Keep side changes free of competing anchors and slide the original
@@ -49,7 +36,10 @@ Item {
         ? (-root.implicitWidth - 5) * root.visualOffsetScale
         : (parent?.width ?? 0) - root.width + (root.implicitWidth + 5 + root.sidebarOffset) * root.visualOffsetScale
     implicitWidth: content.implicitWidth
-    implicitHeight: content.implicitHeight
+    // Keep an edge sensor even when the asynchronous content is unloaded.
+    readonly property real closedHeight: Tokens.sizes.osd.sliderHeight + Tokens.sizes.osd.sliderWidth
+        + Tokens.spacing.small + Tokens.padding.large * 2
+    implicitHeight: Math.max(closedHeight, content.implicitHeight)
     opacity: flowClipped ? 1 : (1 - offsetScale) * flowOpacity
 
     Behavior on offsetScale {
@@ -57,36 +47,9 @@ Item {
     }
 
     Connections {
-        function onMutedChanged(): void {
-            root.show();
-            root.muted = Audio.muted;
-        }
-
-        function onVolumeChanged(): void {
-            root.show();
-            root.volume = Audio.volume;
-        }
-
-        function onSourceMutedChanged(): void {
-            root.show();
-            root.sourceMuted = Audio.sourceMuted;
-        }
-
-        function onSourceVolumeChanged(): void {
-            root.show();
-            root.sourceVolume = Audio.sourceVolume;
-        }
-
         target: Audio
-    }
-
-    Connections {
-        function onBrightnessChanged(): void {
-            root.show();
-            root.brightness = root.monitor?.brightness ?? 0;
-        }
-
-        target: root.monitor
+        function onMutedChanged(): void { root.show(); }
+        function onVolumeChanged(): void { root.show(); }
     }
 
     Timer {
@@ -109,13 +72,8 @@ Item {
         active: root.shouldBeActive || root.visible
 
         sourceComponent: Content {
-            monitor: root.monitor
-            screenState: root.screenState
-            volume: root.volume
-            muted: root.muted
-            sourceVolume: root.sourceVolume
-            sourceMuted: root.sourceMuted
-            brightness: root.brightness
+            onLeft: root.onLeft
+            availableHeight: root.screen.height
         }
     }
 }

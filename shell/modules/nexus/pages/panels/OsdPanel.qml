@@ -24,7 +24,7 @@ PageBase {
         }
     ]
 
-    title: Tr.tr("Sound and brightness")
+    title: Tr.tr("Volume indicator")
     isSubPage: true
 
     ColumnLayout {
@@ -70,26 +70,6 @@ PageBase {
             to: 10000
             stepSize: 100
             onMoved: v => GlobalConfig.osd.hideDelay = Math.round(v)
-        }
-
-        SectionHeader {
-            text: Tr.tr("Sliders")
-        }
-
-        ToggleRow {
-            first: true
-            text: Tr.tr("Show brightness slider")
-            subtext: Tr.tr("Brightness control in the indicator")
-            checked: Config.osd.enableBrightness
-            onToggled: GlobalConfig.osd.enableBrightness = checked
-        }
-
-        ToggleRow {
-            last: true
-            text: Tr.tr("Show microphone slider")
-            subtext: Tr.tr("Input volume control in the indicator")
-            checked: Config.osd.enableMicrophone
-            onToggled: GlobalConfig.osd.enableMicrophone = checked
         }
     }
 }

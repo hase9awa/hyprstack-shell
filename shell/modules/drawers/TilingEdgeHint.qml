@@ -51,7 +51,7 @@ Item {
     }
 
     // Reserve real drawer bounds and closed hover sensors alike. The hint
-    // cannot claim the edge used to reveal sound and brightness controls.
+    // cannot claim the edge used to reveal the volume mixer.
     function geometry(): var {
         const blocked = [];
         const edge = win.borderThickness;
@@ -69,10 +69,7 @@ Item {
         add(0, win.height - bar.bottomInset, win.width, bar.bottomInset);
 
         if (win.contentItem.Config.osd.enabled) {
-            const count = 1 + Number(win.contentItem.Config.osd.enableBrightness)
-                + Number(win.contentItem.Config.osd.enableMicrophone && (!win.contentItem.Config.osd.enableBrightness || !win.screenState.session));
-            const osdHeight = Math.max(panels.osd.height, count * Tokens.sizes.osd.sliderHeight
-                + (count - 1) * Tokens.spacing.medium + 2 * Tokens.padding.large);
+            const osdHeight = panels.osd.height;
             const centre = panels.osdWrapper.mapToItem(win.contentItem, 0, panels.osdWrapper.height / 2).y;
             const depth = panels.osd.shouldBeActive || panels.osd.visible
                 ? Math.max(panels.osd.width, Tokens.sizes.osd.sliderWidth + 2 * Tokens.padding.large) + halo : Math.max(edge, 3 * uiScale);

@@ -72,6 +72,23 @@ def main():
         WAYLAND_DISPLAY=str(display), AQ_DRM_DEVICES="/dev/null", HYPRSTACK_NESTED="1",
         QT_QPA_PLATFORM="wayland", DBUS_SYSTEM_BUS_ADDRESS=parent["DBUS_SESSION_BUS_ADDRESS"])
     env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
+    # Only the third output supports DDC brightness. Probe the actual QML
+    # service without accessing any I2C device in the parent session.
+    ddc = base / "ddcutil"
+    ddc.write_text("""#!/bin/sh
+case "$1" in
+    detect) echo 'Display 1
+   I2C bus: /dev/i2c-7
+   DRM connector: card1-MANUAL-3
+
+Display 2
+   I2C bus: /dev/i2c-8
+   DRM connector: card1-WAYLAND-1' ;;
+    -b) [ "$2" = 7 ] && echo 'VCP 10 C 72 120' || echo 'VCP 10 ERR' ;;
+esac
+""")
+    ddc.chmod(0o755)
+    env["PATH"] = str(base) + ":" + env["PATH"]
     children = []
 
     def launch(command, name):
@@ -103,6 +120,9 @@ def main():
             return json.loads(ipc("status"))
         except (subprocess.CalledProcessError, json.JSONDecodeError):
             return {}
+
+    def brightness(name):
+        return json.loads(ipc("brightness", name))
 
     def output(name):
         return next((o for o in status().get("outputs", []) if o["name"] == name), None)
@@ -448,10 +468,14 @@ def main():
         # Turning HDR off also forces HDR support off for this output, so
         # render:cm_auto_hdr cannot switch it back to HDR for fullscreen apps.
         wait(lambda: "MANUAL-3" in (status().get("manualOutputs") or []), "manual rule ready for HDR test")
+        wait(lambda: brightness("MANUAL-3").get("supported"), "DDC brightness read")
+        assert brightness("MANUAL-3") == {"supported": True, "visible": False, "value": 0.6}
+        assert brightness("WAYLAND-1")["visible"] is False
         ipc("apply", "MANUAL-3", '{"hdr":false}')
         wait(lambda: stored_file("MANUAL-3").get("hdr") is False
              and "hdr" in stored_file("MANUAL-3").get("overrides", []), "HDR off stored")
         wait(lambda: output("MANUAL-3")["colour"] == "srgb", "HDR off applied")
+        wait(lambda: brightness("MANUAL-3")["visible"], "SDR brightness slider")
         # A later rule that asks for HDR but does not name supports_hdr must
         # keep the shell's -1 and stay in SDR.
         ctl("eval", 'hl.monitor({output="MANUAL-3",cm="hdr",bitdepth=10})')
@@ -462,6 +486,8 @@ def main():
         ctl("eval", 'hl.monitor({output="MANUAL-3",supports_hdr=1,cm="hdr",bitdepth=10})')
         ipc("refresh")
         wait(lambda: output("MANUAL-3")["colour"] == "hdr", "forced HDR support")
+        assert brightness("MANUAL-3")["visible"] is False
+        print("PASS: only controllable SDR outputs expose brightness", flush=True)
         ctl("reload")
         wait(lambda: output("MANUAL-3")["colour"] == "srgb", "stored HDR off restored after reload")
         print("PASS: HDR off disables HDR support for that monitor only", flush=True)

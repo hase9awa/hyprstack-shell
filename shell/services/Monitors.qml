@@ -357,6 +357,8 @@ Singleton {
         function onRawEvent(event: HyprlandEvent): void {
             if (event.name.startsWith("monitor"))
                 root.refresh();
+            else if (event.name === "fullscreen")
+                refreshTimer.restart();
         }
 
         target: Hyprland

@@ -156,7 +156,7 @@ QtObject {
                     BarClock {}
                 }
 
-                // Sound and brightness sub-page
+                // Volume indicator sub-page
                 Component {
                     OsdPanel {}
                 }

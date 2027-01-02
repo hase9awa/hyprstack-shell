@@ -85,10 +85,16 @@ Singleton {
 
         command: ["ddcutil", "detect", "--brief"]
         stdout: StdioCollector {
-            onStreamFinished: root.ddcMonitors = text.trim().split("\n\n").filter(d => d.startsWith("Display ")).map(d => ({
-                        busNum: d.match(/I2C bus:[ ]*\/dev\/i2c-([0-9]+)/)[1],
-                        connector: d.match(/DRM connector:\s+(.*)/)[1].replace(/^card\d+-/, "") // strip "card1-"
-                    }))
+            onStreamFinished: {
+                const displays = [];
+                for (const block of text.split(/\n\s*\n/)) {
+                    const bus = block.match(/I2C bus:\s*\/dev\/i2c-(\d+)/);
+                    const connector = block.match(/DRM connector:\s*(?:card\d+-)?(\S+)/);
+                    if (block.trim().startsWith("Display ") && bus && connector)
+                        displays.push({ busNum: bus[1], connector: connector[1] });
+                }
+                root.ddcMonitors = displays;
+            }
         }
     }
 
@@ -115,7 +121,8 @@ Singleton {
 
         // Allows searching by active/model/serial/id/name
         function getFor(query: string): real {
-            return root.getMonitor(query)?.brightness ?? -1;
+            const monitor = root.getMonitor(query);
+            return monitor?.supported ? monitor.brightness : -1;
         }
 
         function set(value: string): string {
@@ -127,6 +134,9 @@ Singleton {
             const monitor = root.getMonitor(query);
             if (!monitor)
                 return "Invalid monitor: " + query;
+
+            if (!monitor.supported)
+                return "Brightness unavailable: " + query;
 
             let targetBrightness;
             if (value.endsWith("%-")) {
@@ -168,20 +178,50 @@ Singleton {
         readonly property var ddcInfo: modelData ? root.ddcMonitorMap[modelData.name] ?? null : null
         readonly property bool isDdc: ddcInfo !== null
         readonly property string busNum: ddcInfo?.busNum ?? ""
-        readonly property bool isAppleDisplay: root.appleDisplayPresent && modelData.model.startsWith("StudioDisplay")
+        readonly property bool isAppleDisplay: root.appleDisplayPresent && (modelData?.model ?? "").startsWith("StudioDisplay")
         property real brightness
         property real queuedBrightness: NaN
 
+        readonly property var output: modelData ? Monitors.output(modelData.name) : null
+        readonly property bool hdr: String(output?.colorManagementPreset ?? "").toLowerCase().startsWith("hdr")
+        readonly property bool internal: /^(eDP|LVDS|DSI)(-|$)/i.test(modelData?.name ?? "")
+        // brightnessctl can otherwise return a keyboard LED or another output's backlight.
+        readonly property string backend: isAppleDisplay ? "apple" : internal ? "backlight" : busNum
+        property string probedBackend
+        property int maximum: 0
+        readonly property bool supported: maximum > 0 && backend === probedBackend
+        readonly property bool showSlider: supported && !!output && !output.disabled && !hdr
+
         readonly property Process initProc: Process {
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    if (monitor.isAppleDisplay) {
-                        const val = parseInt(text.trim());
-                        monitor.brightness = val / 101;
-                    } else {
-                        const [, , , cur, max] = text.split(" ");
-                        monitor.brightness = parseInt(cur) / parseInt(max);
-                    }
+            stdout: StdioCollector { id: result }
+            onExited: (code, status) => {
+                if (monitor.backend !== monitor.probedBackend) {
+                    monitor.initBrightness();
+                    return;
+                }
+                if (code !== 0 || status !== 0)
+                    return;
+                const text = result.text.trim();
+                let current, max;
+                if (monitor.isAppleDisplay) {
+                    current = Number(text);
+                    max = 101;
+                } else if (monitor.internal) {
+                    const fields = text.split(",");
+                    if (fields[1] !== "backlight")
+                        return;
+                    current = Number(fields[2]);
+                    max = Number(fields[4]);
+                } else {
+                    const values = text.match(/^VCP\s+10\s+C\s+(\d+)\s+(\d+)$/m);
+                    if (!values)
+                        return;
+                    current = Number(values[1]);
+                    max = Number(values[2]);
+                }
+                if (text && Number.isFinite(current) && Number.isFinite(max) && max > 0 && current >= 0 && current <= max) {
+                    monitor.brightness = current / max;
+                    monitor.maximum = max;
                 }
             }
         }
@@ -197,43 +237,47 @@ Singleton {
         }
 
         function setBrightness(value: real): void {
-            if (!isFinite(value))
+            if (!supported || !isFinite(value))
                 return;
             value = Math.max(0, Math.min(1, value));
-            const rounded = Math.round(value * 100);
-            if (Math.round(brightness * 100) === rounded)
-                return;
+            const rounded = Math.round(value * maximum);
 
-            if (isDdc && timer.running) {
+            if (isDdc && !internal && timer.running) {
                 queuedBrightness = value;
                 return;
             }
 
+            if (Math.round(brightness * maximum) === rounded)
+                return;
             brightness = value;
 
             if (isAppleDisplay)
-                Quickshell.execDetached(["asdbctl", "set", rounded]);
-            else if (isDdc)
-                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
-            else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
-
-            if (isDdc)
+                Quickshell.execDetached(["asdbctl", "set", String(rounded)]);
+            else if (internal)
+                Quickshell.execDetached(["brightnessctl", "-c", "backlight", "set", String(rounded)]);
+            else {
+                Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", String(rounded)]);
                 timer.restart();
+            }
         }
 
         function initBrightness(): void {
+            maximum = 0;
+            timer.stop();
+            queuedBrightness = NaN;
+            if (initProc.running || !backend)
+                return;
+            probedBackend = backend;
             if (isAppleDisplay)
                 initProc.command = ["asdbctl", "get"];
-            else if (isDdc)
-                initProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
+            else if (internal)
+                initProc.command = ["brightnessctl", "-c", "backlight", "-m", "info"];
             else
-                initProc.command = ["sh", "-c", "echo a b c $(brightnessctl g) $(brightnessctl m)"];
-
+                initProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
             initProc.running = true;
         }
 
-        onBusNumChanged: initBrightness()
-        Component.onCompleted: initBrightness()
+        onBackendChanged: Qt.callLater(initBrightness)
+        Component.onCompleted: Qt.callLater(initBrightness)
     }
 }

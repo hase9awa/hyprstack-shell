@@ -53,7 +53,7 @@ PageBase {
         NavRow {
             last: true
             icon: "volume_up"
-            text: Tr.tr("Sound and brightness")
+            text: Tr.tr("Volume indicator")
             subtext: Config.osd.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
             onClicked: root.nState.openSubPage(11)
         }

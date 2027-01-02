@@ -20,6 +20,22 @@ Singleton {
     property list<PwNode> sources: []
     property list<PwNode> streams: []
 
+    // A browser or player may own several playback nodes. Group them without
+    // including capture streams, and keep the model stable while dragging.
+    readonly property var playbackApps: {
+        const groups = new Map();
+        for (const stream of streams) {
+            if (!stream?.ready || stream.type !== PwNodeType.AudioOutStream)
+                continue;
+            const name = getStreamName(stream);
+            const id = stream.properties["application.id"] || name;
+            if (!groups.has(id))
+                groups.set(id, {name, streams: []});
+            groups.get(id).streams.push(stream);
+        }
+        return Array.from(groups.values()).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
 

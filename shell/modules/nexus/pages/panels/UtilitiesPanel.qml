@@ -73,6 +73,12 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Show brightness slider")
+            checked: Config.osd.enableBrightness
+            onToggled: GlobalConfig.osd.enableBrightness = checked
+        }
+
+        ToggleRow {
             last: true
             text: Tr.tr("Quick toggles")
             subtext: Tr.tr("Show the quick toggles card")
